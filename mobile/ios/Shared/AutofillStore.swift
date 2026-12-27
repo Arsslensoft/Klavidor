@@ -385,7 +385,9 @@ struct AutofillStore {
     let decoded: [AutofillPick] = rawLines.compactMap { line in
       guard let sealed = Data(base64Encoded: String(line)) else { return nil }
       do {
-        return try? AutofillPick(lineJSON: try AutofillKey.open(sealed, with: key, binder: binders.existing))
+        // On a line of its own: a `try?` around it would take the error the catch below reads
+        let plain = try AutofillKey.open(sealed, with: key, binder: binders.existing)
+        return try? AutofillPick(lineJSON: plain)
       } catch {
         if !Self.isOfTheSeal(error) { waiting = true }
         return nil
