@@ -6,7 +6,6 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import android.security.keystore.UserNotAuthenticatedException
 import android.util.Base64
 import androidx.biometric.BiometricManager
@@ -17,6 +16,7 @@ import java.io.IOException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.spec.MGF1ParameterSpec
@@ -231,7 +231,8 @@ object CallVerifyStore {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 generateBioKeyPair(strongBox = true)
-            } catch (_: StrongBoxUnavailableException) {
+            } catch (_: ProviderException) {
+                // Covers StrongBoxUnavailableException as well as OEM StrongBox HAL ProviderExceptions.
                 generateBioKeyPair(strongBox = false)
             }
         } else {
@@ -448,8 +449,13 @@ object CallVerifyStore {
                 deleteAlias(KEY_ALIAS_CRED)
             } else {
                 // Immediately wipe any instant-mode copy and key when switching back to auth mode.
-                File(root, INSTANT_COPY_FILE).delete()
-                deleteAlias(KEY_ALIAS_INSTANT)
+                // Fail the write if instant artifacts cannot be removed so CallVerifyHost retries.
+                val instantFile = File(root, INSTANT_COPY_FILE)
+                val instantFileGone = !instantFile.exists() || instantFile.delete()
+                val instantKeyGone = deleteAlias(KEY_ALIAS_INSTANT)
+                if (!instantFileGone || !instantKeyGone) {
+                    return false
+                }
 
                 if (hasStrongBiometrics(context) || isDeviceSecure(context)) {
                     val sealedAuth = sealWithAuthKeys(context, copyJson, locked)
@@ -581,12 +587,20 @@ object CallVerifyStore {
     fun removeAll(context: Context): Boolean = synchronized(storeLock) {
         val root = File(context.noBackupFilesDir, DIR_NAME)
         val filesRemoved = if (root.exists()) root.deleteRecursively() && !root.exists() else true
-        val keysRemoved = deleteAlias(LEGACY_KEY_ALIAS) &&
-            deleteAlias(LEGACY_AUTH_ALIAS) &&
-            deleteAlias(KEY_ALIAS_BIO) &&
-            deleteAlias(KEY_ALIAS_CRED) &&
-            deleteAlias(KEY_ALIAS_INSTANT) &&
-            deleteAlias(KEY_ALIAS_INDEX)
+        // Attempt deletion of every alias without short-circuiting so a single Keystore
+        // failure cannot skip wiping subsequent active keys.
+        val aliases = arrayOf(
+            LEGACY_KEY_ALIAS,
+            LEGACY_AUTH_ALIAS,
+            KEY_ALIAS_BIO,
+            KEY_ALIAS_CRED,
+            KEY_ALIAS_INSTANT,
+            KEY_ALIAS_INDEX,
+        )
+        var keysRemoved = true
+        for (alias in aliases) {
+            if (!deleteAlias(alias)) keysRemoved = false
+        }
         return filesRemoved && keysRemoved
     }
 
