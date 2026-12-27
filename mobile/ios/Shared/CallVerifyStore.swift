@@ -8,9 +8,13 @@ import Security
 /// Strictly separate from the main ML-KEM vault and from `AutofillStore`.
 ///
 /// Security model:
-/// - All App Group files use `.completeFileProtection` and propagate
-///   `isExcludedFromBackup = true` errors (never backed up to iCloud/Finder,
-///   never readable while locked).
+/// - Vault-derived App Group files (`active.index.json`, `active.copy`,
+///   `reveal.state.json`, `pending.launch.json`) use `.completeFileProtection`
+///   (never readable while locked) and propagate `isExcludedFromBackup = true`.
+/// - Non-user-data support files (`launch.token`, `eff_wordlist.txt`) use
+///   `.completeFileProtectionUntilFirstUserAuthentication` (excluded from backup)
+///   so Lock Screen accessory URLs and wordlist lookups stay available after
+///   first unlock without exposing any vault or Safe Code metadata.
 /// - Default mode (`instantReveal == false`): ONLY the non-secret index
 ///   (`active.index.json`) and a random Lock Screen launch token (`launch.token`)
 ///   are stored in the App Group. No Safe Code secrets and no Keychain sealing
@@ -133,6 +137,13 @@ struct CallVerifyStore {
     return out
   }
 
+  enum IndexReadStatus {
+    case loaded(Index)
+    case missing
+    case locked
+    case corrupt
+  }
+
   private static func loadKey() -> (key: SymmetricKey?, status: OSStatus) {
     let base: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
@@ -150,7 +161,9 @@ struct CallVerifyStore {
     let raw = cfData as! CFData
     let count = CFDataGetLength(raw)
     guard count == 32, let ptr = CFDataGetBytePtr(raw) else { return (nil, errSecSuccess) }
-    let key = SymmetricKey(data: UnsafeRawBufferPointer(start: ptr, count: count))
+    let key = withExtendedLifetime(raw) {
+      SymmetricKey(data: UnsafeRawBufferPointer(start: ptr, count: count))
+    }
     return (key, errSecSuccess)
   }
 
@@ -201,9 +214,12 @@ struct CallVerifyStore {
 
   // ─── Copy, index, launch token, wordlist, ephemeral reveal state ──────────
 
-  private static func generateLaunchToken() -> String {
+  private static func generateLaunchToken() throws -> String {
     var bytes = [UInt8](repeating: 0, count: 16)
-    _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+    let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+    guard status == errSecSuccess else {
+      throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+    }
     return bytes.map { String(format: "%02x", $0) }.joined()
   }
 
@@ -236,11 +252,26 @@ struct CallVerifyStore {
         try atomicWrite(try JSONEncoder().encode(env), to: copyURL, protection: .completeFileProtection)
       } else {
         // Default biometric mode never stores secrets in the App Group or Keychain.
-        try? FileManager.default.removeItem(at: copyURL)
-        Self.deleteKey()
+        // Fail the write if instant artifacts cannot be removed so CallVerifyHost retries.
+        if FileManager.default.fileExists(atPath: copyURL.path) {
+          try FileManager.default.removeItem(at: copyURL)
+        }
+        guard !FileManager.default.fileExists(atPath: copyURL.path), Self.deleteKey() else {
+          return false
+        }
       }
       if readLaunchToken() == nil {
-        try atomicWrite(Data(Self.generateLaunchToken().utf8), to: launchTokenURL, protection: .completeFileProtection)
+        let token = try Self.generateLaunchToken()
+        try atomicWrite(
+          Data(token.utf8),
+          to: launchTokenURL,
+          protection: .completeFileProtectionUntilFirstUserAuthentication
+        )
+      } else {
+        try? FileManager.default.setAttributes(
+          [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+          ofItemAtPath: launchTokenURL.path
+        )
       }
       try atomicWrite(Data(indexJson.utf8), to: indexURL, protection: .completeFileProtection)
       try? FileManager.default.removeItem(at: revealURL)
@@ -251,9 +282,15 @@ struct CallVerifyStore {
   }
 
   func ensureWordlistCopied(from source: URL) {
-    guard !FileManager.default.fileExists(atPath: wordlistURL.path) else { return }
+    if FileManager.default.fileExists(atPath: wordlistURL.path) {
+      try? FileManager.default.setAttributes(
+        [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+        ofItemAtPath: wordlistURL.path
+      )
+      return
+    }
     guard let data = try? Data(contentsOf: source), !data.isEmpty else { return }
-    try? atomicWrite(data, to: wordlistURL, protection: .completeFileProtection)
+    try? atomicWrite(data, to: wordlistURL, protection: .completeFileProtectionUntilFirstUserAuthentication)
   }
 
   func loadWordlist() -> [String] {
@@ -277,19 +314,40 @@ struct CallVerifyStore {
     return parsed
   }
 
-  func readIndex() -> Index? {
-    guard let data = try? Data(contentsOf: indexURL),
-      let index = try? JSONDecoder().decode(Index.self, from: data),
+  func readIndexStatus() -> IndexReadStatus {
+    guard FileManager.default.fileExists(atPath: indexURL.path) else { return .missing }
+    let data: Data
+    do {
+      data = try Data(contentsOf: indexURL)
+    } catch let error as NSError {
+      if (error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError)
+        || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT))
+      {
+        return .missing
+      }
+      // File exists under .completeFileProtection while locked (NSFileReadNoPermissionError / EPERM).
+      return .locked
+    }
+    guard let index = try? JSONDecoder().decode(Index.self, from: data),
       index.v == Self.formatVersion
-    else { return nil }
+    else { return .corrupt }
     let validEntries = index.entries.filter { !$0.id.isEmpty && $0.period >= Self.minPeriod && $0.period <= Self.maxPeriod }
-    return Index(
-      v: index.v,
-      vaultId: index.vaultId,
-      vaultName: index.vaultName,
-      instantReveal: index.instantReveal,
-      entries: validEntries
+    return .loaded(
+      Index(
+        v: index.v,
+        vaultId: index.vaultId,
+        vaultName: index.vaultName,
+        instantReveal: index.instantReveal,
+        entries: validEntries
+      )
     )
+  }
+
+  func readIndex() -> Index? {
+    if case .loaded(let index) = readIndexStatus() {
+      return index
+    }
+    return nil
   }
 
   func readSecrets() -> [SecretEntry]? {
@@ -360,17 +418,26 @@ struct CallVerifyStore {
     return state.codeId
   }
 
-  /// Removes the active copy only if it belongs to `vaultId` (or is unreadable).
-  /// Returns `(removed: false, ok: true)` when nothing is stored or another vault owns it.
+  /// Removes the active copy only if it belongs to `vaultId` (or is corrupt/missing index).
+  /// Returns `(removed: false, ok: true)` when nothing is stored or another vault owns it,
+  /// and `(removed: false, ok: false)` when the index is temporarily unreadable while locked
+  /// so another vault's copy is never wiped and Flutter retries once unlocked.
   @discardableResult
   func removeVault(_ vaultId: String) -> (removed: Bool, ok: Bool) {
     let fm = FileManager.default
     let hasAny = fm.fileExists(atPath: folder.path)
     if !hasAny { return (false, true) }
-    if let index = readIndex(), !index.vaultId.isEmpty, index.vaultId != vaultId {
-      return (false, true)
+    switch readIndexStatus() {
+    case .loaded(let index):
+      if !index.vaultId.isEmpty && index.vaultId != vaultId {
+        return (false, true)
+      }
+      return (true, removeAll())
+    case .locked:
+      return (false, false)
+    case .missing, .corrupt:
+      return (true, removeAll())
     }
-    return (true, removeAll())
   }
 
   /// Removes the entire Call Verify directory (including wordlist and launch token)

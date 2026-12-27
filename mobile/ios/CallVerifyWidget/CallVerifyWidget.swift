@@ -155,7 +155,30 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
   func timeline(for configuration: SelectSafeCodeIntent, in context: Context) async -> Timeline<SafeCodeEntry> {
     let now = Date()
     let store = CallVerifyStore.shared()
-    guard let index = store.readIndex(), !index.entries.isEmpty else {
+    let index: CallVerifyStore.Index
+    switch store.readIndexStatus() {
+    case .loaded(let loaded) where !loaded.entries.isEmpty:
+      index = loaded
+    case .locked:
+      // Active index exists under .completeFileProtection while the device is locked
+      // (for example, when WidgetKit runs the post-reveal auto-hide refresh while locked).
+      // Keep the widget configured with a locked fallback and schedule a retry instead of
+      // permanently emitting `configured: false` with `.never`.
+      let locked = SafeCodeEntry(
+        date: now,
+        configured: true,
+        instantReveal: false,
+        layout: configuration.layout,
+        items: [],
+        launchToken: store.readLaunchToken(),
+        revealedName: nil,
+        revealedWords: nil,
+        revealedDigits: nil,
+        revealedExpiry: nil,
+        previousHint: nil
+      )
+      return Timeline(entries: [locked], policy: .after(now.addingTimeInterval(300)))
+    case .loaded, .missing, .corrupt:
       return Timeline(entries: [hiddenEntry(for: configuration, date: now)], policy: .never)
     }
 
@@ -218,12 +241,28 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
 
   private func hiddenEntry(for configuration: SelectSafeCodeIntent, date: Date) -> SafeCodeEntry {
     let store = CallVerifyStore.shared()
-    let index = store.readIndex()
-    let entries = orderedItems(index?.entries ?? [], primaryId: configuration.primary?.id)
+    let status = store.readIndexStatus()
+    let configured: Bool
+    let instantReveal: Bool
+    let entries: [CallVerifyStore.IndexEntry]
+    switch status {
+    case .loaded(let index):
+      entries = orderedItems(index.entries, primaryId: configuration.primary?.id)
+      configured = !entries.isEmpty
+      instantReveal = index.instantReveal
+    case .locked:
+      entries = []
+      configured = true
+      instantReveal = false
+    case .missing, .corrupt:
+      entries = []
+      configured = false
+      instantReveal = false
+    }
     return SafeCodeEntry(
       date: date,
-      configured: index != nil && !entries.isEmpty,
-      instantReveal: index?.instantReveal ?? false,
+      configured: configured,
+      instantReveal: instantReveal,
       layout: configuration.layout,
       items: entries,
       launchToken: store.readLaunchToken(),
@@ -302,7 +341,7 @@ struct SafeCodeWidgetView: View {
 
   @ViewBuilder
   private var homeScreenBody: some View {
-    if !entry.configured || entry.items.isEmpty {
+    if !entry.configured {
       Button(intent: OpenCallVerifyIntent(codeId: "__any__")) {
         VStack(spacing: 6) {
           Image(systemName: "checkmark.shield")
@@ -315,6 +354,23 @@ struct SafeCodeWidgetView: View {
             .font(.caption2)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      .buttonStyle(.plain)
+    } else if entry.items.isEmpty {
+      Button(intent: OpenCallVerifyIntent(codeId: "__any__")) {
+        VStack(spacing: 8) {
+          Image(systemName: "checkmark.shield.fill")
+            .font(family == .systemMedium ? .title : .title2)
+            .foregroundStyle(Color(red: 90 / 255, green: 169 / 255, blue: 255 / 255))
+          Text("Klavidor Safe Code")
+            .font(family == .systemMedium ? .title3.bold() : .headline)
+            .foregroundStyle(.white)
+            .lineLimit(1)
+          Text("Tap to verify")
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
