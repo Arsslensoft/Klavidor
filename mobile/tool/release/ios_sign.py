@@ -31,6 +31,10 @@ EXTENSIONS = (
 )
 APP = ("", "com.arsslensoft.kemlock", "Runner")
 PREFIX_VARIABLE = "$(AppIdentifierPrefix)"
+# Asked for by the project, and left out by Xcode's export of a store build without a word: no build
+# on App Store Connect has it, those archived with the team's signature included. Its loss is told
+# as a warning; the loss of any other entitlement, or another value for this one, stops the upload.
+LEFT_OUT_BY_EXPORT = {("Runner", "com.apple.security.smartcard")}
 
 
 def fail(message):
@@ -175,13 +179,15 @@ def check(args):
             expected = {"application-identifier": args.prefix + bundle_id}
             expected.update(entitlements_of(args.ios, folder, args.prefix, bundle_id))
             for key, value in expected.items():
-                if signed.get(key) != value:
+                if key not in signed and (folder, key) in LEFT_OUT_BY_EXPORT:
+                    print(f"::warning::{folder}: Xcode's export left out the entitlement {key}")
+                elif signed.get(key) != value:
                     problems.append(f"{folder}: entitlement {key} is {signed.get(key)!r}, not {value!r}")
             if signed.get("get-task-allow"):
                 problems.append(f"{folder}: signed for debugging (get-task-allow)")
         if problems:
             fail("the exported app is not the one the project describes:\n  " + "\n  ".join(problems))
-    print("The app and both extensions have their entitlements; uploading.")
+    print("The app and both extensions have the entitlements a store build gets; uploading.")
 
 
 def main():
