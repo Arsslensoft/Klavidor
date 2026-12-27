@@ -7,9 +7,11 @@
 # The main ruleset wants a code owner's approval, and the code owner is the maintainer, so the
 # approval is given as the maintainer, with DEPENDABOT_APPROVE_TOKEN: a fine-grained personal access
 # token of theirs with only "Pull requests: read and write" on the Arsslensoft repositories, kept as a
-# Dependabot secret (a run Dependabot causes reads only those) and as an Actions secret of the same
-# name, for Renovate, the lockfile commits, the scheduled run and dependabot-rebase.yml. Without it
-# the job fails and says so; nothing is approved with another token. The merge is turned on with the
+# Dependabot secret (a run Dependabot causes reads only those) and in the automation environment, which
+# admits main alone. It is never a secret of the whole repository, which a workflow on any pushed branch
+# can read. So only the runs of main itself, the scheduled one and one started by hand, take what
+# Renovate opens, and a Dependabot pull request with a lockfile commit. Without the token the job
+# fails and says so; nothing is approved with another token. The merge is turned on with the
 # workflow's own token.
 #
 # Nobody else's code is approved. A pull request is taken only when the bot opened it, and before
@@ -17,9 +19,11 @@
 # verified signature (Renovate commits through the API, platformCommit). One other commit is allowed
 # on a Dependabot pull request: the one the app of dependabot-lockfiles.yml makes (LOCKFILE_APP_SLUG),
 # signed too, and only if it changes nothing but the lockfiles and Gradle's checksums. That commit
-# starts this workflow as the app, not Dependabot, so the token must be an Actions secret for it as
-# well. Anything else is not approved: a commit someone else pushed to the bot's branch stops it, and
-# that push dismisses an earlier approval. Who started the run (github.actor)
+# starts this workflow as the app, not Dependabot, with no token: the scheduled run approves it.
+# Anything else is not approved: a commit someone else pushed to the bot's branch stops it, and
+# that push dismisses an earlier approval. GitHub's squash of anything can name the bot as its author
+# and carry the same signature, so the repository's own record must also say that the author of the
+# last commit pushed it. Who started the run (github.actor)
 # is not checked: it is the last one to act on the pull request, which zizmor's bot-conditions audit
 # shows can be Dependabot over someone else's commits. The approval and the merge are tied to the
 # commit that was checked (commit_id, --match-head-commit).
@@ -41,9 +45,9 @@
 name: Dependabot auto-merge
 on:
   pull_request:
-    # labeled: Renovate adds its labels after opening the pull request
-    types: [opened, synchronize, reopened, labeled]
-  # What the guard holds for being too new, or because a registry did not answer, is tried again
+    types: [opened, synchronize, reopened]
+  # Takes Renovate's pull requests, and tries again what the guard holds for being too new or because a
+  # registry did not answer
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -57,9 +61,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       (github.event.pull_request.user.login == 'dependabot[bot]' ||
-        (github.event.pull_request.user.login == 'renovate[bot]' &&
-         contains(github.event.pull_request.labels.*.name, 'automerge'))))
+       github.event.pull_request.user.login == 'dependabot[bot]')
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -123,6 +125,7 @@ jobs:
             last=""
             while read -r sha author committer verified; do
               last="$sha"
+              by="$author"
               if [ "$committer" = web-flow ] && [ "$verified" = true ]; then
                 if [ "$author" = "$BOT" ]; then continue; fi
                 if [ "$BOT" = "dependabot[bot]" ] && [ -n "$LOCKFILE_APP" ] && [ "$author" = "${LOCKFILE_APP}[bot]" ] \
@@ -136,6 +139,19 @@ jobs:
             fi
             if [ "$last" != "$head" ]; then
               echo "::error title=Dependabot auto-merge::the branch moved while it was read"
+              exit 3
+            fi
+            # Who pushed it, by the repository's own record, which no commit can write for itself. It may
+            # trail the push by a moment, so it is asked for up to a minute
+            ref="$(jq -r .head.ref "$RUNNER_TEMP/pr.json")"
+            for _ in 1 2 3 4 5 6; do
+              pushed="$(gh api -X GET "repos/$GITHUB_REPOSITORY/activity" -f ref="refs/heads/$ref" -F per_page=1 \
+                --jq '.[0] | [.after, .actor.login] | @tsv')" || pushed=""
+              if [ "${pushed%%$'\t'*}" = "$head" ]; then break; fi
+              sleep 10
+            done
+            if [ "$pushed" != "$head"$'\t'"$by" ]; then
+              echo "::error title=Dependabot auto-merge::$head was not pushed to $ref by $by, left for the code owner"
               exit 3
             fi
             trap - ERR
@@ -170,28 +186,30 @@ jobs:
         if: steps.check.outputs.failed == '1'
         run: exit 1
 
+  # For a pull request's own run, which reads the token among the Dependabot secrets and which the
+  # automation environment does not admit. auto-merge-main is the same job for main's runs
   auto-merge:
     name: Auto-merge
     needs: guard
     # Also after a pull request that did not pass, whose earlier approval has to be taken back
-    if: ${{ !cancelled() && needs.guard.outputs.results && needs.guard.outputs.results != '[]' }}
-    strategy:
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.guard.outputs.results && needs.guard.outputs.results != '[]' }}
+    strategy: &strategy
       fail-fast: false
       max-parallel: 1
       matrix:
         result: ${{ fromJSON(needs.guard.outputs.results) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    permissions:
+    permissions: &permissions
       contents: write # turn on auto-merge
       pull-requests: write # turn it off
-    env:
+    env: &env
       NUMBER: ${{ matrix.result.number }}
       HEAD_SHA: ${{ matrix.result.head }}
       PASSED: ${{ matrix.result.passed }}
       # What the approval says, which is how a later refusal finds it again
       APPROVAL: Approved by the dependency guard.
-    steps:
+    steps: &steps
       - name: Approve as the code owner
         if: env.PASSED == 'true'
         env:
@@ -199,7 +217,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then
-            echo "::error title=Dependabot auto-merge::DEPENDABOT_APPROVE_TOKEN is not set as a Dependabot secret (for Dependabot) or an Actions secret (for Renovate and the scheduled run); approve this pull request by hand"
+            echo "::error title=Dependabot auto-merge::this run has no DEPENDABOT_APPROVE_TOKEN (a Dependabot secret, and one of the automation environment); the daily run tries again, or approve this pull request by hand"
             exit 1
           fi
           given="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/reviews" \
@@ -245,3 +263,15 @@ jobs:
             GH_TOKEN="$APPROVE_TOKEN" gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/reviews/$id/dismissals" \
               -f message="The dependency guard no longer passes this." -f event=DISMISS
           done
+
+  auto-merge-main:
+    name: Auto-merge (from main)
+    needs: guard
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.guard.outputs.results && needs.guard.outputs.results != '[]' }}
+    environment: automation
+    strategy: *strategy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions: *permissions
+    env: *env
+    steps: *steps
