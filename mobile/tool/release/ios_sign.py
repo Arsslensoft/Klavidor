@@ -27,6 +27,7 @@ import zipfile
 # Each bundle, deepest first: where it is in the app, its id, and its folder under mobile/ios
 EXTENSIONS = (
     ("PlugIns/AutoFill.appex", "com.arsslensoft.kemlock.autofill", "AutoFill"),
+    ("PlugIns/CallVerifyWidget.appex", "com.arsslensoft.kemlock.callverify", "CallVerifyWidget"),
     ("PlugIns/Share.appex", "com.arsslensoft.kemlock.share", "Share"),
 )
 APP = ("", "com.arsslensoft.kemlock", "Runner")
@@ -181,7 +182,7 @@ def check(args):
                 problems.append(f"{folder}: signed for debugging (get-task-allow)")
         if problems:
             fail("the exported app is not the one the project describes:\n  " + "\n  ".join(problems))
-    print("The app and both extensions have their entitlements; uploading.")
+    print("The app and its extensions have their entitlements; uploading.")
 
 
 def main():
