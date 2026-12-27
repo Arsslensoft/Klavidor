@@ -1,0 +1,9 @@
+Votre compte et vos espaces partagés, mieux protégés :
+
+• Clé secrète et fiche d’urgence à imprimer pour tout nouveau compte ; un compte existant peut en ajouter une
+• Remplacez la clé du coffre si quelqu’un a pu l’obtenir
+• Un coffre ou un espace peut n’accepter que des changements signés
+• Approuver un appareil demande les cinq mots de sa phrase
+• Comparer des clés demande des groupes tirés au hasard
+
+Une partie demande un Klavidor Server à jour.
