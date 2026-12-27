@@ -156,6 +156,23 @@ for path, bundle_id in zip(sys.argv[1::2], sys.argv[2::2]):
       expect(checked.stderr, contains('keychain-access-groups'));
     }, skip: _noPython);
 
+    test('warns of the smartcard entitlement, which export leaves out, and refuses another value for it', () {
+      const smartcard = 'com.apple.security.smartcard';
+      final asked = RegExp('<key>$smartcard</key>\\s*<true/>');
+      for (final (change, accepted) in [('', true), ('<key>$smartcard</key><false/>', false)]) {
+        archive();
+        expect(prepare().exitCode, 0);
+        final signed = File('$app/fake-entitlements.plist');
+        expect(signed.readAsStringSync(), contains(asked));
+        signed.writeAsStringSync(signed.readAsStringSync().replaceFirst(asked, change));
+        final checked = checkExport();
+        expect(checked.exitCode == 0, accepted, reason: '${checked.stderr}');
+        expect(accepted ? checked.stdout : checked.stderr, contains(smartcard));
+        Directory('${work.path}/Payload').deleteSync(recursive: true);
+        Directory('${work.path}/Kemlock.xcarchive').deleteSync(recursive: true);
+      }
+    }, skip: _noPython);
+
     test('refuses an extension the project does not have, and another build number', () {
       archive();
       expect(script('prepare', ['--archive', '${work.path}/Kemlock.xcarchive', '--build-number', '10012']).exitCode, isNot(0));
