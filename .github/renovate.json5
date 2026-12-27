@@ -6,7 +6,7 @@
   // decision of 2026-12-21).
   //
   // All of it opens and merges by itself once the checks pass, by the automerge label
-  // (.github/workflows/dependabot-automerge.yml; the owner's decision of 2026-12-22): a new Flutter
+  // (.github/workflows/renovate-approve.yml; the owner's decision of 2026-12-22): a new Flutter
   // with the SHA-256 Flutter publishes for it, and a new digest of the release container's base
   // image. tool/ci/check_flutter_pin.mjs, in CI, checks that every place names one Flutter and that
   // the checksum is its own.
