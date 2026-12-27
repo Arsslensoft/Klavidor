@@ -22,6 +22,7 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_registry.dart';
 import '../../vault/vault_store.dart';
+import '../agent_access/agent_home_screen.dart';
 import '../autofill/autofill_sheet.dart';
 import '../backup/backup_status.dart';
 import '../duplicates/duplicates_provider.dart';
@@ -304,6 +305,13 @@ class SettingsPage extends ConsumerWidget {
               primary: context.t('security.title'),
               secondary: context.t('security.subtitle'),
               onTap: () => context.go(securityPath),
+            ),
+            GroupRow(
+              icon: const Icon(Icons.smart_toy_outlined),
+              primary: context.t('settings.agentAccess'),
+              secondary: context.t('settings.agentAccess.hint'),
+              tag: offline ? const _PausedTag() : null,
+              onTap: () => context.go(agentAccessHomePath),
             ),
             GroupRow(
               icon: const Icon(Icons.gpp_maybe_outlined),
