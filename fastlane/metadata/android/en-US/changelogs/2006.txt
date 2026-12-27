@@ -1,0 +1,9 @@
+Stronger protection for your account and your shared spaces:
+
+• New accounts get a Secret Key and an Emergency Sheet to print; existing accounts can add one
+• Replace your vault’s key if you think someone has it
+• A vault or a space can accept signed changes only
+• Approving a new device asks for all five words of its phrase
+• Comparing keys with someone asks for groups picked at random
+
+Some of this needs an up-to-date Klavidor Server.
