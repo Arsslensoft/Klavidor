@@ -1,0 +1,152 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/export/space_export.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/models/safe_code.dart';
+import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/vault/vault_registry.dart';
+
+import '../helpers/app_harness.dart';
+
+typedef Json = Map<String, Object?>;
+
+class _FixedHiddenPasswords extends HiddenPasswordsNotifier {
+  _FixedHiddenPasswords(this._value);
+
+  final HiddenPasswords _value;
+
+  @override
+  HiddenPasswords build() => _value;
+}
+
+SafeCode safeCode(String id, {String name = 'Family', String? spaceId, int period = 300}) => SafeCode(
+  id: id,
+  name: name,
+  secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+  period: period,
+  wordlist: 'eff_en',
+  addedAt: 1,
+  spaceId: spaceId,
+);
+
+List<Object?> entryIds(Json? doc) => [for (final e in doc!['entries']! as List<Object?>) (e! as Json)['id']];
+
+void main() {
+  late TestApp app;
+
+  Future<void> setUpApp(
+    WidgetTester tester, {
+    String prefs = '{"callVerify":true}',
+    List<SafeCode>? codes,
+    List<dynamic> extraOverrides = const [],
+  }) async {
+    app = TestApp();
+    final session = await app.createVault('pw');
+    await app.vaultStore.saveSafeCodes(codes ?? [safeCode('sc1', name: 'Family')], session);
+    app.store.setItem('backmycodes_prefs', prefs);
+    await app.pump(tester, overrides: extraOverrides.cast());
+  }
+
+  testWidgets('writes opted-in vault Safe Codes on unlock and does nothing while locked', (tester) async {
+    await setUpApp(tester);
+    expect(app.callVerify.calls, isEmpty, reason: 'nothing while locked');
+
+    await app.unlock(tester, 'pw');
+
+    expect(app.callVerify.calls, ['write $mainVault instant=false']);
+    expect(app.callVerify.activeVaultId, mainVault);
+    expect(entryIds(app.callVerify.activeCopy), ['sc1']);
+    expect(entryIds(app.callVerify.activeIndex), ['sc1']);
+    expect(((app.callVerify.activeIndex!['entries']! as List).first as Json).containsKey('key'), isFalse);
+  });
+
+  testWidgets('short-circuits on unrelated vault edits and updates on Safe Code changes', (tester) async {
+    await setUpApp(tester);
+    await app.unlock(tester, 'pw');
+    app.callVerify.calls.clear();
+
+    await app.controller.addNote(const SecureNote(id: 'n1', title: 'Grocery list', addedAt: 2));
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls, isEmpty, reason: 'unrelated items must not rewrite call_verify.copy');
+
+    await app.controller.addSafeCode(safeCode('sc2', name: 'Mom'));
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls, ['write $mainVault instant=false']);
+    expect(entryIds(app.callVerify.activeCopy), ['sc1', 'sc2']);
+
+    await app.controller.deleteSafeCode(app.state.safeCodes.firstWhere((c) => c.id == 'sc1'));
+    await tester.pumpAndSettle();
+    expect(entryIds(app.callVerify.activeCopy), ['sc2']);
+  });
+
+  testWidgets('removes copy when opted out and re-writes when opted back in', (tester) async {
+    await setUpApp(tester);
+    await app.unlock(tester, 'pw');
+    expect(app.callVerify.activeVaultId, mainVault);
+
+    app.store.setItem('backmycodes_prefs', '{"callVerify":false}');
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls.last, 'remove $mainVault');
+    expect(app.callVerify.activeVaultId, isNull);
+
+    app.store.setItem('backmycodes_prefs', '{"callVerify":true,"callVerifyInstant":true}');
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls.last, 'write $mainVault instant=true');
+    expect(app.callVerify.activeInstantReveal, isTrue);
+  });
+
+  testWidgets('strictly excludes hidden vaults even if callVerify pref was set', (tester) async {
+    await setUpApp(tester, prefs: '{}');
+    final hidden = await app.vaultStore.createVault('Secret', 'pw2', listed: false);
+    app.store.setItem(app.vaults.vaultKey('backmycodes_prefs', hidden), '{"callVerify":true}');
+    app = await app.restart(tester);
+
+    await app.unlock(tester, 'pw2');
+
+    expect(app.state.vault.id, hidden);
+    expect(app.callVerify.activeVaultId, isNull);
+    expect(app.callVerify.calls, ['remove $hidden']);
+  });
+
+  testWidgets('unlocking a non-opted-in second vault does not wipe the first vault’s copy', (tester) async {
+    await setUpApp(tester);
+    final second = await app.vaultStore.createVault('Work', 'pw2', listed: true);
+    await app.unlock(tester, 'pw');
+    expect(app.callVerify.activeVaultId, mainVault);
+
+    app = await app.restart(tester);
+    await app.controller.open(await app.vaultStore.unlockAnyVault('pw2', second));
+    await tester.pumpAndSettle();
+
+    expect(app.state.vault.id, second);
+    expect(app.callVerify.calls.last, 'remove $second');
+    expect(app.callVerify.activeVaultId, mainVault, reason: 'vault A copy stays intact');
+  });
+
+  testWidgets('excludes Safe Codes in noExport spaces and spaces with hidden secrets', (tester) async {
+    final codes = [
+      safeCode('local', name: 'Personal'),
+      safeCode('blocked', name: 'Corp Blocked', spaceId: 'sp-blocked'),
+      safeCode('hidden', name: 'Corp Hidden', spaceId: 'sp-hidden'),
+      safeCode('allowed', name: 'Family Space', spaceId: 'sp-ok'),
+    ];
+    await setUpApp(
+      tester,
+      codes: codes,
+      extraOverrides: [
+        spaceExportRuleProvider.overrideWithValue(
+          SpaceExportRule(
+            blocked: const {'sp-blocked'},
+            known: const {'sp-blocked', 'sp-hidden', 'sp-ok'},
+            isServerSpace: (id) => id != 'sp-ok',
+          ),
+        ),
+        // sp-ok and sp-blocked are not hidden by HiddenPasswords; sp-hidden fails closed (not in webDavSpaces or verified chains).
+        hiddenPasswordsProvider.overrideWith(() => _FixedHiddenPasswords(const HiddenPasswords({}, {'sp-ok', 'sp-blocked'}))),
+      ],
+    );
+    await app.unlock(tester, 'pw');
+
+    expect(entryIds(app.callVerify.activeCopy), unorderedEquals(['local', 'allowed']));
+    expect(entryIds(app.callVerify.activeIndex), unorderedEquals(['local', 'allowed']));
+  });
+}
