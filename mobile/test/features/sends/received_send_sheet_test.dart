@@ -225,6 +225,16 @@ void main() {
     expect(notes.map((note) => (note.title, note.text)), [('Wi-Fi', 'on the fridge')]);
   });
 
+  testWidgets('a link a newer version made is said so, and nothing is asked of its server', (tester) async {
+    final hosted = await _Hosted.text(tester);
+    final app = _SendsApp(tester, hosted);
+    await app.start();
+    app.shared.send(SharedText('Here it is: ${hosted.link}/9'));
+    await _until(tester, find.text(t('sends.received.newerLink')));
+
+    expect(hosted.requests, isEmpty);
+  });
+
   testWidgets('a password is asked only when the server says so, and a wrong one is asked again', (tester) async {
     final hosted = await _Hosted.text(tester, password: 'hunter2');
     await opened(tester, hosted);

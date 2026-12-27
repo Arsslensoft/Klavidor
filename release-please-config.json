@@ -4,9 +4,9 @@
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "draft": true,
-  "force-tag-creation": true,
+  "force-tag-creation": false,
   "pull-request-title-pattern": "chore(release): ${version}",
-  "pull-request-header": "Merging this pull request tags the release and drafts it on GitHub with this changelog. The tag starts the release build (.github/workflows/release.yml). Before merging, set `version:` in mobile/pubspec.yaml to the new version, and its build number (after the `+`) one higher than the last release's: release-please doesn't touch the pubspec.",
+  "pull-request-header": "Merging this pull request drafts the release on GitHub with this changelog. Then push its tag by hand (CONTRIBUTING.md, Releases): the tag starts the release builds. Before merging, set `version:` in mobile/pubspec.yaml to the new version, and its build number (after the `+`) one higher than the last release's: release-please doesn't touch the pubspec.",
   "packages": {
     ".": {
       "release-type": "simple",

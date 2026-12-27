@@ -55,12 +55,15 @@ Object? _readReportFile(String name) => jsonDecode(File('$reportDataFolder/$name
 /// adds to). Set it in `setUp` and clear it in `tearDown`.
 ReportLists? testBundledListsOverride;
 
+/// Makes the estimator's data fail to load, for the one test of that. Set it in the test and clear it at its end.
+bool testStrengthDataFails = false;
+
 /// What the security reports read from the asset bundle, which can't load in fake time: the estimator's data, put in use for the
 /// meters and in its provider, and the bundled report lists.
 List<Override> reportDataOverrides() {
   useStrengthData(testStrengthData);
   return [
-    strengthDataProvider.overrideWith((ref) => testStrengthData),
+    strengthDataProvider.overrideWith((ref) => testStrengthDataFails ? throw StateError('no strength data') : testStrengthData),
     bundledReportListsProvider.overrideWith((ref) async => testBundledListsOverride ?? testReportLists),
   ];
 }

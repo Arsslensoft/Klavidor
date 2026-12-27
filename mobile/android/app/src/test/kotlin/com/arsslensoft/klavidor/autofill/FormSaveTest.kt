@@ -1,6 +1,5 @@
 package com.arsslensoft.klavidor.autofill
 
-import com.arsslensoft.klavidor.passkeys.B64
 import com.arsslensoft.klavidor.passkeys.Inbox
 import com.arsslensoft.klavidor.passkeys.P256
 import org.json.JSONObject
@@ -9,9 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 private data class SentNode(
     override val id: String? = null,
@@ -134,22 +130,16 @@ class FormSaveTest {
     fun sealsToTheInboxKeyUnderAnInfoOfItsOwn() {
         val pair = P256.newKeyPair()
         val recipient = P256.point(pair.public)
+        val binder = SoftwareBinder()
         val record = FormRecord.Card("c1", "Visa •••• 1111", null, "4111111111111111", 5, 2029, null, 5L)
-        val file = FormInbox.seal(record, recipient)
+        val file = FormInbox.seal(record, recipient, binder)
         val o = JSONObject(file)
-        assertEquals(1, o.getInt("v"))
+        assertEquals(2, o.getInt("v"))
         assertEquals("card", o.getString("kind"))
-        fun open(info: String): String {
-            val epk = B64.decode(o.getString("epk"))
-            val key = Inbox.hkdf(P256.sharedSecret(pair.private, epk), salt = epk + recipient, info = info.toByteArray())
-            return Cipher.getInstance("AES/GCM/NoPadding").run {
-                init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, B64.decode(o.getString("nonce"))))
-                String(doFinal(B64.decode(o.getString("ct"))))
-            }
-        }
+        fun open(info: String): String = String(BoundSeal.open(pair.private, recipient, file, info, 2, binder))
         assertEquals(record.toJson(), open(FormInbox.CARD_INFO))
         // Not under the passkey's, the login's or the identity's key
-        for (other in listOf(FormInbox.IDENTITY_INFO, "kemlock-login-inbox-v1", Inbox.INFO)) {
+        for (other in listOf(FormInbox.IDENTITY_INFO, "kemlock-login-inbox-v2", Inbox.INFO)) {
             try {
                 open(other)
                 throw AssertionError("opened under $other")
@@ -158,7 +148,7 @@ class FormSaveTest {
             }
         }
         // Sealed afresh each time
-        assertFalse(file == FormInbox.seal(record, recipient))
+        assertFalse(file == FormInbox.seal(record, recipient, binder))
         assertTrue(Regex("^card-[0-9a-f-]{36}\\.json$").matches(FormInbox.fileName("card")))
     }
 }

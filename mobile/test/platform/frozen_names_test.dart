@@ -7,9 +7,10 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/autofill/form_inbox.dart' show cardInboxInfo, identityInboxInfo;
-import 'package:kemlock/features/logins/login_inbox.dart' show loginInboxInfo;
-import 'package:kemlock/features/passkeys/passkey_inbox.dart' show inboxInfo;
+import 'package:kemlock/features/autofill/form_inbox.dart'
+    show boundCardInboxInfo, boundIdentityInboxInfo, cardInboxInfo, identityInboxInfo;
+import 'package:kemlock/features/logins/login_inbox.dart' show boundLoginInboxInfo, loginInboxInfo;
+import 'package:kemlock/features/passkeys/passkey_inbox.dart' show boundInboxInfo, inboxInfo;
 import 'package:kemlock/features/settings/prefs.dart' show prefsKey;
 import 'package:kemlock/features/spaces/kept_space_names.dart' show keySpaceNames;
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart' show keyKemlockSecretKeys;
@@ -48,11 +49,27 @@ void main() {
     expect(loginInboxInfo, '$lower-login-inbox-v1');
     expect(cardInboxInfo, '$lower-card-inbox-v1');
     expect(identityInboxInfo, '$lower-identity-inbox-v1');
-    // The native side seals what the app opens, each with a label of its own
-    holds('$kotlin/passkeys/Inbox.kt', ['INFO = "$lower-passkey-inbox-v1"']);
-    holds('$kotlin/passwords/LoginInbox.kt', ['INFO = "$lower-login-inbox-v1"']);
-    holds('$kotlin/autofill/FormSave.kt', ['CARD_INFO = "$lower-card-inbox-v1"', 'IDENTITY_INFO = "$lower-identity-inbox-v1"']);
-    holds('ios/Shared/PasskeyInbox.swift', ['Data("$lower-passkey-inbox-v1".utf8)', 'Data("$lower-login-inbox-v1".utf8)']);
+    expect(boundInboxInfo, '$lower-passkey-inbox-v2');
+    expect(boundLoginInboxInfo, '$lower-login-inbox-v2');
+    expect(boundCardInboxInfo, '$lower-card-inbox-v2');
+    expect(boundIdentityInboxInfo, '$lower-identity-inbox-v2');
+    // The native side seals what the app opens, each with a label of its own, and binds it to the phone
+    holds('$kotlin/passkeys/Inbox.kt', ['INFO = "$lower-passkey-inbox-v2"']);
+    holds('$kotlin/passwords/LoginInbox.kt', ['INFO = "$lower-login-inbox-v2"']);
+    holds('$kotlin/autofill/FormSave.kt', ['CARD_INFO = "$lower-card-inbox-v2"', 'IDENTITY_INFO = "$lower-identity-inbox-v2"']);
+    holds('ios/Shared/PasskeyInbox.swift', [
+      'Data("$lower-passkey-inbox-v2".utf8)',
+      'Data("$lower-login-inbox-v2".utf8)',
+      // Files and copies of the version before are still opened
+      'Data("$lower-passkey-inbox-v1".utf8)',
+      'Data("$lower-login-inbox-v1".utf8)',
+    ]);
+    holds('$kotlin/autofill/SealBinder.kt', ['"$lower-seal-binder-v1"', 'ALIAS = "${lower}_seal_binder"']);
+    holds('ios/Shared/AutofillKey.swift', [
+      'Data("$lower-seal-binder-v1".utf8)',
+      '"com.$lower.app.autofill.binder"',
+      '"$lower-autofill-v3"',
+    ]);
   });
 
   test('the sign-in callback, the device types and the notification channels', () {
@@ -93,7 +110,8 @@ void main() {
     holds('$kotlin/autofill/AutofillKey.kt', [
       'ALIAS = "${lower}_autofill_v2"',
       'LEGACY_ALIAS = "${lower}_autofill"',
-      'INFO = "$lower-autofill-v2"',
+      'OLD_INFO = "$lower-autofill-v2"',
+      'INFO = "$lower-autofill-v3"',
     ]);
     holds('$kotlin/devicekeys/DeviceKeyChannel.kt', ['PREFIX = "${lower}_device_"']);
     holds('$kotlin/unlock/UnlockKeyChannel.kt', ['PREFIX = "${lower}_unlock_"', 'CONFIRM_ALIAS = "${lower}_owner_confirm"']);

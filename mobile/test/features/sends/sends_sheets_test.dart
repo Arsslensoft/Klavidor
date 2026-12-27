@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/send.dart';
 import 'package:kemlock/features/sends/new_send_sheet.dart';
+import 'package:kemlock/features/sends/send_edit_sheet.dart';
 import 'package:kemlock/features/sends/sends_page.dart';
 import 'package:kemlock/features/sends/sends_providers.dart';
 import 'package:kemlock/features/sends/sends_service.dart';
@@ -51,6 +52,7 @@ KmSend _send(
   int accessCount = 0,
   DateTime? expiresAt,
   bool ready = true,
+  int format = 1,
 }) {
   final id = '$_id${n.toString().padLeft(2, '0')}';
   return KmSend(
@@ -61,6 +63,7 @@ KmSend _send(
     sealedKey: Uint8List(sendSealedKeyLength),
     payload: Uint8List(40),
     hasPassword: hasPassword,
+    format: format,
     accessCount: accessCount,
     hideEmail: false,
     disabled: disabled,
@@ -91,6 +94,29 @@ class _FakeService extends SendsService {
   Object? makeError;
   Object? listError;
   var listed = <OwnedSend>[];
+
+  /// Whether the server makes a password part of the encryption.
+  var protects = true;
+  final edits = <SendEdit>[];
+  String? newLink;
+
+  @override
+  Future<bool> passwordProtectsContents() async => protects;
+
+  /// The payload doesn't open without a password, whatever the Send says of its format.
+  var needsPassword = false;
+
+  @override
+  Future<SendPayload> view(OwnedSend owned, {String? password}) async {
+    if (needsPassword && password == null) throw const SendsInvalidInput(SendsInvalid.passwordNeeded);
+    return SendPayload.text(name: owned.meta!.name, text: 'the text');
+  }
+
+  @override
+  Future<SendChange> update(OwnedSend owned, SendEdit edit) async {
+    edits.add(edit);
+    return SendChange(owned.send, newLink: newLink);
+  }
 
   @override
   Future<MadeSend> make(NewSend input) async {
@@ -310,6 +336,99 @@ void main() {
     });
   });
 
+  group('a password on a Send', () {
+    testWidgets('that would only guard the download is said so before the Send is made', (tester) async {
+      final service = _FakeService()..protects = false;
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openNewSend();
+      await tester.enterText(_field('sends.field.name'), 'Wi-Fi');
+      await tester.enterText(_field('sends.field.text'), 'on the fridge');
+      await tester.pump();
+      expect(find.text(t('sends.password.downloadOnly')), findsNothing);
+      await tester.enterText(_field('sends.password'), 'hunter2');
+      await tester.pump();
+      expect(find.text(t('sends.password.downloadOnly')), findsOneWidget);
+
+      await tester.tap(find.text(t('sends.make')));
+      await app.pumpFor(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(service.made.single.acceptDownloadOnlyPassword, isTrue);
+    });
+
+    testWidgets('added to a text Send says that the link changes, then shows the new one', (tester) async {
+      final newLink = 'https://kem.example.com/#/send/AAAAAAAAAAAAAAAAAAAAAA/${'B' * 43}/2';
+      final service = _FakeService()
+        ..listed = [_owned(_send(8), 'Open one')]
+        ..newLink = newLink;
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      await tapOn(tester, find.text('Open one'));
+      await tapOn(tester, find.text(t('sends.detail.edit')));
+      expect(find.text(t('sends.edit.linkChanges')), findsNothing);
+      await tester.enterText(_field('sends.password'), 'hunter2');
+      await tester.pump();
+      expect(find.text(t('sends.edit.linkChanges')), findsOneWidget);
+
+      await tapOn(tester, find.text(t('sends.edit.save')));
+
+      expect(service.edits.single.newPassword, 'hunter2');
+      expect(find.text(t('sends.link.replaced')), findsOneWidget);
+      expect(find.byWidgetPredicate((widget) => widget is TextField && widget.controller?.text == newLink), findsOneWidget);
+    });
+
+    testWidgets('that the server does not tell of is still asked for, to show the text and to edit it', (tester) async {
+      final service = _FakeService()
+        ..listed = [_owned(_send(10, hasPassword: true), 'Untold one')]
+        ..needsPassword = true;
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      await tapOn(tester, find.text('Untold one'));
+
+      await tapOn(tester, find.text(t('sends.detail.view')));
+      expect(find.byKey(const ValueKey('send-current-password')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      await tapOn(tester, find.text(t('sends.detail.edit')));
+      expect(find.text(t('sends.current.show')), findsOneWidget);
+      expect(find.text(t('sends.error.passwordNeeded')), findsNothing);
+    });
+
+    testWidgets('changed on a Send only it reads, on a server without the newer format, is not said to guard less', (tester) async {
+      final service = _FakeService()
+        ..listed = [_owned(_send(11, hasPassword: true, format: 2), 'Locked one')]
+        ..protects = false;
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      await tapOn(tester, find.text('Locked one'));
+      await tapOn(tester, find.text(t('sends.detail.edit')));
+      await tapOn(tester, find.text(t('sends.edit.password.change')));
+      await tester.enterText(_field('sends.edit.password.new'), 'hunter3');
+      await tester.pump();
+
+      expect(find.text(t('sends.password.downloadOnly')), findsNothing);
+    });
+
+    testWidgets('that locks a Send leaves its dates and switch changeable without it', (tester) async {
+      final service = _FakeService()..listed = [_owned(_send(9, hasPassword: true, format: 2), 'Locked one')];
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      await tapOn(tester, find.text('Locked one'));
+      await tapOn(tester, find.text(t('sends.detail.edit')));
+      await tapOn(tester, find.descendant(of: find.byType(SendEditSheet), matching: find.byType(AppSwitch)).last);
+      await tapOn(tester, find.text(t('sends.edit.save')));
+
+      expect(service.edits.single.text, isNull);
+      expect(service.edits.single.newPassword, isNull);
+    });
+  });
+
   group('the Sends page', () {
     testWidgets('shows each status, and a Send that cannot be read here', (tester) async {
       final service = _FakeService()
@@ -351,6 +470,18 @@ void main() {
       expect(tester.widget<StatusTag>(find.descendant(of: sheet, matching: find.byType(StatusTag))).tone, inList);
       final title = tester.getTopLeft(find.descendant(of: sheet, matching: find.text('Used one'))).dx;
       expect(tester.getTopLeft(find.descendant(of: sheet, matching: find.byIcon(Icons.copy_rounded))).dx, title);
+    });
+
+    testWidgets('a Send that only its password reads asks for it before showing the text', (tester) async {
+      final service = _FakeService()..listed = [_owned(_send(7, hasPassword: true, format: 2), 'Locked one')];
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+
+      await tapOn(tester, find.text('Locked one'));
+      await tapOn(tester, find.text(t('sends.detail.view')));
+
+      expect(find.byKey(const ValueKey('send-current-password')), findsOneWidget);
     });
 
     testWidgets('shows the empty state when nothing is listed', (tester) async {

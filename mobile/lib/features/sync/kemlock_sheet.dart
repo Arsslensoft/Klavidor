@@ -17,9 +17,14 @@ import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/server_spaces.dart' show spaceCacheForRestored;
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'account/account_emergency_access.dart';
+import 'account/account_secret_key.dart';
 import 'account/account_sheet.dart';
+import 'account/account_support.dart';
+import 'account/kemlock_marks.dart';
+import 'account/kemlock_replace_offer.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'certificate_trust.dart';
+import 'kemlock/km_account_changes.dart' show KmProfile;
 import 'kemlock/km_api.dart';
 import 'kemlock/km_cache.dart' show KmCache, kmSentKey;
 import 'kemlock/km_failover.dart';
@@ -28,9 +33,11 @@ import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock_devices.dart';
 import 'kemlock_held.dart';
+import 'kemlock_host_factory.dart';
 import 'kemlock_matching_section.dart';
 import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
+import 'kemlock_not_kept.dart';
 import 'kemlock_push.dart' show stopPushOfLastAccount;
 import 'kemlock_push_switch.dart';
 import 'kemlock_resume.dart';
@@ -71,14 +78,75 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
 
   KemlockTarget get _target => widget.target;
 
+  /// The version of the Secret Key this phone keeps for the account, or null when it keeps none. Turning sync off takes
+  /// the key off the phone.
+  Future<int?> _keptSecretKeyVersion() async {
+    final keys = kemlockSecretKeysOf(ref);
+    final server = Uri.tryParse(_target.home.url);
+    if (keys == null || server == null) return null;
+    try {
+      final held = await keys.held(server, _target.accountId);
+      final version = held.v2 != null ? 2 : (held.v1 != null ? 1 : null);
+      held.wipeKeys();
+      return version;
+    } catch (_) {
+      // Unreadable: nothing to show
+      return null;
+    }
+  }
+
+  /// Whether this phone keeps a Secret Key aside whose answer it never got: it may be the account's only one here.
+  Future<bool> _hasPendingKey() async {
+    final keys = kemlockSecretKeysOf(ref);
+    final server = Uri.tryParse(_target.home.url);
+    if (keys == null || server == null) return false;
+    try {
+      final aside = await keys.pending(server, _target.email);
+      for (final key in aside) {
+        key.wipeKey();
+      }
+      return aside.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _turnOff() async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
     final controller = ref.read(vaultControllerProvider.notifier);
+    final kept = await _keptSecretKeyVersion();
+    final aside = await _hasPendingKey();
+    if (!mounted || !controller.stillOpen(session)) return;
     final confirmed = await showConfirmDialog(
       context,
       title: context.t('sync.off.title'),
-      body: Text(context.t('sync.off.kemlockBody', {'host': kmHost(_target.home.url)})),
+      body: kept == null && !aside
+          ? Text(context.t('sync.off.kemlockBody', {'host': kmHost(_target.home.url)}))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Text(context.t('sync.off.kemlockBody', {'host': kmHost(_target.home.url)})),
+                if (aside) Text(context.t('sync.off.pendingKeyBody')),
+                if (kept != null) Text(context.t('sync.off.secretKeyBody')),
+                if (kept != null)
+                  Builder(
+                    builder: (dialog) => TextButton(
+                      key: const ValueKey('sync-off-show-secret-key'),
+                      onPressed: () => showAppBottomSheet<void>(
+                        dialog,
+                        label: dialog.t('kemlock.acct.secretKey.title'),
+                        builder: (_) => KemlockSecretKeySheet(
+                          profile: KmProfile(userId: _target.accountId, email: _target.email, secretKeyVersion: kept),
+                        ),
+                      ),
+                      child: Text(dialog.t('sync.off.showSecretKey')),
+                    ),
+                  ),
+              ],
+            ),
       confirmLabel: context.t('sync.off.confirm'),
       cancelLabel: context.t('changePw.cancel'),
     );
@@ -91,6 +159,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final push = ref.read(pushTokensProvider);
     setState(() => _busy = true);
     try {
+      // What the account's keys were is kept when they are removed, so a later sign-in can't be answered with older ones
+      await kmKeepStoredMark(VaultKmValues(vault, session)).catchError((Object _) {});
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
       // Locked meanwhile: what is removed below would be whichever vault is open now
@@ -199,6 +269,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           // Paused, not failed: the last sync's time and result stay shown under it
           if (offline) OfflineAlert(context.t('sync.offline')),
           if (away != null) _away(context, away),
+          const KemlockReplaceOwed(),
           Semantics(
             liveRegion: true,
             child: AppAlert(
@@ -248,6 +319,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
             ),
           if (problem == SyncProblem.removals) ..._removals(context, status?.count ?? 0),
           KemlockHeldSection(target: _target, disabled: _busy || offline),
+          const KemlockNotKeptSection(),
           const KemlockMoveSection(),
           Align(
             alignment: AlignmentDirectional.centerStart,

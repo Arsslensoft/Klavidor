@@ -14,7 +14,7 @@ import '../spaces/space_head_store.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_auth_api.dart' show KmPushToken;
 import 'kemlock/km_dedup_api.dart' show KmHints;
-import 'kemlock/km_failover.dart' show KmAway;
+import 'kemlock/km_failover.dart' show KmAway, KmHomeChange;
 import 'kemlock/km_files.dart';
 import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
@@ -128,6 +128,7 @@ KmHost makeKmHost({
   void Function(KmAway? away)? onAway,
   Future<KmPushToken?> Function()? pushToken,
   void Function(KemlockTarget next)? onList,
+  Future<bool> Function(KmHomeChange change)? confirmHomeChange,
   Future<SiteResolver> Function()? dedupSites,
   void Function(KmHints hints)? onHints,
   void Function(bool enabled)? onMatching,
@@ -155,6 +156,8 @@ KmHost makeKmHost({
     onAway: onAway,
     pushToken: pushToken,
     onList: onList,
+    // Without it no address the phone doesn't know is ever taken
+    confirmHomeChange: confirmHomeChange,
     dedupSites: dedupSites,
     onHints: onHints,
     onMatching: onMatching,

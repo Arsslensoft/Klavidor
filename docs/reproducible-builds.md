@@ -94,6 +94,19 @@ each release on their own machine after it is built, with
 [`sign.sh`](../mobile/tool/release/sign.sh); the signed file is the built file with a
 signature added and nothing else changed.
 
+Before signing, `sign.sh` asks GitHub for the build attestation of each APK: that
+[`release.yml`](../.github/workflows/release.yml), run for the tag of the version in the file's
+name, made that file from the commit the tag names in the clone it runs in. It refuses every APK
+of the release if one has none, or if that commit is not on `origin/main`, so a file changed on
+the draft release is not signed. Fetch first (`git fetch origin --tags`): the script fetches
+nothing. Anyone can ask the attestation of an unsigned APK of a release:
+
+```bash
+gh attestation verify klavidor-1.2.0-arm64-v8a-unsigned.apk --repo Arsslensoft/Klavidor
+```
+
+The attestation is of the unsigned file. The signed APKs are vouched for by the release key.
+
 The SHA-256 of the release key's certificate:
 
 ```text

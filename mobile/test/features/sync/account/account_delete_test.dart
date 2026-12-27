@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_delete.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
+import 'package:kemlock/features/sync/kemlock/km_rotation.dart' show keyKemlockRotation;
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
@@ -79,6 +80,19 @@ void main() {
     expect(routes.bodies['DELETE /account'], {
       'proof': {'webauthn': passkeys.expectedCredential},
     });
+  });
+
+  testWidgets('an unfinished replacement of the vault key goes with the account', (tester) async {
+    final routes = AccountRoutes()..on('DELETE /account', <String, Object?>{});
+    answerPasskeyProofOptions(routes);
+    final kit = await openAccountWidget(tester, routes, () => const KemlockDeleteSheet(profile: passwordless));
+    await tester.runAsync(() => kit.vaultStore.saveEncryptedValue(keyKemlockRotation, {'v': 1}, kit.session));
+    expect(kit.kv.getItem(keyKemlockRotation), isNotNull);
+
+    await confirmPasswordless(tester);
+    await tester.pumpAndSettle();
+
+    expect(kit.kv.getItem(keyKemlockRotation), isNull);
   });
 
   testWidgets('one with no passkey either is told to sign in again when the server says the sign-in is old', (tester) async {

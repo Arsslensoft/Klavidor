@@ -1,6 +1,6 @@
 /// The Emergency Sheet on paper: the server, the account, when the sheet was made, the Secret Key as text and as the QR
-/// code a new phone scans (`kemlock-sk://v1?...`, `KmEmergencySheetText.toQrUri`), and a line to write the master password
-/// on. The words come from the caller (the app's language); the fonts are the app's Geist, as the other printouts use.
+/// code a new phone scans (`KmEmergencySheetText.toQrUri`), and an empty line to write the master password on, which is
+/// never filled in. The words come from the caller (the app's language); the fonts are the app's Geist, as the other printouts use.
 library;
 
 import 'dart:math' as math;
@@ -17,6 +17,7 @@ class EmergencySheetPage {
     required this.title,
     required this.keep,
     required this.never,
+    required this.warning,
     required this.rows,
     required this.qr,
     required this.scanHint,
@@ -30,6 +31,9 @@ class EmergencySheetPage {
 
   /// "The server never has your Secret Key."
   final String never;
+
+  /// What is lost without the key: nobody can open the vault, the server's owner included.
+  final String warning;
 
   /// Label and value pairs: server, account, created, Secret Key.
   final List<({String label, String value})> rows;
@@ -63,6 +67,8 @@ Future<Uint8List> buildEmergencySheetPdf(EmergencySheetPage page, PdfPageFormat 
           pw.SizedBox(height: 6),
           pw.Text(page.keep, style: const pw.TextStyle(fontSize: 10, color: _muted)),
           pw.Text(page.never, style: const pw.TextStyle(fontSize: 10, color: _muted)),
+          pw.SizedBox(height: 4),
+          pw.Text(page.warning, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 18),
           for (final row in page.rows)
             pw.Padding(

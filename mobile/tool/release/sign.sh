@@ -6,6 +6,12 @@
 #
 #   tool/release/sign.sh <keystore> <key alias> <dir with the unsigned APKs>
 #
+# Before it signs anything it asks GitHub for the build attestation of every APK: that release.yml
+# made this very file from the tag v<version> its name says, at the commit that tag names in this
+# clone, which must be on origin/main. A file that was built elsewhere, or swapped on the draft
+# release, is refused. It needs the GitHub CLI, logged in (gh auth login), and a clone that has the
+# tag: run `git fetch origin --tags` first. The script itself fetches nothing.
+#
 # Each klavidor-<version>-<abi>-unsigned.apk gives klavidor-<version>-<abi>.apk
 # beside it, and SHA256SUMS lists every file of the release. It uses apksigner
 # from build-tools 34 and refuses any other: F-Droid checks a release by
@@ -31,15 +37,46 @@ case "$version" in
   *) echo "sign.sh: apksigner of build-tools ${version:-unknown}; F-Droid can copy only a signature made by build-tools 34's" >&2; exit 1 ;;
 esac
 
+shopt -s nullglob
+unsigned=("$dir"/klavidor-*-unsigned.apk)
+[ ${#unsigned[@]} -gt 0 ] || { echo "sign.sh: no klavidor-*-unsigned.apk in $dir" >&2; exit 1; }
+
+# Every APK is checked before the first is signed, and before the password is asked for
+repo="${KLAVIDOR_REPO:-Arsslensoft/Klavidor}"
+gh="${GH:-gh}"
+command -v "$gh" >/dev/null || { echo "sign.sh: the GitHub CLI (gh) is needed to check the attestations" >&2; exit 1; }
+release=""
+for apk in "${unsigned[@]}"; do
+  name="$(basename "$apk" -unsigned.apk)"
+  name="${name#klavidor-}"
+  version=""
+  for abi in armeabi-v7a arm64-v8a x86_64; do
+    case "$name" in *-"$abi") version="${name%-"$abi"}" ;; esac
+  done
+  [ -n "$version" ] || { echo "sign.sh: $(basename "$apk") is not named klavidor-<version>-<abi>-unsigned.apk" >&2; exit 1; }
+  [ -z "$release" ] || [ "$release" = "$version" ] ||
+    { echo "sign.sh: APKs of two releases, $release and $version, in $dir" >&2; exit 1; }
+  release="$version"
+done
+
+clone="$(cd "$(dirname "$0")" && pwd)"
+commit="$(git -C "$clone" rev-parse --verify --quiet "refs/tags/v$release^{commit}")" ||
+  { echo "sign.sh: this clone has no tag v$release (git fetch origin --tags): nothing is signed" >&2; exit 1; }
+git -C "$clone" merge-base --is-ancestor "$commit" refs/remotes/origin/main ||
+  { echo "sign.sh: v$release is not on origin/main (git fetch origin): nothing is signed" >&2; exit 1; }
+
+for apk in "${unsigned[@]}"; do
+  "$gh" attestation verify "$apk" --repo "$repo" --source-digest "$commit" \
+    --cert-identity "https://github.com/$repo/.github/workflows/release.yml@refs/tags/v$release" >/dev/null ||
+    { echo "sign.sh: GitHub does not attest that release.yml built $(basename "$apk") from v$release: nothing is signed" >&2; exit 1; }
+  echo "Attested: $(basename "$apk"), built by release.yml from v$release ($commit)"
+done
+
 if [ -z "${KLAVIDOR_KEYSTORE_PASSWORD:-}" ]; then
   read -rs -p "Keystore password: " KLAVIDOR_KEYSTORE_PASSWORD
   echo
 fi
 export KLAVIDOR_KEYSTORE_PASSWORD
-
-shopt -s nullglob
-unsigned=("$dir"/klavidor-*-unsigned.apk)
-[ ${#unsigned[@]} -gt 0 ] || { echo "sign.sh: no klavidor-*-unsigned.apk in $dir" >&2; exit 1; }
 
 for apk in "${unsigned[@]}"; do
   signed="${apk%-unsigned.apk}.apk"

@@ -2,30 +2,54 @@
 /// ask the current password again (the server checks it with a fresh OPAQUE login, so a stolen session changes nothing),
 /// and a fresh code of the second step when the account has one on. The root key stays: it is wrapped again under the new
 /// password, so no item is touched. An address change takes effect only when the link mailed to the new address is opened.
-/// The password sheet also sets the first password of an account a server took over without one.
+/// The password sheet also sets the first password of an account that has none, which comes with a Secret Key: the person
+/// keeps its Emergency Sheet before the password is set.
 library;
+
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/providers.dart';
+import '../../../crypto/account/secret_key.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
+import '../../lock/password_strength.dart';
+import '../kemlock/km_account.dart';
 import '../kemlock/km_account_changes.dart';
+import '../kemlock/km_api.dart';
 import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_models.dart' show KemlockTarget;
 import '../kemlock/km_register.dart' show kmMasterPasswordMin;
+import '../kemlock/km_secret_key_entry.dart';
 import '../kemlock/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
+import 'account_rotation.dart';
 import 'account_support.dart';
+import 'emergency_sheet_step.dart';
+import 'kemlock_secret_keys.dart';
 
 /// Whether [text] looks like an address the server may take: something before and after one `@`, and a dot after it.
 bool looksLikeEmail(String text) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text.trim());
 
-/// What is wrong with the new password, as the end of a `kemlock.acct.password.problem.*` message id, or null.
-String? passwordProblem(String current, String next, String again) {
-  if (next.length < kmMasterPasswordMin) return 'short';
+/// What is wrong with the new password, as the end of a `kemlock.acct.password.problem.*` message id, or `unchecked` when
+/// it can't be judged yet, or null. [email], the
+/// account's, and [words], such as its name and the server's host, count as easy to guess: what the change itself refuses
+/// is said before there is anything to keep.
+String? passwordProblem(String current, String next, String again, {String email = '', List<String> words = const []}) {
+  final easy = [email, ...words].map((word) => word.trim()).where((word) => word.isNotEmpty).toList();
+  switch (passwordRefusal(next, userInputs: easy)) {
+    case PasswordRefusal.short:
+      return 'short';
+    case PasswordRefusal.weak:
+      // Without the estimator's data nothing was judged ([StrengthUnavailable] says so)
+      return loadedStrengthData == null ? 'unchecked' : 'weak';
+    case null:
+  }
   if (next != again) return 'mismatch';
   if (next == current) return 'same';
   return null;
@@ -58,6 +82,13 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
   var _done = false;
   var _needsPasskey = false;
 
+  /// A Secret Key made for a first password, and whether the person kept its Emergency Sheet: none is used before that.
+  KmSecretKeyV2? _newKey;
+  var _sheetKept = false;
+
+  /// The key was kept aside before this sheet: it may have been sent already.
+  var _madeBefore = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +102,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     for (final controller in [_current, _next, _again, _proof]) {
       controller.dispose();
     }
+    _newKey?.wipeKey();
     super.dispose();
   }
 
@@ -79,7 +111,12 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
   /// The account has no password at this server yet: there is none to ask for or to change.
   bool get _first => _profile.canSetFirstPassword;
 
-  String? get _problem => _next.text.isEmpty ? null : passwordProblem(_current.text, _next.text, _again.text);
+  String? get _problem {
+    if (_next.text.isEmpty) return null;
+    final target = kemlockTargetOf(ref);
+    final words = [_profile.name ?? '', if (target != null) Uri.parse(target.home.url).host];
+    return passwordProblem(_current.text, _next.text, _again.text, email: _profile.email, words: words);
+  }
 
   bool get _ready =>
       !busy &&
@@ -96,35 +133,21 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     final keys = kemlockSecretKeysOf(ref);
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
-    final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+    final server = Uri.parse(target.home.url);
+    final held = await keys.held(server, _profile.userId);
     // Closed while the keys were read: there is no sheet left to say anything on
     if (!mounted) return held.wipeKeys();
     final bool? changed;
     setState(() => _needsPasskey = false);
     try {
       changed = await run((connection, account) async {
-        if (_first) {
-          // A passkey or security key of the account proves it, else this phone's copy of the account's signing key
-          final keyed = await KmTwoStepApi(connection).proofWebauthnOptions() != null;
-          if (!keyed && _profile.twoStep) {
-            if (mounted) setState(() => _needsPasskey = true);
-            return false;
-          }
-          if (!mounted) return false;
-          await kemlockAccountChanges(ref, connection).setFirstPassword(
-            profile: _profile,
-            account: account,
-            password: _next.text,
-            passkey: keyed ? KmFreshProof.later(() async => KmFreshProof.webauthn(await proveWebauthn(context, ref, connection))) : null,
-            secretKey: held,
-          );
-          return true;
-        }
+        if (_first) return _setFirst(connection, account, keys, server, held);
         await kemlockAccountChanges(ref, connection).changePassword(
           profile: _profile,
           account: account,
           current: _current.text,
           next: _next.text,
+          strength: await kmPasswordStrength(),
           signOutOthers: _signOutOthers,
           proof: _proof.text,
           secretKey: held,
@@ -146,9 +169,105 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     }
   }
 
+  /// Sets the first password, with the Secret Key the account made before, or else a new one. A new one is first shown on
+  /// its Emergency Sheet, which sends nothing: false then, and the sheet's button calls this again.
+  Future<bool> _setFirst(KmConnection connection, KmAccount account, VaultKmSecretKeyStore keys, Uri server, KmHeldSecretKey held) async {
+    // A passkey or security key of the account proves it, else this phone's copy of the account's signing key
+    final keyed = await KmTwoStepApi(connection).proofWebauthnOptions() != null;
+    if (!keyed && _profile.twoStep) {
+      if (mounted) setState(() => _needsPasskey = true);
+      return false;
+    }
+    if (!mounted) return false;
+    final changes = kemlockAccountChanges(ref, connection);
+    KmSecretKeyV2? copied;
+    try {
+      copied = await changes.accountSecretKey(account);
+    } on KmAccountError catch (e) {
+      // A copy that doesn't open is replaced by the one this sends
+      if (e.issue != KmAccountIssue.secretKeyUnreadable) rethrow;
+    }
+    final own = copied ?? held.v2;
+    if (own == null && !_sheetKept) {
+      // A key kept aside may be the account's by now, so its sheet is shown again rather than another made
+      final aside = await keys.pending(server, _profile.email);
+      if (mounted) {
+        setState(() {
+          if (_newKey != null) return;
+          _madeBefore = aside.isNotEmpty;
+          _newKey = aside.isEmpty ? KmSecretKeyV2.generate() : aside.removeLast();
+        });
+      }
+      for (final key in aside) {
+        key.wipeKey();
+      }
+      return false;
+    }
+    final made = own == null;
+    // A copy of its own: the sheet closing wipes the field's key while the request may still be using it
+    final key = KmSecretKeyV2.fromBytes((own ?? _newKey!).bytes);
+    copied?.wipeKey();
+    // Kept aside until the server answers, so a lost answer doesn't lose it
+    await keys.savePending(server, _profile.email, key);
+    if (!mounted) return false;
+    try {
+      await changes.setFirstPassword(
+        profile: _profile,
+        account: account,
+        password: _next.text,
+        strength: await kmPasswordStrength(),
+        secretKey: key,
+        heldSecretKey: held.v2,
+        passkey: keyed ? KmFreshProof.later(() async => KmFreshProof.webauthn(await proveWebauthn(context, ref, connection))) : null,
+      );
+    } on KmAccountError catch (e) {
+      if (e.issue == KmAccountIssue.unconfirmed) {
+        // Sent, so it may still be taken: no later refusal drops the key
+        _madeBefore = true;
+        // The answer was lost: the profile says whether there is a password now, and the server's copy which key
+        final profile = await changes.profile();
+        if (!profile.hasPassword || profile.secretKeyVersion != 2) rethrow;
+        final copy = await changes.accountSecretKey(account);
+        final another = copy != null && copy != key;
+        copy?.wipeKey();
+        if (another) throw const KmAccountError(KmAccountIssue.otherSecretKey);
+      } else {
+        // Refused before anything was taken: a key just made is not kept aside
+        if (made && !_madeBefore && e.issue != KmAccountIssue.otherSecretKey) {
+          await keys.forgetPending(server, _profile.email, only: key);
+        }
+        rethrow;
+      }
+    }
+    await keys.keep(server, userId: _profile.userId, email: _profile.email, v2: key, keyVersion: account.keyVersion);
+    await keys.pinSecretKeyVersion(server, _profile.email, 2);
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    // The button follows the estimator, whose data may still be on its way
+    ref.watch(strengthDataProvider);
     final problem = _problem;
+    final target = kemlockTargetOf(ref);
+    if (_newKey case final key? when !_sheetKept && target != null) {
+      return EmergencySheetStep(
+        sheet: KmEmergencySheetText(
+          serverUrl: target.home.url,
+          email: _profile.email,
+          formattedSecretKey: key.format(),
+          createdAt: ref.read(clockProvider)(),
+        ),
+        onDone: () {
+          setState(() => _sheetKept = true);
+          unawaited(_change());
+        },
+        onCancel: () => setState(() {
+          _newKey?.wipeKey();
+          _newKey = null;
+        }),
+      );
+    }
     return PopScope(
       canPop: !busy,
       child: SyncSheetFrame(
@@ -166,6 +285,19 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
         children: [
           SheetText(context.t(_first ? 'kemlock.acct.password.first.body' : 'kemlock.acct.password.body')),
           ?alert,
+          // A new password alone leaves a copy made before it open to whoever cracks the old one
+          if (_done && !_first) ...[
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.rotate.afterPassword'))),
+            FilledButton.tonal(
+              key: const ValueKey('account-password-rotate'),
+              onPressed: () {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                unawaited(showKemlockRotation(navigator.context));
+              },
+              child: Text(context.t('kemlock.rotate.title')),
+            ),
+          ],
           if (!_done) ...[
             if (_needsPasskey)
               AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.password.first.needsPasskey'))),
@@ -198,7 +330,9 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
               autofill: const [AutofillHints.newPassword],
               fieldKey: const ValueKey('account-password-again'),
             ),
-            if (problem != null)
+            if (problem == 'unchecked')
+              const StrengthUnavailable()
+            else if (problem != null)
               AppAlert(
                 severity: AlertSeverity.warning,
                 child: Text(context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin})),
@@ -335,8 +469,14 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final server = Uri.parse(target.home.url);
     final keys = kemlockSecretKeysOf(ref);
     if (keys != null) {
-      await keys.pinSecretKeyVersion(server, email, await keys.minSecretKeyVersion(server, target.email));
-      await keys.pinAuthProtocolVersion(server, email, await keys.minAuthProtocolVersion(server, target.email));
+      // The new address's pins count what was pinned for it while the change waited, which is then its own
+      final secretKey = math.max(await keys.minSecretKeyVersion(server, target.email), await keys.minSecretKeyVersion(server, email));
+      final auth = math.max(await keys.minAuthProtocolVersion(server, target.email), await keys.minAuthProtocolVersion(server, email));
+      await keys.pinSecretKeyVersion(server, email, secretKey);
+      await keys.pinAuthProtocolVersion(server, email, auth);
+      await keys.dropAddressChangePins(server, email);
+      // The next sign-in looks for the Secret Key under the new address
+      await keys.moveAddress(server, userId: widget.profile.userId, from: target.email, to: email);
     }
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;

@@ -2,6 +2,9 @@
 /// recipient sees, notes only the owner sees, when it is deleted, whether the link stops earlier, how many times it may
 /// be opened, an optional password and "Hide my email". It makes the Send, then shows its link.
 ///
+/// Where the server can't make the password part of the encryption, the sheet says that it only guards the download,
+/// before the Send is made.
+///
 /// What a Send can't be made of or from is said on the sheet: offline mode, no Klavidor Server sync, and a phone on a
 /// replica, which the home server's Sends can't be made through. A file over 50 MB is refused before anything is
 /// sealed, an expiry after the deletion isn't offered, and a server's refusal (a policy, a smaller file limit) is shown
@@ -71,6 +74,9 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
   String? _error;
   MadeSend? _made;
 
+  /// Whether this server makes a password part of the encryption; null until it has said.
+  bool? _protects;
+
   List<TextEditingController> get _fields => [_name, _text, _notes, _password, _opens];
 
   @override
@@ -78,6 +84,20 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
     super.initState();
     for (final field in _fields) {
       field.addListener(_changed);
+    }
+    if (!ref.read(offlineProvider)) unawaited(_askProtects());
+  }
+
+  /// Asks what a password does on this server. A server that can't be asked is asked again when the Send is made.
+  Future<Object?> _askProtects() async {
+    final service = ref.read(sendsServiceProvider);
+    if (service == null) return null;
+    try {
+      final protects = await service.passwordProtectsContents();
+      if (mounted) setState(() => _protects = protects);
+      return null;
+    } on Object catch (e) {
+      return e;
     }
   }
 
@@ -141,6 +161,20 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
   Future<void> _make() async {
     final service = ref.read(sendsServiceProvider);
     if (service == null || _busy) return;
+    if (_password.text.isNotEmpty && _protects == null) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      final failed = await _askProtects();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (failed != null) _error = sendsErrorText(context, failed);
+      });
+      // What the password does is said first: the person reads it, then makes the Send
+      if (_protects != true) return;
+    }
     final now = ref.read(clockProvider)();
     final expiry = _expiryDays;
     final password = _password.text;
@@ -158,6 +192,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
         maxAccess: _limitOpens ? _opensNumber : null,
         password: password,
         hideEmail: _hideEmail,
+        acceptDownloadOnlyPassword: _protects == false,
       );
     } else {
       input = NewSend.text(
@@ -169,6 +204,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
         maxAccess: _limitOpens ? _opensNumber : null,
         password: password,
         hideEmail: _hideEmail,
+        acceptDownloadOnlyPassword: _protects == false,
       );
     }
     setState(() {
@@ -178,6 +214,14 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
     try {
       final made = await service.make(input);
       if (mounted) setState(() => _made = made);
+    } on SendsInvalidInput catch (e) {
+      if (!mounted) return;
+      // The server no longer does what it said: the notice goes up, and the Send is made on the next press
+      if (e.reason == SendsInvalid.downloadOnlyPassword) {
+        setState(() => _protects = false);
+      } else {
+        setState(() => _error = sendsErrorText(context, e));
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = sendsErrorText(context, e));
     } finally {
@@ -348,6 +392,8 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
               ),
             ),
           ),
+          if (hasPassword && _protects == false)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.password.downloadOnly'))),
           GroupRow(
             first: true,
             inset: 0,

@@ -1,5 +1,8 @@
 package com.arsslensoft.klavidor.passkeys
 
+import com.arsslensoft.klavidor.autofill.Bound
+import com.arsslensoft.klavidor.autofill.BoundSeal
+import com.arsslensoft.klavidor.autofill.SoftwareBinder
 import com.arsslensoft.klavidor.autofill.fixture
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -71,22 +74,26 @@ class PasskeyBytesTest {
     }
 
     @Test
-    fun sealsTheInboxRecordToTheSameFile() {
+    fun sealsTheInboxRecordToTheFixedFile() {
         val inbox = fixture.getJSONObject("inbox")
         val inboxKey = inbox.getJSONObject("key")
         val ephemeral = inbox.getJSONObject("ephemeral")
         val recipient = bytes(inboxKey, "point")
         val epk = bytes(ephemeral, "point")
         val ephemeralKey = P256.privateKey(bytes(ephemeral, "privateKey"))
+        val binder = SoftwareBinder()
 
         val shared = P256.sharedSecret(ephemeralKey, recipient)
         assertArrayEquals(bytes(inbox, "sharedSecret"), shared)
         assertArrayEquals(shared, P256.sharedSecret(P256.privateKey(bytes(inboxKey, "privateKey")), epk))
-        assertArrayEquals(bytes(inbox, "fileKey"), Inbox.fileKey(shared, epk, recipient))
+        assertArrayEquals(
+            Bound.bytes(Bound.case("passkey").getString("key")),
+            BoundSeal.key(shared, binder.bind(epk), epk, recipient, Inbox.INFO),
+        )
 
         val record = InboxRecord.parse(inbox.getJSONObject("record").toString())
-        val file = Inbox.seal(record, recipient, ephemeral = ephemeralKey to epk, nonce = bytes(inbox, "nonce"))
-        assertEquals(inbox.getString("file"), file)
+        val file = Inbox.seal(record, recipient, binder, ephemeral = ephemeralKey to epk, nonce = Bound.nonce("passkey"))
+        assertEquals(Bound.file("passkey"), file)
     }
 
     @Test
@@ -108,16 +115,15 @@ class PasskeyBytesTest {
         val inboxKey = inbox.getJSONObject("key")
         val recipient = bytes(inboxKey, "point")
         val record = InboxRecord("AQID", "example.com", null, "dQ", "alice", null, "AAAA", 5)
+        val binder = SoftwareBinder()
 
-        val first = JSONObject(Inbox.seal(record, recipient))
-        val second = JSONObject(Inbox.seal(record, recipient))
-        assertEquals(1, first.getInt("v"))
-        assertFalse(first.getString("epk") == second.getString("epk"))
-        assertFalse(first.getString("nonce") == second.getString("nonce"))
+        val first = Inbox.seal(record, recipient, binder)
+        val second = Inbox.seal(record, recipient, binder)
+        assertEquals(2, JSONObject(first).getInt("v"))
+        assertFalse(JSONObject(first).getString("epk") == JSONObject(second).getString("epk"))
+        assertFalse(JSONObject(first).getString("nonce") == JSONObject(second).getString("nonce"))
 
-        val epk = B64.decode(first.getString("epk"))
-        val key = Inbox.fileKey(P256.sharedSecret(P256.privateKey(bytes(inboxKey, "privateKey")), epk), epk, recipient)
-        val plain = String(open(key, B64.decode(first.getString("nonce")), B64.decode(first.getString("ct"))))
+        val plain = String(BoundSeal.open(P256.privateKey(bytes(inboxKey, "privateKey")), recipient, first, Inbox.INFO, Inbox.VERSION, binder))
         assertEquals("""{"credentialId":"AQID","rpId":"example.com","userHandle":"dQ","userName":"alice","privateKey":"AAAA","createdAt":5}""", plain)
     }
 

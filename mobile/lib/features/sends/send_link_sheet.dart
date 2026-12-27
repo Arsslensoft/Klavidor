@@ -21,12 +21,15 @@ import '../sync/sync_sheet_frame.dart';
 
 /// A Send's link with Copy and Share. [onDone] closes it; by default it pops the route it is in.
 class SendLinkSheet extends ConsumerStatefulWidget {
-  const SendLinkSheet({super.key, required this.link, this.hasPassword = false, this.onDone});
+  const SendLinkSheet({super.key, required this.link, this.hasPassword = false, this.replaces = false, this.onDone});
 
   final String link;
 
   /// Whether the link alone doesn't open the Send, which the sheet then says.
   final bool hasPassword;
+
+  /// Whether this link takes the place of another, which no longer opens the Send.
+  final bool replaces;
   final VoidCallback? onDone;
 
   @override
@@ -74,6 +77,7 @@ class _SendLinkSheetState extends ConsumerState<SendLinkSheet> {
         FilledButton(onPressed: widget.onDone ?? () => Navigator.of(context).pop(), child: Text(context.t('sends.link.done'))),
       ],
       children: [
+        if (widget.replaces) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.link.replaced'))),
         SheetText(context.t(widget.hasPassword ? 'sends.link.body.password' : 'sends.link.body')),
         SecretSelection(
           child: TextField(

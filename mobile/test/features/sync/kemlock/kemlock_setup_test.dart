@@ -10,19 +10,27 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/account/prf_wrap.dart';
 import 'package:kemlock/crypto/account/sealed_box.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:kemlock/features/sync/account/kemlock_marks.dart';
+import 'package:kemlock/features/sync/account/kemlock_replace_note.dart';
+import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
+import 'package:kemlock/features/sync/kemlock/km_marks.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
+import 'package:kemlock/features/sync/kemlock/km_register.dart' show KmRegisterIssue;
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/browser_auth.dart';
@@ -32,11 +40,12 @@ import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AlertSeverity, AppAlert;
 import 'package:kemlock/vault/vault_controller.dart';
-import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, ValueKey;
+import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../fakes/fake_security_keys.dart';
+import '../../../flows/flow_kit.dart' show tapOn;
 import '../../../helpers/test_app.dart';
 import '../../../security_key/soft_key.dart';
 import '../../spaces/chain_kit.dart';
@@ -84,8 +93,13 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTest
 }
 
 /// [_asking], and another device approves. The sheet is left on whatever follows the answer.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester, {String? signedInAs}) async {
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(
+  WidgetTester tester, {
+  String? signedInAs,
+  List<String>? secondStep,
+}) async {
   final (:kit, :server) = await _asking(tester, signedInAs: signedInAs);
+  server.deviceSecondStep = secondStep;
   final request = server.approvals.values.single;
   final sealed = await tester.runAsync(
     () => sealBox(request.publicKey, _account.root, context: SealContext.deviceApproval, aad: approvalAad(_account.userId, request.id)),
@@ -121,6 +135,15 @@ Future<FakeKemlockAccountServer> _opaqueServer() async {
   final server = FakeKemlockAccountServer(userId: _account.userId);
   await server.registerOpaque(_password, _account);
   return server;
+}
+
+/// A phone whose person closes the prompt while [refuse] is on.
+class _Refusing extends FakeDeviceKeys {
+  var refuse = true;
+
+  @override
+  Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) =>
+      refuse ? Future.error(const DeviceKeyError(DeviceKeyProblem.cancelled)) : super.unwrap(tag, wrapped, reason: reason);
 }
 
 /// The sync sheet of a vault with sync off, over [server], on the Klavidor Server choice.
@@ -224,6 +247,40 @@ void main() {
     expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
   });
 
+  testWidgets('closing the prompt of the trusted copy offers to try again with this phone', (tester) async {
+    final server = await _opaqueServer();
+    server.methods = {
+      'methods': ['sso'],
+      'sso': {'providerName': 'Example Co'},
+    };
+    final keys = _Refusing();
+    final trust = KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'));
+    final kit = await _open(
+      tester,
+      server,
+      overrides: [browserAuthProvider.overrideWithValue(_Browser()), kemlockTrustProvider.overrideWithValue(trust)],
+    );
+    final blob = await tester.runAsync(
+      () => trust.seal(
+        tag: kmTrustTag(kit.container.read(vaultControllerProvider).vault.id, _account.userId),
+        rootKey: _account.root,
+        accountId: uuidBytes(_account.userId),
+        deviceId: uuidBytes(FakeKemlockServer.deviceId),
+        keyVersion: 1,
+      ),
+    );
+    server.keyCopy = {'wrappedKey': b64urlEncode(blob!), 'protection': 'secure-enclave'};
+
+    await _connect(tester);
+    await tapButton(tester, t('kemlock.ways.sso', {'provider': 'Example Co'}));
+    expect(kit.settings?.kemlock, isNull);
+
+    keys.refuse = false;
+    await tapButton(tester, t('kemlock.trust.again'));
+
+    expect(kit.settings?.kemlock, isNotNull);
+  });
+
   testWidgets('the account the browser signed in is asked and kept, not the address that was typed', (tester) async {
     final (:kit, :server) = await _approved(tester, signedInAs: 'ada@example.com');
     expect(server.approvals.values.single.email, 'ada@example.com');
@@ -231,6 +288,37 @@ void main() {
     final own = _account.bundle.fingerprintDigits.split(' ');
     await _typeGroups(tester, [for (final number in _asked(tester)) own[number - 1]]);
     expect(kit.settings?.kemlock?.email, 'ada@example.com');
+  });
+
+  testWidgets('an approval of an account with a second step opens nothing until it is answered', (tester) async {
+    final (:kit, :server) = await _approved(tester, secondStep: ['totp']);
+
+    expect(find.text(t('kemlock.step.title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('kemlock-compare-confirm')), findsNothing);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
+
+    await tester.enterText(find.byType(TextField), server.totpCode);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    await _typeGroups(tester, [for (final number in _asked(tester)) own[number - 1]]);
+    expect(kit.settings?.kemlock, isNotNull);
+  });
+
+  testWidgets('an approval whose second step went through and whose account then didn’t open is left', (tester) async {
+    final (:kit, :server) = await _approved(tester, secondStep: ['totp']);
+    server.respond = (request) async =>
+        request.url.path.endsWith('/auth/two-factor') ? server.handle(request) : server.problem(503, 'unavailable');
+
+    await tester.enterText(find.byType(TextField), server.totpCode);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('kemlock.continue'));
+
+    expect(find.text(t('kemlock.approval.spent')), findsOneWidget);
+    expect(find.text(t('kemlock.step.title')), findsNothing);
+    expect(kit.settings?.kemlock, isNull);
   });
 
   testWidgets('one wrong group ends the sign-in and saves nothing', (tester) async {
@@ -319,15 +407,110 @@ void main() {
     expect(find.text(t('kemlock.ways.title')), findsOneWidget);
   });
 
-  testWidgets('a wrong password says "wrong email or password" and turns nothing on', (tester) async {
+  testWidgets('a key made on this phone that the server never took does not lock the account out', (tester) async {
+    final server = await _opaqueServer();
+    final kit = await _open(
+      tester,
+      server,
+      before: (kit) =>
+          VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+              .savePending(Uri.parse(_address), _email, KmSecretKeyV2.generate()),
+    );
+
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(server.opaqueStarts, 2, reason: 'with the key first, then the password alone');
+    expect(kit.settings?.kemlock?.accountId, _account.userId);
+  });
+
+  testWidgets('a wrong password says it may be that or a missing Secret Key, and turns nothing on', (tester) async {
     final kit = await _open(tester, await _opaqueServer());
 
     await _connect(tester);
     await tester.enterText(field(t('kemlock.field.password')), 'not the password');
     await tester.pump();
+    // Offered to a phone that holds no key for the account, and left empty here
+    expect(field(t('kemlock.field.secretKeyOptional')), findsOneWidget);
     await tapButton(tester, t('kemlock.signIn'));
 
-    expect(find.text(t('kemlock.signin.wrongPassword')), findsOneWidget);
+    expect(find.text(t('kemlock.signin.wrongPasswordOrSecretKey')), findsOneWidget);
+    expect(kit.settings?.kemlock, isNull);
+  });
+
+  testWidgets('a phone that keeps a Secret Key still takes another one, typed', (tester) async {
+    final server = await _opaqueServer();
+    // The account's key was replaced on another device since this phone kept its own
+    final next = KmSecretKeyV2.generate();
+    await server.registerWithSecretKey(_password, _account, next);
+    final kit = await _open(
+      tester,
+      server,
+      before: (kit) =>
+          VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+              .keep(Uri.parse(_address), userId: _account.userId, email: _email, v2: KmSecretKeyV2.generate(), keyVersion: 1),
+    );
+
+    await _connect(tester);
+    expect(field(t('kemlock.field.secretKeyOptional')), findsNothing, reason: 'the kept one is used unless another is typed');
+    await tester.ensureVisible(find.byKey(const ValueKey('kemlock-other-secret-key')));
+    await tester.tap(find.byKey(const ValueKey('kemlock-other-secret-key')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.enterText(field(t('kemlock.field.secretKeyOther')), next.format());
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(kit.settings?.kemlock?.accountId, _account.userId);
+    final store = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
+    expect((await store.loadSecretKeyV2(Uri.parse(_address), _account.userId))!.format(), next.format());
+  });
+
+  testWidgets('older keys than this phone saw turn nothing on until the person takes them', (tester) async {
+    final kit = await _open(tester, await _opaqueServer());
+    final marks = VaultKmMarks(VaultKmValues(kit.vaultStore, kit.session));
+    await marks.saveKeyMark(_account.userId, const KmKeyMark(keyVersion: 99, fingerprint: 'newer keys'));
+
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(find.text(t('kemlock.keysWentBack.body')), findsOneWidget);
+    expect(kit.settings?.kemlock, isNull);
+    expect((await marks.keyMark(_account.userId))!.keyVersion, 99);
+
+    await tapOn(tester, find.byKey(const ValueKey('kemlock-take-server-keys')));
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(kit.settings?.kemlock, isNotNull);
+    expect((await marks.keyMark(_account.userId))!.keyVersion, lessThan(99));
+  });
+
+  testWidgets('a phone signed in before marks were kept takes its stored keys as seen', (tester) async {
+    final kit = await _open(tester, await _opaqueServer());
+    // What an earlier version left: the account's keys, and no mark
+    await kit.vaultStore.saveEncryptedValue(keyKemlockAccount, {
+      'accountId': _account.userId,
+      'keyVersion': 99,
+      'rootKey': b64urlEncode(_account.root),
+      'kx1PrivateKey': b64urlEncode(_account.kx1.privateKey),
+      'sig1PrivateKey': b64urlEncode(_account.sig1.privateKey),
+      'kx1PublicKey': b64urlEncode(_account.kx1.publicKey),
+      'sig1PublicKey': b64urlEncode(_account.sig1.publicKey),
+    }, kit.session);
+    await kit.sync.load(kit.session);
+
+    final marks = VaultKmMarks(VaultKmValues(kit.vaultStore, kit.session));
+    expect((await marks.keyMark(_account.userId))!.keyVersion, 99);
+
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+    expect(find.text(t('kemlock.keysWentBack.body')), findsOneWidget);
     expect(kit.settings?.kemlock, isNull);
   });
 
@@ -692,6 +875,19 @@ void main() {
     }
   });
 
+  test('both languages have words for every notice about a passkey or a Secret Key, and for whatever stops a sign-up', () {
+    for (final language in ['en', 'fr']) {
+      final words = jsonDecode(File('assets/i18n/$language.json').readAsStringSync()) as Map<String, Object?>;
+      for (final id in [
+        for (final notice in KmPasskeyNotice.values) 'kemlock.passkeyNotice.${notice.name}',
+        for (final notice in KmSecretKeyNotice.values) 'kemlock.secretKeyNotice.${notice.name}',
+        for (final issue in KmRegisterIssue.values) 'kemlock.acct.register.problem.${issue.name}',
+      ]) {
+        expect(words, contains(id), reason: language);
+      }
+    }
+  });
+
   testWidgets("a password the server accepts but a space's Require SSO refuses says so, and offers SSO only", (tester) async {
     final server = await _opaqueServer();
     server.methods = {
@@ -877,6 +1073,63 @@ void main() {
       expect(find.text(t('kemlock.passkey.noCredential')), findsOneWidget);
       expect(kit.settings?.kemlock, isNull);
     });
+
+    testWidgets('an old copy of an account with no Secret Key yet is noted, and the key is asked for before the offer', (tester) async {
+      final prf = Uint8List.fromList(List.filled(32, 7));
+      final credential = Uint8List(16);
+      final server = await serverNaming(named);
+      server.passkeyWrap = {
+        'wrappedKey': b64urlEncode(
+          (await tester.runAsync(
+            () => wrapRootWithPrf(
+              prfOutput: prf,
+              credentialId: credential,
+              accountId: uuidBytes(_account.userId),
+              keyVersion: 1,
+              rootKey: _account.root,
+            ),
+          ))!,
+        ),
+        'keyVersion': 1,
+      };
+      server.features = [...server.features, 'prf-wrap-2', 'secret-key'];
+      final passkeys = _Passkeys(
+        supported: true,
+        answer: jsonEncode({
+          'id': b64urlEncode(credential),
+          'rawId': b64urlEncode(credential),
+          'type': 'public-key',
+          'response': {
+            'clientDataJSON': b64urlEncode([1]),
+            'authenticatorData': b64urlEncode(Uint8List(37)),
+            'signature': b64urlEncode([2]),
+            'userHandle': b64urlEncode(uuidBytes(_account.userId)),
+          },
+          'clientExtensionResults': {
+            'prf': {
+              'results': {'first': b64urlEncode(prf)},
+            },
+          },
+        }),
+      );
+      final kit = await _open(
+        tester,
+        server,
+        overrides: [platformPasskeysProvider.overrideWithValue(passkeys)],
+        // The keys this phone already knows, so the old copy is taken with no comparison
+        before: (kit) =>
+            VaultKmMarks(VaultKmValues(kit.vaultStore, kit.session)).saveKeyMark(_account.userId, KmKeyMark.of(_account.bundle)),
+      );
+
+      await _connect(tester);
+      await tapButton(tester, t('kemlock.ways.passkey'));
+
+      expect(find.text('${t('kemlock.passkeyNotice.upgradeNeedsSecretKey')} ${t('kemlock.replaceVaultKey.owed')}'), findsOneWidget);
+      expect(await kit.vaultStore.loadEncryptedValue(keyKemlockReplaceNote, kit.session), {_account.userId: 1});
+      await tester.tap(find.byKey(const ValueKey('kemlock-notice-ok')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('kemlock-replace-now')), findsNothing);
+    });
   });
 }
 
@@ -896,10 +1149,13 @@ class _ClosingBrowser implements KmBrowserAuth {
 }
 
 class _Passkeys implements KmPlatformPasskeys {
-  _Passkeys({required this.supported, this.error});
+  _Passkeys({required this.supported, this.error, this.answer});
 
   final bool supported;
   final KmPlatformPasskeyError? error;
+
+  /// What the phone's credential provider answers, or null for a failure.
+  final String? answer;
 
   /// Runs while the prompt would be up.
   void Function()? onGet;
@@ -910,7 +1166,7 @@ class _Passkeys implements KmPlatformPasskeys {
   @override
   Future<String> get(String requestJson) async {
     onGet?.call();
-    throw error ?? const KmPlatformPasskeyError('failed');
+    return answer ?? (throw error ?? const KmPlatformPasskeyError('failed'));
   }
 }
 

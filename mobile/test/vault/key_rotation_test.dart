@@ -696,14 +696,14 @@ void main() {
       return session;
     }
 
-    test('when it moves an old entry to the hardware ("Old only"), keeping when the key pair was made', () async {
-      final old = await vault.setupVault('pw');
-      await writeOldBiometricEntry(store, vaults, old);
+    test('when it deletes an old entry unopened ("Old only")', () async {
+      await writeOldBiometricEntry(store, vaults, await older());
 
       final unlock = await vault.unlockWithBiometrics('Unlock', _NoFallback());
+      final session = await vault.unlockAnyVault('pw', mainVault);
 
-      expect(unlock.outcome, BiometricOutcome.moved);
-      expect(await vault.loadKeyInfo(unlock.session!), KeyInfo(madeAt: made, exposed: true, asked: false));
+      expect(unlock.outcome, BiometricOutcome.passwordNeeded);
+      expect(await vault.loadKeyInfo(session), const KeyInfo(exposed: true, asked: false));
     });
 
     test('when it deletes the old entry once the hardware one opened the vault ("Both")', () async {

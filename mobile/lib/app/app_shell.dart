@@ -47,6 +47,9 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  /// The offer to replace an exposed key pair is on screen.
+  var _replaceOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -73,8 +76,11 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!offer) return;
       // After the frame: the listener can fire while the shell is first built, when no provider may change.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !ref.read(vaultControllerProvider).offerBiometric) return;
+        final state = ref.read(vaultControllerProvider);
+        if (!mounted || !state.offerBiometric) return;
         ref.read(vaultControllerProvider.notifier).biometricOffered();
+        // Set up for a key that is about to be replaced, it would go with that key: the replacement offers it once done
+        if (state.keyExposed && (state.offerKeyReplacement || _replaceOpen)) return;
         unawaited(showEnableBiometricSheet(context));
       });
     }, fireImmediately: true);
@@ -85,7 +91,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !ref.read(vaultControllerProvider).offerKeyReplacement) return;
         unawaited(ref.read(vaultControllerProvider.notifier).keyReplacementOffered());
-        unawaited(showReplaceKeySheet(context, exposed: true));
+        _replaceOpen = true;
+        unawaited(showReplaceKeySheet(context, exposed: true).whenComplete(() => _replaceOpen = false));
       });
     }, fireImmediately: true);
     // A set-up link another app handed over, which waited while the vault was locked.

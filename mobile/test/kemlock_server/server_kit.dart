@@ -5,8 +5,8 @@
 //   KEMLOCK_EMAIL=me@example.com KEMLOCK_PASSWORD='correct horse battery' \
 //     flutter test test/kemlock_server
 //
-// The server is the development build of kemlock-server, with an account that signs in with its master password
-// and no second step, made beforehand through the server's own tooling: this folder registers none, since the
+// The server is the development build of kemlock-server, with an account that signs in with its master password,
+// its Secret Key where it has one (KEMLOCK_SECRET_KEY) and no second step, made beforehand through the server's own tooling: this folder registers none, since the
 // phone has no registration of its own. Every test adds entries under random ids and deletes them again.
 //
 // - KEMLOCK_PIN: the SHA-256 fingerprint of a self-signed certificate, when the system doesn't trust it.
@@ -23,6 +23,7 @@ import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:kemlock/core/ids.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
@@ -51,6 +52,12 @@ String? get skipServer => serverUrl == null
 String? get serverPin => Platform.environment['KEMLOCK_PIN'];
 String get email => Platform.environment['KEMLOCK_EMAIL'] ?? '';
 String get password => Platform.environment['KEMLOCK_PASSWORD'] ?? '';
+
+/// The account's Secret Key, or null for an account without one.
+KmSecretKeyV2? get secretKey => switch (Platform.environment['KEMLOCK_SECRET_KEY']) {
+  final text? when text.isNotEmpty => KmSecretKeyV2.parse(text),
+  _ => null,
+};
 
 /// The replica's address and pin, or the server itself.
 Uri get replicaUrl => switch (Platform.environment['KEMLOCK_REPLICA_URL']) {
@@ -135,6 +142,7 @@ Future<LivePhone> signInPhone({String? withPassword}) async {
       device: KmDeviceInfo(name: 'Klavidor tests', kind: 'kemlock-android', id: newUuid()),
       opaque: OpaqueKmOpaque(),
       deviceKey: const {'protection': 'software'},
+      secretKeyV2: secretKey,
     );
     await signIn.ways(email);
     final step = await signIn.password(email, withPassword ?? password);

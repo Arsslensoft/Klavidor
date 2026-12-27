@@ -242,7 +242,7 @@ void main() {
       // The next steps are the ones for an account with keys: no copy of this phone's, so an approval
       expect(await phone.signIn.openWithTrust(signed.session, phone.trust, _tag), isNull);
       // and an approval's root key opens it
-      final byApproval = await phone.signIn.openWithRoot(signed.session, account.root);
+      final byApproval = await phone.signIn.openWithRoot(signed.session, account.root, keyVersion: 1);
       expect(byApproval.accountId, _userId);
     });
 

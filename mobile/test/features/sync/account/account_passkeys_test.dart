@@ -5,15 +5,20 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
+import 'package:kemlock/features/sync/account/kemlock_marks.dart';
+import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
-import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
+import 'package:material_ui/material_ui.dart' show FilledButton, Text, ValueKey;
 
 import '../../../fakes/fake_security_keys.dart';
 import '../../../helpers/test_app.dart';
+import '../../export/transfer_harness.dart' show pumpUntilFound;
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -312,10 +317,26 @@ void main() {
     testWidgets('opens the page for the credential, stores it with its name, the PRF wrap and the password proved after the touch', (
       tester,
     ) async {
-      final routes = addRoutes();
-      final finalization = await answerPasswordProof(routes);
+      final routes = addRoutes()
+        ..on('GET /config', {
+          'server': 'kemlock-server',
+          'apiVersions': ['v1'],
+          'features': ['prf-wrap-2'],
+        })
+        // The server's copy of the key is compared before a copy of the vault key is made with this one
+        ..on('GET /account/keys', {'keyVersion': 1});
+      final secretKey = KmSecretKeyV2.generate();
+      final finalization = await answerPasswordProof(routes, secretKey: secretKey);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      final kit = await openAccountWidget(
+        tester,
+        routes,
+        () => const KemlockPasskeysSheet(),
+        overrides: [browser.asOverride],
+        before: (kit) =>
+            VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+                .saveSecretKeyV2(Uri.parse('https://kem.example.com'), accountUserId, secretKey),
+      );
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -338,6 +359,7 @@ void main() {
       expect(body['name'], 'Work phone');
       expect((body['credential']! as Map<String, Object?>)['id'], 'cred-1');
       expect((body['prf']! as Map<String, Object?>)['wrappedKey'], isA<String>());
+      expect((body['prf']! as Map<String, Object?>)['wrapVersion'], 2, reason: 'the copy takes the Secret Key too');
       expect(body['proof'], {
         'password': {'loginState': 'LS', 'finalization': finalization},
       });
@@ -353,6 +375,90 @@ void main() {
       expect(logins.last, greaterThan(options));
       expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'the password is not kept');
       expect(find.text(t('kemlock.acct.passkeys.added', {'name': 'Work phone'})), findsOneWidget);
+      // Noted, so an older copy of this passkey's key, served later, is refused
+      final rawId = (body['credential']! as Map<String, Object?>)['rawId']! as String;
+      expect(await VaultKmMarks(VaultKmValues(kit.vaultStore, kit.session)).sawPrfWrap2(b64urlDecode(rawId)), isTrue);
+    });
+
+    Future<void> addWithoutProof(WidgetTester tester, AccountRoutes routes) async {
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+    }
+
+    // As [addWithoutProof], on a server that keeps a Secret Key, where the sheet of a new one comes first
+    Future<void> addUpToTheSheet(WidgetTester tester, AccountRoutes routes) async {
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      // The sheet comes over a progress bar, which never settles
+      await pumpUntilFound(tester, find.byKey(const ValueKey('emergency-sheet-key')));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    AccountRoutes passwordless() => addRoutes()
+      ..on('GET /account/profile', profileJson({'hasPassword': false}))
+      ..on('GET /account/keys', {'keyVersion': 1})
+      ..on('GET /config', {
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'features': ['prf-wrap-2', 'secret-key'],
+      });
+
+    testWidgets('leaving the sheet of the new Secret Key adds no passkey', (tester) async {
+      final routes = passwordless();
+      await addUpToTheSheet(tester, routes);
+      await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-cancel')));
+      await tester.tap(find.byKey(const ValueKey('emergency-sheet-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(routes.count('POST /account/passkeys'), 0);
+      expect(routes.count('PUT /account/secret-key'), 0);
+    });
+
+    testWidgets('a new Secret Key the server did not take adds no passkey, and says so', (tester) async {
+      final routes = passwordless()..on('PUT /account/secret-key', problemResponse(500, 'internal'));
+      await addUpToTheSheet(tester, routes);
+      final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+      await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-done')));
+      await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
+      // The key is sealed for the server, which needs real time
+      await pumpUntilFound(tester, find.text(t('kemlock.acct.passkeys.keyNotSaved')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.acct.passkeys.keyNotSaved')), findsOneWidget);
+      expect(routes.count('POST /account/passkeys'), 0);
+    });
+
+    testWidgets('a passkey that got no copy of the vault key is said to only sign in', (tester) async {
+      final routes = addRoutes()
+        ..on('POST /account/passkeys', {'id': 'pk-9', 'name': 'Work phone', 'prf': false})
+        ..on('GET /config', {
+          'server': 'kemlock-server',
+          'apiVersions': ['v1'],
+          'features': ['prf-wrap-2'],
+        })
+        ..on('GET /account/keys', {'keyVersion': 1});
+      await answerPasswordProof(routes);
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await _enterPassword(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.acct.passkeys.noCopy')), findsOneWidget);
     });
 
     testWidgets('closing the sheet without an answer stores nothing', (tester) async {
@@ -554,16 +660,6 @@ void main() {
 
     // An account with no password and no step, which the server may refuse to add its first passkey to
     AccountRoutes nothingToProve() => addRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
-
-    Future<void> addWithoutProof(WidgetTester tester, AccountRoutes routes) async {
-      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
-      await tester.tap(find.byKey(const ValueKey('passkey-add')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
-      await tester.tap(find.byKey(const ValueKey('passkey-make')));
-      await tester.pumpAndSettle();
-    }
 
     testWidgets('an old session is told to sign in again to add the first passkey, by the server’s slug', (tester) async {
       final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(403, 'sign-in-again'));

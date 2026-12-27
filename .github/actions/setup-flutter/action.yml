@@ -1,7 +1,7 @@
 name: Set up Flutter
 description: >
-  Installs the Flutter SDK Klavidor is built with, caches it and the pub cache (unless
-  cache is false), and
+  Installs the Flutter SDK Klavidor is built with, caches the pub cache (unless cache is
+  false), and
   resolves mobile/'s packages against a committed lockfile (--enforce-lockfile), for the
   store build (pubspec.lock) or the free build (pubspec.free.lock, swapped in by
   mobile/tool/build/use_free.sh).
@@ -17,7 +17,7 @@ inputs:
     default: "true"
   cache:
     description: >
-      Restore and save the Flutter SDK and pub caches: true or false. A job that signs a release
+      Restore and save the pub cache: true or false. A job that signs a release
       sets false, so it runs nothing that another job could have written to a cache.
     required: false
     default: "true"
@@ -27,31 +27,31 @@ runs:
   steps:
     # The one place the Flutter version is named for CI. Keep it equal to
     # mobile/tool/docker/flutter.sh and mobile/tool/release/Containerfile.
-    # Flutter from its own repository at the release tag. flutter-action calls actions/cache by tag inside
-    # itself, and this repository runs only actions pinned to a commit, so it can't be used.
-    - name: Cache the Flutter SDK
-      id: sdk
-      if: inputs.cache == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.tool_cache }}/flutter-3.50.3
-        key: flutter-3.50.3-${{ runner.os }}-${{ runner.arch }}
-
+    # Flutter from its own repository at the release tag, and then only if the tag holds the pinned commit:
+    # a tag can be moved, a commit can't. flutter-action calls actions/cache by tag inside itself, and this
+    # repository runs only actions pinned to a commit, so it can't be used.
+    # The SDK is cloned in every job and restored from no cache: the commit answers for the files of a
+    # fresh clone, not for the Dart SDK and tools a used one holds in bin/cache, which git ignores.
     - name: Flutter 3.50.3
       shell: bash
       env:
         SDK: ${{ runner.tool_cache }}/flutter-3.50.3
-        HIT: ${{ steps.sdk.outputs.cache-hit }}
+        # The commit of the release, "hash" in Flutter's releases_linux.json (tool/ci/check_flutter_pin.mjs
+        # checks it).
+        FLUTTER_COMMIT: "493b58a7f990b9f69491a0116208c713946ece77" # release 3.50.3
       run: |
-        if [ "$HIT" != true ]; then
-          # GitHub drops a clone now and then: try three times before failing the job.
-          for attempt in 1 2 3; do
-            rm -rf "$SDK"
-            git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$SDK" && break
-            [ "$attempt" = 3 ] && exit 1
-            echo "::warning::cloning Flutter failed (attempt $attempt of 3), retrying in $((attempt * 15))s"
-            sleep $((attempt * 15))
-          done
+        # GitHub drops a clone now and then: try three times before failing the job.
+        for attempt in 1 2 3; do
+          rm -rf "$SDK"
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$SDK" && break
+          [ "$attempt" = 3 ] && exit 1
+          echo "::warning::cloning Flutter failed (attempt $attempt of 3), retrying in $((attempt * 15))s"
+          sleep $((attempt * 15))
+        done
+        commit="$(git -C "$SDK" rev-parse HEAD)"
+        if [ "$commit" != "$FLUTTER_COMMIT" ]; then
+          echo "::error::The Flutter SDK is at commit $commit, not the pinned $FLUTTER_COMMIT"
+          exit 1
         fi
         echo "$SDK/bin" >> "$GITHUB_PATH"
         "$SDK/bin/flutter" config --no-analytics >/dev/null

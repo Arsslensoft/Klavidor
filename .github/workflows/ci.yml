@@ -109,6 +109,11 @@ jobs:
         working-directory: .
         run: node tool/ci/check_flutter_pin.mjs
 
+      # The guard that decides whether a dependency update merges by itself (offline)
+      - name: Dependency guard tests
+        working-directory: .
+        run: node --test .github/scripts/dependency-guard/guard.test.mjs
+
       - uses: ./.github/actions/setup-flutter
 
       # The page width, 140, is in analysis_options.yaml's formatter section: never pass -l.

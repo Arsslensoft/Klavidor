@@ -24,6 +24,7 @@ import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -874,19 +875,34 @@ void main() {
       expect(phone.state.phase, VaultPhase.unlocked);
     });
 
-    testWidgets('opens a vault whose entry an earlier version wrote, moving it to the hardware', (tester) async {
+    testWidgets('never opens the entry an earlier version wrote: it goes, and the password is asked for once', (tester) async {
       final phone = LockPhone(biometrics: PromptBiometrics());
       final session = await phone.createVault(tester, 'secret');
       await tester.runAsync(() => writeOldBiometricEntry(phone.store, phone.vaults, session));
       await open(tester, phone);
-      await opening(tester);
 
+      expect(phone.state.phase, isNot(VaultPhase.unlocked));
+      expect(find.text(t('unlock.biometric.passwordNeeded')), findsOneWidget);
+      expect(phone.store.getItem('backmycodes_native_bio'), isNull);
+      expect(phone.store.getItem('backmycodes_hardware_bio'), isNull);
+      expect([...phone.unlockKeys.prompts, ...phone.biometrics.prompts], isEmpty);
+
+      await submit(tester, 'secret');
+      await opening(tester);
       expect(phone.state.phase, VaultPhase.unlocked);
-      expect(phone.state.session!.secretKey, session.secretKey);
-      expect(phone.unlockKeys.calls, ['seal main']);
-      expect(phone.biometrics.prompts, isEmpty);
-      expect(phone.store.getItem('backmycodes_hardware_bio'), isNotNull);
-      expect(phone.store.getItem('backmycodes_native_bio'), isNotNull);
+    });
+
+    testWidgets('says why the biometric button went when the start of the app deleted the old entry', (tester) async {
+      final dropped = <String>{};
+      final phone = LockPhone(biometrics: PromptBiometrics(), extra: [droppedBiometricsProvider.overrideWithValue(dropped)]);
+      final session = await phone.createVault(tester, 'secret');
+      await tester.runAsync(() => writeOldBiometricEntry(phone.store, phone.vaults, session));
+      // As the app's start does
+      await tester.runAsync(() async => dropped.addAll(await phone.vaultStore.dropOldBiometricEntries()));
+      await open(tester, phone);
+
+      expect(find.text(t('unlock.biometric.passwordNeeded')), findsOneWidget);
+      expect(buttonLabelled(t('unlock.passkey.useBiometric')), findsNothing);
     });
 
     testWidgets('says once why biometric unlock went away on a phone whose biometrics the key can’t use', (tester) async {

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../crypto/account/encoding.dart';
 import '../features/sync/kemlock/km_device_key.dart';
-import '../features/sync/kemlock/km_trust.dart' show KmKeyWrapper, KmTrustUnavailable;
+import '../features/sync/kemlock/km_trust.dart' show KmKeyWrapper, KmTrustCancelled, KmTrustUnavailable, kmTrustTags;
 
 /// Why the phone's hardware key didn't give or keep what was asked of it.
 enum DeviceKeyProblem {
@@ -18,6 +18,9 @@ enum DeviceKeyProblem {
 
   /// The Keychain or the Keystore failed.
   failed,
+
+  /// The person didn't confirm it's them, or there was no screen to ask on.
+  cancelled,
 }
 
 /// The hardware key didn't do what was asked.
@@ -47,11 +50,11 @@ class DeviceKeyInfo {
 }
 
 /// The phone's side of the device keys the Klavidor Server session uses: a Secure Enclave P-256 key on
-/// iOS (`ios/Runner/DeviceKeyChannel.swift`, accessible after the first unlock, this device only, with
-/// no user presence, so a sync needs no prompt) and an Android Keystore key
-/// (`android/.../devicekeys/DeviceKeyChannel.kt`, in StrongBox where the phone has one, with no user
-/// authentication). The private half never leaves the hardware. Keys are tagged by vault and account, so
-/// vaults stay apart.
+/// iOS (`ios/Runner/DeviceKeyChannel.swift`, this device only) and an Android Keystore key
+/// (`android/.../devicekeys/DeviceKeyChannel.kt`, in StrongBox where the phone has one). The private half
+/// never leaves the hardware. A signing key asks for nothing, so a sync needs no prompt; a wrapping key of
+/// a trusted phone (a `trust2.` tag, `km_trust.dart`) unwraps only once the person has confirmed it's
+/// them on an unlocked phone. Keys are tagged by vault and account, so vaults stay apart.
 abstract interface class DeviceKeys {
   /// Whether the phone has a hardware key to hold these.
   Future<bool> hardware();
@@ -63,6 +66,10 @@ abstract interface class DeviceKeys {
   /// The key under [tag], or null when there is none.
   Future<DeviceKeyInfo?> info(String tag);
 
+  /// Whether the key under [tag] is there and can still be used, asked of the hardware with no prompt. A key that asks
+  /// for the person dies with the phone's screen lock, though its name may stay.
+  Future<bool> usable(String tag);
+
   /// An ECDSA P-256 signature over SHA-256 of [message] by the signing key under [tag], DER encoded.
   Future<Uint8List> sign(String tag, Uint8List message);
 
@@ -70,8 +77,8 @@ abstract interface class DeviceKeys {
   /// phone's hardware opens it again.
   Future<Uint8List> wrap(String tag, Uint8List key);
 
-  /// Opens what [wrap] returned.
-  Future<Uint8List> unwrap(String tag, Uint8List wrapped);
+  /// Opens what [wrap] returned. A key that asks for the person shows the system's prompt, with [reason].
+  Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason});
 
   /// Deletes the key under [tag], if there is one.
   Future<void> delete(String tag);
@@ -110,6 +117,9 @@ class ChannelDeviceKeys implements DeviceKeys {
   Future<DeviceKeyInfo?> info(String tag) async => _info(await _call<Map<Object?, Object?>>('info', {'tag': tag}));
 
   @override
+  Future<bool> usable(String tag) async => await _call<bool>('usable', {'tag': tag}) ?? false;
+
+  @override
   Future<Uint8List> sign(String tag, Uint8List message) async {
     final signature = await _call<Uint8List>('sign', {'tag': tag, 'message': message});
     if (signature == null || signature.isEmpty) throw const DeviceKeyError(DeviceKeyProblem.failed, 'The phone gave back no signature.');
@@ -124,8 +134,8 @@ class ChannelDeviceKeys implements DeviceKeys {
   }
 
   @override
-  Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {
-    final key = await _call<Uint8List>('unwrap', {'tag': tag, 'data': wrapped});
+  Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) async {
+    final key = await _call<Uint8List>('unwrap', {'tag': tag, 'data': wrapped, 'reason': ?reason});
     if (key == null) throw const DeviceKeyError(DeviceKeyProblem.failed, 'The phone gave back no key.');
     return key;
   }
@@ -173,6 +183,7 @@ class ChannelDeviceKeys implements DeviceKeys {
   DeviceKeyError _error(PlatformException e) => switch (e.code) {
     'unavailable' => DeviceKeyError(DeviceKeyProblem.unavailable, e.message),
     'missing' => DeviceKeyError(DeviceKeyProblem.missing, e.message),
+    'cancelled' => DeviceKeyError(DeviceKeyProblem.cancelled, e.message),
     _ => DeviceKeyError(DeviceKeyProblem.failed, e.message),
   };
 }
@@ -250,15 +261,44 @@ Future<DeviceKeyChoice?> openDeviceKey(DeviceKeys keys, Map<String, Object?>? re
   return DeviceKeyChoice(HardwareDeviceKey(keys, tag, info), reference);
 }
 
+/// Whether this phone still has a key for the trust [tag] names ([kmTrustTags]) that can be used: with none, the copy
+/// of the account key the server keeps for it opens nowhere. With a dead key beside a working one the answer is no too:
+/// only opening the copy would say which of the two it is under, so the trust is made again.
+Future<bool> kmTrustKeyUsable(DeviceKeys keys, String tag) async {
+  var works = false;
+  for (final candidate in kmTrustTags(tag)) {
+    if (await keys.usable(candidate)) {
+      works = true;
+    } else if (await keys.info(candidate) != null) {
+      return false;
+    }
+  }
+  return works;
+}
+
 /// [DeviceKeys] as the hardware side of "Trust this phone" (`km_trust.dart`): a wrapping key per tag.
 class DeviceKeysWrapper implements KmKeyWrapper {
-  DeviceKeysWrapper(this._keys, {required this.protection});
+  DeviceKeysWrapper(this._keys, {required this.protection, this.reason, this.hold});
 
   /// The wrapper for the phone this runs on: the Secure Enclave on iOS, the Keystore on Android.
-  factory DeviceKeysWrapper.forPlatform(DeviceKeys keys) =>
-      DeviceKeysWrapper(keys, protection: Platform.isIOS ? DeviceKeyProtection.secureEnclave : DeviceKeyProtection.keystore);
+  factory DeviceKeysWrapper.forPlatform(
+    DeviceKeys keys, {
+    String Function()? reason,
+    Future<Uint8List> Function(Future<Uint8List> Function())? hold,
+  }) => DeviceKeysWrapper(
+    keys,
+    protection: Platform.isIOS ? DeviceKeyProtection.secureEnclave : DeviceKeyProtection.keystore,
+    reason: reason,
+    hold: hold,
+  );
 
   final DeviceKeys _keys;
+
+  /// What the system's prompt says when a key asks for the person.
+  final String Function()? reason;
+
+  /// Keeps the vault open while that prompt covers the app.
+  final Future<Uint8List> Function(Future<Uint8List> Function())? hold;
 
   @override
   final String protection;
@@ -280,7 +320,15 @@ class DeviceKeysWrapper implements KmKeyWrapper {
   Future<Uint8List> wrap(String tag, Uint8List key) => _keys.wrap(tag, key);
 
   @override
-  Future<Uint8List> unwrap(String tag, Uint8List wrapped) => _keys.unwrap(tag, wrapped);
+  Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {
+    Future<Uint8List> open() => _keys.unwrap(tag, wrapped, reason: reason?.call());
+    try {
+      return await (hold == null ? open() : hold!(open));
+    } on DeviceKeyError catch (e) {
+      if (e.problem == DeviceKeyProblem.cancelled) throw const KmTrustCancelled();
+      rethrow;
+    }
+  }
 
   @override
   Future<void> delete(String tag) => _keys.delete(tag);

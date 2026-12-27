@@ -14,7 +14,6 @@ import '../breaches/leak_check.dart';
 import '../settings/prefs.dart';
 import 'error_text.dart';
 import 'gate_widgets.dart';
-import 'master_password.dart';
 import 'password_strength.dart';
 import 'unlock_attempts.dart';
 
@@ -30,8 +29,8 @@ enum _Phase { form, forging, done }
 
 /// First launch: choosing the master password and making the vault, as
 /// `SetupScreen.tsx` did. The password is rated as it is typed, chip by
-/// chip, and has to be twelve characters or more, pass three of the five
-/// checks and be typed twice. While the vault is made its three steps tick
+/// chip, and has to be twelve characters or more, score 3 of the strength
+/// estimator and be typed twice. While the vault is made its three steps tick
 /// off; then it says the vault is ready and opens it.
 ///
 /// The password can first be checked against the ones known from data
@@ -75,8 +74,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
 
   bool get _match => _confirm.text.isNotEmpty && _password.text == _confirm.text;
 
-  /// Twelve characters or more, whatever the other checks say, and three of the five.
-  bool get _canCreate => masterPasswordLongEnough(_password.text) && passwordScore(_password.text).score >= 3 && _match && !leakChecking;
+  /// Twelve characters or more and not easy to guess, whatever the five checks say, typed the same twice.
+  bool get _canCreate => passwordRefusal(_password.text) == null && _match && !leakChecking;
 
   /// Makes the vault, after the leak check when it is on. [unchecked] goes on
   /// without it: the person chose to keep a leaked password, or to continue
@@ -136,6 +135,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
+    // The button follows the estimator, whose data may still be on its way at the first start
+    ref.watch(strengthDataProvider);
     Widget bar(Color color) => Container(
       width: 28,
       height: 4,
@@ -233,6 +234,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
           const SizedBox(height: 12),
           PasswordStrengthBar(password: password, master: true),
           const SizedBox(height: 12),
+          const StrengthUnavailable(),
+          if (loadedStrengthData != null && passwordRefusal(password) == PasswordRefusal.weak) ...[
+            Text(
+              context.t('setup.weak'),
+              key: const ValueKey('setup-weak'),
+              style: AppType.caption.copyWith(color: p.textSecondary),
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -361,15 +371,17 @@ class _CheckChip extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 6),
-            AnimatedDefaultTextStyle(
-              duration: duration,
-              style: TextStyle(
-                fontFamily: fontSans,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: passed ? b.accentText : p.textSecondary,
+            Flexible(
+              child: AnimatedDefaultTextStyle(
+                duration: duration,
+                style: TextStyle(
+                  fontFamily: fontSans,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: passed ? b.accentText : p.textSecondary,
+                ),
+                child: Text(label),
               ),
-              child: Text(label),
             ),
           ],
         ),

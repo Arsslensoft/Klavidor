@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/p256.dart';
+import 'package:kemlock/features/autofill/lost_inbox.dart';
 import 'package:kemlock/features/passkeys/passkey_inbox.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/passkey.dart';
@@ -88,8 +90,9 @@ void main() {
   String vaultId() => container.read(vaultControllerProvider).vault.id;
   List<Passkey> passkeys() => container.read(vaultControllerProvider).passkeys;
 
-  Future<void> putInbox(WidgetTester tester, P256KeyPair inbox, String name, InboxRecord record) async {
-    final file = (await tester.runAsync(() => sealInboxRecord(record, inbox.point)))!;
+  Future<void> putInbox(WidgetTester tester, P256KeyPair inbox, String name, InboxRecord record, {Uint8List? binderKey}) async {
+    final bind = binderKey == null ? null : (Uint8List epk) => phoneBinder(binderKey, epk);
+    final file = (await tester.runAsync(() => sealInboxRecord(record, inbox.point, bind: bind)))!;
     (autofill.inbox[vaultId()] ??= {})[name] = file;
   }
 
@@ -155,6 +158,56 @@ void main() {
     await resume(tester);
     expect(passkeys().single.credentialId, 'cred-a');
     expect(autofill.inbox[vaultId()], isEmpty);
+  });
+
+  testWidgets('takes a passkey the phone bound to its binder key', (tester) async {
+    final inbox = await open(tester);
+    await putInbox(tester, inbox, 'a.json', _record('cred-a'), binderKey: autofill.binderKey);
+
+    await resume(tester);
+
+    expect(passkeys().single.credentialId, 'cred-a');
+    expect(autofill.inbox[vaultId()], isEmpty);
+  });
+
+  testWidgets('says a file bound to a binder key that is gone, and removes it only when the person says', (tester) async {
+    final inbox = await open(tester);
+    await putInbox(tester, inbox, 'lost.json', _record('cred-lost'), binderKey: autofill.binderKey);
+    await putInbox(tester, inbox, 'a.json', _record('cred-a'));
+    // As after a restore to another phone
+    autofill.binderKey = Uint8List(32);
+
+    await resume(tester);
+
+    expect(passkeys().single.credentialId, 'cred-a');
+    expect(autofill.inbox[vaultId()]!.keys, ['lost.json']);
+    expect(container.read(lostInboxProvider)?.names, ['lost.json']);
+
+    // Not removed until the person says so, and said until then
+    autofill.binderKey = null;
+    await resume(tester);
+    expect(autofill.inbox[vaultId()]!.keys, ['lost.json']);
+    expect(container.read(lostInboxProvider)?.names, ['lost.json']);
+    await container.read(lostInboxProvider.notifier).remove();
+    await settle(tester);
+    expect(container.read(lostInboxProvider), isNull);
+    expect(autofill.inbox[vaultId()], isEmpty);
+  });
+
+  testWidgets('a file whose binder the phone cannot give now waits, and says nothing', (tester) async {
+    final inbox = await open(tester);
+    await putInbox(tester, inbox, 'a.json', _record('cred-a'), binderKey: autofill.binderKey);
+    autofill.binderUnreadable = true;
+
+    await resume(tester);
+
+    expect(passkeys(), isEmpty);
+    expect(autofill.inbox[vaultId()]!.keys, ['a.json']);
+    expect(container.read(lostInboxProvider), isNull);
+
+    autofill.binderUnreadable = false;
+    await resume(tester);
+    expect(passkeys().single.credentialId, 'cred-a');
   });
 
   testWidgets('a file another key sealed is left where it is', (tester) async {

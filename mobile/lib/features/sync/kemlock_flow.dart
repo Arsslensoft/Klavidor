@@ -9,15 +9,24 @@
 library;
 
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../crypto/account/argon2id.dart';
+import '../../crypto/account/encoding.dart' show uuidBytes, uuidText;
+import '../../crypto/account/fingerprint_check.dart' show KmFingerprintCheck;
 import '../../crypto/account/prf_wrap.dart' show prfEvalInput;
+import '../../crypto/account/secret_key.dart';
+import '../../i18n/messages.dart';
 import '../../platform/device_keys.dart';
+import '../settings/auto_lock.dart';
+import 'account/kemlock_marks.dart';
+import 'account/kemlock_replace_note.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_account.dart';
+import 'kemlock/km_account_changes.dart' show KmHeldSecretKey;
 import 'kemlock/km_api.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
@@ -26,6 +35,7 @@ import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_passkey.dart';
 import 'kemlock/km_platform_passkey.dart';
+import 'kemlock/km_rotation.dart';
 import 'kemlock/km_secret_key_entry.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock/km_signin.dart';
@@ -66,13 +76,24 @@ final kemlockSetupPartsProvider = Provider<KmSetupParts>(
 );
 
 /// "Trust this phone" over the phone's hardware keys; tests put a fake wrapper in its place.
-final kemlockTrustProvider = Provider<KmTrust>((ref) => KmTrust(wrapper: DeviceKeysWrapper.forPlatform(ref.watch(deviceKeysProvider))));
+final kemlockTrustProvider = Provider<KmTrust>(
+  (ref) => KmTrust(
+    wrapper: DeviceKeysWrapper.forPlatform(
+      ref.watch(deviceKeysProvider),
+      reason: () => ref.read(messagesProvider).t('kemlock.trust.prompt'),
+      hold: (open) => ref.read(autoLockHoldsProvider).withHeld(open),
+    ),
+  ),
+);
 
 /// The tag of the vault's device key. Keys are tagged by vault; the account isn't known before the first
 /// sign-in, so a later sign-in of the same vault replaces the key of the one before.
 String kmDeviceKeyTag(String vaultId) => 'dpop.$vaultId';
 
 /// One sign-in attempt for the open vault.
+/// [KmSetupFlow.missedPendingKeys] of every sign-in sheet while the app runs, so that one opened again asks the person.
+final kemlockMissedPendingKeysProvider = Provider<Set<String>>((ref) => {});
+
 class KmSetupFlow {
   KmSetupFlow({
     required this.vaultId,
@@ -84,7 +105,12 @@ class KmSetupFlow {
     required this.browser,
     this.secretKeys,
     this.clock = DateTime.now,
-  });
+    Set<String>? missedPendingKeys,
+  }) : missedPendingKeys = missedPendingKeys ?? {};
+
+  /// The servers and addresses where a passkey's copy didn't open with the Secret Key of an unfinished replacement: the
+  /// next passkey there asks the person at once.
+  final Set<String> missedPendingKeys;
 
   final String vaultId;
   final KmVaultValues values;
@@ -108,7 +134,35 @@ class KmSetupFlow {
 
   /// Whether SSO or a passkey said who signs in, which may be another account than the address typed.
   var _namedByServer = false;
+
+  /// The Secret Key the person typed, pasted or scanned, once an attempt with it went through.
   KmSecretKeyEntry? _entry;
+
+  /// The keys this phone keeps, and the account they are of.
+  KmHeldSecretKey? _held;
+  String? _heldAccount;
+
+  /// Keys the server may or may not have taken: an unfinished replacement's, and those kept aside for the address.
+  KmSecretKeyV2? _replacing;
+
+  /// Whether the last passkey sign-in was given [_replacing] in the person's place, and it didn't open the copy: the next
+  /// one asks them.
+  bool get pendingKeyMissed => _pendingKeyMissed;
+  var _pendingKeyMissed = false;
+  var _pending = const <KmSecretKeyV2>[];
+
+  /// The password alone went through, with no Secret Key.
+  var _passwordAlone = false;
+
+  /// The pinned Secret Key version of the address: above 0, the password alone is never sent.
+  var _pinnedSecretKey = 0;
+
+  /// The account being signed in to again, and the vault's list of its servers.
+  String? _accountId;
+  var _servers = const <KemlockServer>[];
+
+  /// The attempt holds the key of the account a passkey named, not necessarily the one of the address.
+  var _keyOfPasskey = false;
 
   /// The sign-in attempt, once [connect] ran.
   KmSignIn get signIn => _signIn!;
@@ -133,8 +187,9 @@ class KmSetupFlow {
 
   /// Reads the server's config and the ways [email] has in. Throws an `insecure` [KmError] for a plain http
   /// address and an `address` one for a server that isn't a Klavidor Server, before anything else is sent.
-  /// [pin] is the certificate the person compared and trusted, when the system doesn't.
-  Future<KmMethods> connect(String address, String email, {String? pin}) async {
+  /// [pin] is the certificate the person compared and trusted, when the system doesn't. [accountId] is the account being
+  /// signed in to again, and [servers] the vault's list of servers.
+  Future<KmMethods> connect(String address, String email, {String? pin, String? accountId, List<KemlockServer> servers = const []}) async {
     close();
     final url = kmServerUrl(address);
     final client = _client = clientFor(pin);
@@ -144,7 +199,22 @@ class KmSetupFlow {
     _email = email.trim();
     _namedByServer = false;
     final keys = secretKeys;
-    final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url);
+    _accountId = accountId;
+    _keyOfPasskey = false;
+    _servers = servers;
+    // Signing in again to an account whose server moved: what this phone keeps under the address it had comes along. Only for
+    // an address the vault's own list of servers names, which the person agreed to
+    if (keys != null && accountId != null && servers.any((listed) => Uri.tryParse(listed.url)?.origin == url.origin)) {
+      await keys.carry(url, userId: accountId, email: _email, listed: servers);
+    }
+    final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url) ?? VaultKmSecretKeyStore.listedIdentityKey(servers, url);
+    final id = keys == null ? null : accountId ?? await keys.accountIdFor(url, _email);
+    final held = keys == null || id == null ? null : await keys.held(url, id);
+    _held = held;
+    _heldAccount = held?.v1 != null || held?.v2 != null ? id : null;
+    _replacing = keys == null ? null : await KmRotation.pendingSecretKey(keys.values, email: _email);
+    _pending = keys == null ? const [] : await keys.pending(url, _email);
+    _pinnedSecretKey = keys == null ? 0 : await keys.minSecretKeyVersion(url, _email);
     final signIn = _signIn = KmSignIn(
       api: KmApi(
         client,
@@ -152,11 +222,19 @@ class KmSetupFlow {
         clock: clock,
       ),
       server: url,
+      // What this phone has seen of the account: a server that answers with older keys is refused
+      marks: VaultKmMarks(values),
       device: KmDeviceInfo(name: parts.deviceName, kind: parts.deviceKind),
       opaque: parts.opaque,
       opaque2: parts.opaque2,
       deviceKey: choice.reference,
-      minSecretKeyVersion: keys == null ? 0 : await keys.minSecretKeyVersion(url, _email),
+      // This phone decides which derivation a sign-in uses, from the keys it holds
+      secretKey: held?.v1,
+      secretKeyV2: held?.v2,
+      secretKeyKeyVersion: keys == null || id == null ? null : await keys.secretKeyKeyVersion(url, id),
+      // The held key is this account's: a passkey or SSO may sign in another, which it is not used for
+      secretKeyAccountId: held == null ? null : id,
+      minSecretKeyVersion: _pinnedSecretKey,
       rememberSecretKeyVersion: keys == null ? null : (version) => keys.pinSecretKeyVersion(url, email, version),
       minAuthProtocolVersion: keys == null ? 1 : await keys.minAuthProtocolVersion(url, _email),
       rememberAuthProtocolVersion: keys == null ? null : (version) => keys.pinAuthProtocolVersion(url, email, version),
@@ -168,16 +246,67 @@ class KmSetupFlow {
     return signIn.ways(_email);
   }
 
-  /// The master password through OPAQUE. An account that uses 2SKD also needs its Secret Key: [secretKey] is what the person
-  /// typed or scanned, kept for the rest of this attempt, and stored on this phone once the sign-in finishes.
+  /// Whether this phone keeps a Secret Key for the address, so the sheet asks for one only when the person has another.
+  bool get holdsSecretKey => _held?.v1 != null || _held?.v2 != null;
+
+  /// The master password through OPAQUE. An account with a Secret Key also needs it: [secretKey], what the person typed,
+  /// pasted or scanned, wins over what this phone keeps, and is kept here once it has opened the account. Without one,
+  /// the keys this phone has are tried: an unfinished replacement's, the kept one, those kept aside, and the password
+  /// alone for an account that never had one.
   Future<KmSignInStep> password(String password, {KmSecretKeyEntry? secretKey}) async {
     // The address came from the server: what this phone remembers of that account's sign-ins is read for it first
-    if (_namedByServer) await connect(server.toString(), _email, pin: _pin);
+    if (_namedByServer || _keyOfPasskey) {
+      await connect(server.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
+    }
+    _passwordAlone = false;
     if (secretKey != null) {
-      _entry?.wipeKey();
+      _dropEntry();
       _entry = secretKey;
     }
-    return signIn.password(_email, password, secretKey: _entry?.v1, secretKeyV2: _entry?.v2);
+    if (_entry case final typed?) {
+      try {
+        return await signIn.password(_email, password, secretKey: typed.v1, secretKeyV2: typed.v2);
+      } catch (_) {
+        // It opened nothing, so it is never kept
+        _dropEntry();
+        rethrow;
+      }
+    }
+
+    // Null stands for what the sign-in was built with: the kept key, or none
+    final pending = _pending.reversed.where((key) => key != _held?.v2 && key != _replacing).toList();
+    final attempts = <KmSecretKeyV2?>[
+      ?_replacing,
+      if (holdsSecretKey) null,
+      ...pending,
+      if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) null,
+    ];
+    // Keys the person never typed and this phone never kept: a refusal has to say that a Secret Key may be wanted
+    final unseen = !holdsSecretKey && !attempts.contains(null);
+    const wanted = KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true);
+    // What the kept key was refused with, which is what is said when nothing else goes through either
+    KmSignInError? keptRefused;
+    for (var i = 0; ; i++) {
+      final key = attempts[i];
+      final last = i == attempts.length - 1;
+      try {
+        final step = await signIn.password(_email, password, secretKeyV2: key);
+        _passwordAlone = key == null && !holdsSecretKey;
+        return step;
+      } on KmSignInError catch (e) {
+        if (e.issue != KmSignInIssue.wrongPassword) rethrow;
+        if (e.usedHeldSecretKey) keptRefused = e;
+        if (last) throw unseen ? wanted : keptRefused ?? e;
+      } on KmError catch (e) {
+        if (e.problem != KmProblem.auth) rethrow;
+        if (last) throw unseen ? wanted : keptRefused ?? e;
+      }
+    }
+  }
+
+  void _dropEntry() {
+    _entry?.wipeKey();
+    _entry = null;
   }
 
   /// The Secret Key the account asks for, from the version the server named; refuses a key of the other version.
@@ -195,16 +324,48 @@ class KmSetupFlow {
   /// SSO in the system's browser sheet.
   Future<KmSignInStep> sso() {
     _namedByServer = true;
+    _dropEntry();
     return kmSsoSignIn(signIn, browser);
   }
 
   /// Ends the browser sheet the person cancelled from this sheet.
   Future<void> cancelSso() => browser.cancel();
 
-  /// A passkey or security key, with its PRF when it has one.
-  Future<KmSignInStep> passkey(KmPasskeyAsserter asserter) {
+  /// A passkey or security key, with its PRF when it has one. [prompts] asks the person for what opening the vault with it
+  /// takes.
+  Future<KmSignInStep> passkey(KmPasskeyAsserter asserter, {KmPasskeyPrompts? prompts}) async {
     _namedByServer = true;
-    return kmPasskeySignIn(signIn, asserter, _email, prfEvalInput);
+    _dropEntry();
+    final holder = _heldAccount;
+    _pendingKeyMissed = false;
+    final slot = '$server|${_email.toLowerCase()}';
+    final asks = prompts == null ? null : _PendingKeyFirst(prompts, missedPendingKeys.contains(slot) ? null : _replacing);
+    try {
+      final step = await kmPasskeySignIn(
+        signIn,
+        holder == null ? asserter : _OfOneAccount(asserter, uuidBytes(holder)),
+        _email,
+        prfEvalInput,
+        prompts: asks,
+      );
+      if (step case KmSignedIn(account: null, passkeyNotice: KmPasskeyNotice.secretKeyWrong) when asks?.gavePending ?? false) {
+        _pendingKeyMissed = true;
+        missedPendingKeys.add(slot);
+      }
+      // An old copy of the vault key opened the vault: written down before anything else can get in the way
+      if (step case KmSignedIn(replaceVaultKey: true, :final session, :final account?)) {
+        await kmNoteReplaceKey(values, session.userId, account.keyVersion);
+      }
+      return step;
+    } on KmPasskeyOfAnotherAccount catch (e) {
+      // Nothing was sent. The sign-in starts again with that account's own key, or none, never the one of another. A password
+      // tried after it signs in the account of the address, whose key is looked up again then
+      final asked = _accountId;
+      await connect(server.toString(), _email, pin: _pin, accountId: e.accountId, servers: _servers);
+      _accountId = asked;
+      _keyOfPasskey = true;
+      rethrow;
+    }
   }
 
   /// Takes the address of the account [session] is for, when SSO or a passkey signed it in: a request for approval has to
@@ -231,15 +392,20 @@ class KmSetupFlow {
     }
   }
 
-  /// A passkey of the phone's credential provider, with its PRF when it has one.
-  Future<KmSignInStep> platformPasskey(KmPlatformPasskeys passkeys) => passkey(KmPlatformAsserter(passkeys));
+  /// Whether the last [openWithTrust] ended because the person didn't confirm it's them: they can try again.
+  var trustCancelled = false;
 
   /// Opens an account that signed in without opening, with this phone's trusted-device key; null when the
-  /// phone isn't trusted, or its copy can't be opened, and the person goes on to an approval or the password.
+  /// phone isn't trusted, its copy can't be opened, or the person didn't confirm it's them, and they go on to
+  /// an approval or the password.
   Future<KmAccount?> openWithTrust(KmSession session) async {
+    trustCancelled = false;
     try {
       return await signIn.openWithTrust(session, trust, kmTrustTag(vaultId, session.userId));
     } on KmTrustUnreadable {
+      return null;
+    } on KmTrustCancelled {
+      trustCancelled = true;
       return null;
     }
   }
@@ -260,9 +426,14 @@ class KmSetupFlow {
   /// Seals the sign-in and returns the target the settings keep. With [trustPhone], also keeps a copy of the
   /// root key on the server that only this phone's hardware opens; a phone with no hardware key, or a server
   /// that refuses, is left untrusted and the sign-in stands.
-  Future<({KemlockTarget target, bool trusted})> finish(KmSession session, KmAccount account, {required bool trustPhone}) async {
+  Future<({KemlockTarget target, bool trusted})> finish(
+    KmSession session,
+    KmAccount account, {
+    required bool trustPhone,
+    KmSignedIn? signed,
+  }) async {
     await kmKeepSignIn(values, KmSignedIn(session: session, account: account));
-    await _keepSecretKey(session);
+    await _keepSecretKey(session, signed);
     var trusted = false;
     if (trustPhone) {
       try {
@@ -310,15 +481,31 @@ class KmSetupFlow {
     }
   }
 
-  /// Stores the Secret Key the person gave for the account that just signed in, by its server and id.
-  Future<void> _keepSecretKey(KmSession session) async {
-    final entry = _entry;
+  /// Keeps what this sign-in proved of the account's Secret Key: the key it opened with, or the newer one of the server's
+  /// copy. A later sign-in from this phone uses it and never the password alone. A key this phone already keeps for the
+  /// account stays unless the sign-in says it is replaced.
+  Future<void> _keepSecretKey(KmSession session, KmSignedIn? signed) async {
     final keys = secretKeys;
-    if (entry == null || keys == null) return;
-    final v1 = entry.v1;
-    final v2 = entry.v2;
-    if (v1 != null) await keys.saveSecretKey(server, session.userId, v1);
-    if (v2 != null) await keys.saveSecretKeyV2(server, session.userId, v2);
+    if (keys == null) return;
+    // An account opened by this phone's trusted copy carries no step of its own: the sign-in says what it proved
+    final step = signed?.secretKey == null ? null : signed;
+    final key = step?.secretKey ?? signIn.accountSecretKey;
+    final replaces = step?.replaceKeptSecretKey ?? signIn.replaceKeptSecretKey;
+    final version = step != null ? step.secretKeyKeyVersion : signIn.accountSecretKeyVersion;
+    final other = await keys.loadSecretKeyV2(server, session.userId);
+    final store = key != null && (replaces || other == null);
+    other?.wipeKey();
+    await keys.keep(
+      server,
+      userId: session.userId,
+      email: _email,
+      v1: _entry?.v1 ?? (_namedByServer ? null : _held?.v1),
+      v2: store ? key : null,
+      keyVersion: store ? version : null,
+    );
+    if (key != null) await keys.pinSecretKeyVersion(server, _email, 2);
+    // An account the password alone opens has none of the keys kept aside for it
+    if (key == null && _passwordAlone) await keys.forgetPending(server, _email);
   }
 
   /// Ends a sign-in that opened the account and can't be kept: wipes its keys and ends the session on the server.
@@ -336,8 +523,18 @@ class KmSetupFlow {
 
   /// Lets go of the attempt: wipes what it holds and closes its client.
   void close() {
-    _entry?.wipeKey();
-    _entry = null;
+    _dropEntry();
+    _held?.wipeKeys();
+    _held = null;
+    _heldAccount = null;
+    _replacing?.wipeKey();
+    _replacing = null;
+    for (final key in _pending) {
+      key.wipeKey();
+    }
+    _pending = const [];
+    _passwordAlone = false;
+    _pinnedSecretKey = 0;
     _signIn?.close();
     _signIn = null;
     _client?.close();
@@ -351,4 +548,66 @@ String? _domainHost(String? domain) {
   final parsed = Uri.tryParse(domain);
   if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) return parsed.host;
   return domain.split('/').first.split(':').first;
+}
+
+/// The passkey chosen is of another account than the one whose Secret Key this sign-in holds.
+class KmPasskeyOfAnotherAccount implements Exception {
+  const KmPasskeyOfAnotherAccount(this.accountId);
+
+  final String accountId;
+}
+
+/// [inner], refused when the passkey names another account than [accountId]: the sign-in was given that account's key,
+/// which must not open, or be saved for, another one. A credential that names none was asked for by the address.
+class _OfOneAccount implements KmPasskeyAsserter {
+  _OfOneAccount(this.inner, this.accountId);
+
+  final KmPasskeyAsserter inner;
+  final Uint8List accountId;
+
+  @override
+  Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) async {
+    final assertion = await inner.assertion(options, prfInput, server);
+    final handle = assertion.userHandle;
+    if (handle != null && handle.length == accountId.length && !_same(handle, accountId)) {
+      throw KmPasskeyOfAnotherAccount(uuidText(handle));
+    }
+    return assertion;
+  }
+
+  static bool _same(Uint8List a, Uint8List b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// The person's prompts, with the Secret Key of an unfinished replacement, where there is one, given in their place: a
+/// passkey's copy may be under it by now. The core asks once in a sign-in.
+class _PendingKeyFirst implements KmPasskeyPrompts {
+  _PendingKeyFirst(this._person, this._pending);
+
+  final KmPasskeyPrompts _person;
+  final KmSecretKeyV2? _pending;
+  var gavePending = false;
+
+  @override
+  Future<KmSecretKeyV2?> secretKey() async {
+    final key = _pending;
+    if (key == null) return _person.secretKey();
+    gavePending = true;
+    // A copy: the core wipes what it is given
+    return KmSecretKeyV2.fromBytes(key.bytes);
+  }
+
+  @override
+  Future<KmFingerprintAnswer?> fingerprint(KmFingerprintCheck check, {required bool mayHaveNothing}) =>
+      _person.fingerprint(check, mayHaveNothing: mayHaveNothing);
+
+  @override
+  Future<bool> takeBackRefusal() => _person.takeBackRefusal();
+
+  @override
+  Future<bool> keepNewSecretKey(KmSecretKeyV2 key) => _person.keepNewSecretKey(key);
 }

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../sync/kemlock/km_register.dart' show KmPasswordStrength, kmNewPasswordAllowed, kmNewPasswordScore;
 import 'master_password.dart';
 
 /// The estimator's word lists and keyboard graphs, bundled with the app (a copy of core's `data/reports/strength_data.json`).
@@ -19,8 +20,9 @@ Future<StrengthData>? _strengthLoading;
 /// The estimator's data once [loadStrengthData] has read it, else null. The meters fall back to the five checks until then.
 StrengthData? get loadedStrengthData => _strengthData;
 
-/// Puts [data] in use, for tests that read the file themselves, as the asset bundle can't load it in fake time.
-void useStrengthData(StrengthData data) => _strengthData = data;
+/// Puts [data] in use, for tests that read the file themselves, as the asset bundle can't load it in fake time. Null is
+/// the estimator before it was read, or that couldn't be.
+void useStrengthData(StrengthData? data) => _strengthData = data;
 
 /// Reads the bundled estimator data from [bundle] (the app's own by default), once, and keeps it for the meters.
 Future<StrengthData> loadStrengthData({AssetBundle? bundle}) async {
@@ -40,8 +42,50 @@ Future<StrengthData> loadStrengthData({AssetBundle? bundle}) async {
   }
 }
 
+/// Reads the estimator's data for a form about to ask [passwordRefusal]. False when the app can't read it: no password can
+/// then be judged, and the form says so.
+Future<bool> readStrengthData() async {
+  if (loadedStrengthData != null) return true;
+  try {
+    await loadStrengthData();
+    return true;
+  } catch (error) {
+    debugPrint('Reading the strength data failed: ${error.runtimeType}');
+    return false;
+  }
+}
+
 /// The estimator's data, loaded on first watch. Tests override it with the file read by hand.
 final strengthDataProvider = FutureProvider<StrengthData>((ref) => loadStrengthData());
+
+/// Said in a form that sets a password while the estimator's data can't be read, with a way to try again: no password can
+/// be judged then, and none is called easy to guess.
+class StrengthUnavailable extends ConsumerWidget {
+  const StrengthUnavailable({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (loadedStrengthData != null || !ref.watch(strengthDataProvider).hasError) return const SizedBox.shrink();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppAlert(severity: AlertSeverity.warning, child: Text(context.t('setup.strength.unavailable'))),
+        TextButton(
+          key: const ValueKey('strength-retry'),
+          onPressed: () => ref.invalidate(strengthDataProvider),
+          child: Text(context.t('setup.strength.retry')),
+        ),
+      ],
+    );
+  }
+}
+
+/// The estimator as an account's registration and password changes take it.
+Future<KmPasswordStrength> kmPasswordStrength() async => _estimator(loadedStrengthData ?? await loadStrengthData());
+
+KmPasswordStrength _estimator(StrengthData data) =>
+    (String password, List<String> userInputs) => estimateStrength(password, userInputs: userInputs, data: data).score;
 
 /// The strength levels, the estimator's score from 0 to 4.
 const strengthIds = [
@@ -65,6 +109,23 @@ const strengthIds = [
   return (score: passed.where((ok) => ok).length, passed: passed);
 }
 
+/// Why a password may not be set: the end of the form's message id.
+enum PasswordRefusal { short, weak }
+
+/// Why [password] may not be set as a vault's, an account's or a transfer's password, or null when it may: it needs
+/// [masterPasswordMinLength] characters and the estimator's score of [masterPasswordMinScore], counted as the account's
+/// own rule counts it ([kmNewPasswordAllowed]): [userInputs], such as the account's address, and the app's name count word
+/// by word. A form asks this when a password is set, never at unlock.
+///
+/// Until the estimator's data is read nothing can say a password is strong enough, so it is refused: a form watches
+/// [strengthDataProvider], or awaits [loadStrengthData], before it asks.
+PasswordRefusal? passwordRefusal(String password, {List<String> userInputs = const []}) {
+  if (!masterPasswordLongEnough(password)) return PasswordRefusal.short;
+  final data = _strengthData;
+  if (data == null) return PasswordRefusal.weak;
+  return kmNewPasswordAllowed(password, strength: _estimator(data), userInputs: userInputs) ? null : PasswordRefusal.weak;
+}
+
 /// How strong the meter says [password] is, as an index into [strengthIds], and how many of its five bars are lit: the
 /// estimator's score (0 to 4, docs/security-reports.md section 5), the one the weak-password report uses, with one more bar
 /// than the score once something is typed. A master password ([master]) shorter than [masterPasswordMinLength] is never called
@@ -76,6 +137,8 @@ const strengthIds = [
   final data = _strengthData;
   var level = data == null
       ? math.min(passwordScore(password).score, strengthIds.length - 1)
+      : master
+      ? kmNewPasswordScore(password, strength: _estimator(data), userInputs: userInputs)
       : estimateStrength(password, userInputs: userInputs, data: data).score;
   if (master && !masterPasswordLongEnough(password)) level = math.min(level, 2);
   return (level: level, bars: level + 1);

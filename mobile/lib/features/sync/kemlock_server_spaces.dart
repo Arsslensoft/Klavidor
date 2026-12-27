@@ -5,7 +5,9 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
 
+import '../../i18n/messages.dart';
 import '../../vault/vault_controller.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/km_server_spaces.dart';
@@ -43,6 +45,10 @@ final kemlockServerSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) {
     host,
     target,
     chainCrypto: ref.watch(spaceChainCryptoProvider),
+    loadHead: (space) async => ref.mounted ? ref.read(vaultControllerProvider.notifier).chainHeadOf(space) : null,
+    saveHead: (space, head) async {
+      if (ref.mounted) await ref.read(vaultControllerProvider.notifier).keepChainHead(space, head);
+    },
     // Each chain a read or a run verified says which logins hide their password (`hiddenPasswordsProvider`)
     onChain: (space, account, chain, {collections}) {
       if (ref.mounted) {
@@ -71,6 +77,7 @@ final kemlockServerSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) {
     makeBlockedBy: () => ref.mounted ? ref.read(spacePoliciesProvider).leaveFirstBeforeMaking() : null,
     // One space per member: an invitation to a second space says which one to leave first
     leaveFirstFor: (space, chain) => ref.mounted ? ref.read(spacePoliciesProvider).leaveFirstFor(space, chain) : null,
+    unknownMember: () => ref.mounted ? ref.read(messagesProvider).t('space.member.elsewhere') : '',
     // The messages of a policy name the space by the name its chain's commitment opened
     onName: (space, name) {
       if (ref.mounted) {
@@ -107,7 +114,10 @@ KmServerSpaces kmServerSpacesOf(
   Map<String, int> Function()? noticesSeen,
   Future<void> Function(String key, int value)? markNoticeSeen,
   LeaveFirst? Function(String space, SpaceState chain)? leaveFirstFor,
+  String Function()? unknownMember,
   void Function(String space, String name)? onName,
+  Future<ChainHead?> Function(String space)? loadHead,
+  Future<void> Function(String space, ChainHead head)? saveHead,
 }) => KmServerSpaces(
   accountId: target.accountId,
   run: <T>(Future<T> Function(KmConnection connection, KmAccount account) action) => host.withAccount<T>(target, action),
@@ -119,6 +129,8 @@ KmServerSpaces kmServerSpacesOf(
   },
   loadAnchors: host.anchors?.load,
   saveAnchors: host.anchors?.save,
+  loadHead: loadHead,
+  saveHead: saveHead,
   files: host.fileStore,
   homeDown: () {
     try {
@@ -131,6 +143,7 @@ KmServerSpaces kmServerSpacesOf(
   },
   homeUrl: () => host.homeUrl(target),
   ownBundle: host.ownBundle,
+  signedWritesRequired: (space) => host.signedWritesRequired(target, space: space),
   chainCrypto: chainCrypto,
   onChain: onChain,
   onComparedChain: onComparedChain,
@@ -139,6 +152,7 @@ KmServerSpaces kmServerSpacesOf(
   noticesSeen: noticesSeen,
   markNoticeSeen: markNoticeSeen,
   leaveFirstFor: leaveFirstFor,
+  unknownMember: unknownMember,
   onName: onName,
 );
 
@@ -146,7 +160,15 @@ KmServerSpaces kmServerSpacesOf(
 /// scope"): the spaces [host] lists with the account confirmed, and one run of each, through the host's session. Every
 /// chain a run verifies goes to [onChain].
 class KmSpacesBackend implements KemlockSpacesBackend {
-  KmSpacesBackend({required this.host, this.chainCrypto = const RealChainCrypto(), this.onChain, this.onComparedChain});
+  KmSpacesBackend({
+    required this.host,
+    this.chainCrypto = const RealChainCrypto(),
+    this.onChain,
+    this.onComparedChain,
+    this.loadHead,
+    this.saveHead,
+    this.unknownMember,
+  });
 
   final KmHost host;
   final ChainCrypto chainCrypto;
@@ -155,8 +177,23 @@ class KmSpacesBackend implements KemlockSpacesBackend {
   /// Every chain of a space whose fingerprint this device compared, which the policies are read from.
   final ChainReport? onComparedChain;
 
-  KmServerSpaces _of(KemlockTarget target) =>
-      kmServerSpacesOf(host, target, chainCrypto: chainCrypto, onChain: onChain, onComparedChain: onComparedChain);
+  /// The chain heads the account's devices share ([KmServerSpaces.loadHead]).
+  final Future<ChainHead?> Function(String space)? loadHead;
+  final Future<void> Function(String space, ChainHead head)? saveHead;
+
+  /// [KmServerSpaces.unknownMember].
+  final String Function()? unknownMember;
+
+  KmServerSpaces _of(KemlockTarget target) => kmServerSpacesOf(
+    host,
+    target,
+    chainCrypto: chainCrypto,
+    onChain: onChain,
+    onComparedChain: onComparedChain,
+    loadHead: loadHead,
+    saveHead: saveHead,
+    unknownMember: unknownMember,
+  );
 
   @override
   Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) => _of(target).confirmedSpaces();

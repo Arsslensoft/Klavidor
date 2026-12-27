@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
 import 'package:kemlock/features/spaces/server_space_sheet.dart';
@@ -15,6 +17,7 @@ import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fingerprint_check.dart';
 import '../../helpers/test_app.dart';
 import 'chain_kit.dart';
 import 'policy_kit.dart';
@@ -89,6 +92,8 @@ void main() {
     SpaceActions? actions,
     Future<SpaceState> Function()? reloadState,
     VoidCallback? onConfirmed,
+    Future<bool?> Function()? signedOnly,
+    Map<String, MemberOffer>? offers,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -112,13 +117,15 @@ void main() {
       returned: returned,
       keepReturned: keepReturned,
       unchecked: unchecked,
+      signedOnly: signedOnly,
+      requireSignedOnly: signedOnly == null ? null : () async {},
       lookupAccount: lookup ?? ((email) async => email == 'new@example.com' ? (account: newcomer.id, bundle: newcomer.bundle) : null),
       itemCount: (collection) => 12,
       data: SpaceSheetData(
         spaceName: 'Example Co',
         collectionNames: {everyone: 'Everyone'},
         memberNames: names ?? {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
-        offers: {theo.id: (bundle: theo.bundle, bundleSignature: theo.bundleSignature)},
+        offers: offers ?? {theo.id: (bundle: theo.bundle, bundleSignature: theo.bundleSignature)},
         declined: declined,
       ),
     ),
@@ -127,6 +134,66 @@ void main() {
   setUp(() {
     chain = build().state;
     calls = [];
+  });
+
+  MemberOffer offerOf(Person person) => (bundle: person.bundle, bundleSignature: person.bundleSignature);
+
+  testWidgets('a scan confirms the keys it was compared with, not those read while the scanner was open', (tester) async {
+    final offers = {theo.id: offerOf(theo)};
+    final scanned = Completer<String?>();
+    final confirmed = <Object>[];
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        offers: offers,
+        scan: () => scanned.future,
+        confirmMember: (member, offer) async {
+          confirmed.add(offer.bundle);
+          return chain;
+        },
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+    await _tapOn(tester, find.byKey(actionKey('member-confirm', theo.id)));
+    await _tapOn(tester, find.byKey(const ValueKey('space-confirm-scan')));
+
+    offers[theo.id] = offerOf(theo.withNewKeys());
+    scanned.complete(fingerprintQrText(theo.bundle.fingerprint));
+    await tester.pumpAndSettle();
+
+    expect(confirmed, [same(theo.bundle)]);
+  });
+
+  testWidgets('groups typed for one fingerprint don’t confirm another, even after the offer went away', (tester) async {
+    final offers = {theo.id: offerOf(theo)};
+    await pumpScreen(tester, sheet(alice, offers: offers, confirmMember: (member, offer) async => chain));
+    await tester.pump(const Duration(seconds: 10));
+    await _tapOn(tester, find.byKey(actionKey('member-confirm', theo.id)));
+    await typeAskedGroups(tester);
+    final matches = find.byKey(const ValueKey('space-confirm-matches'));
+    expect(tester.widget<FilledButton>(matches).onPressed, isNotNull);
+
+    Future<void> read(MemberOffer? offer) async {
+      offer == null ? offers.remove(theo.id) : offers[theo.id] = offer;
+      tester.element(find.byType(ServerSpaceSheet)).markNeedsBuild();
+      await tester.pumpAndSettle();
+    }
+
+    await read(null);
+    await read(offerOf(theo.withNewKeys()));
+
+    expect(tester.widget<FilledButton>(matches).onPressed, isNull);
+  });
+
+  testWidgets('offers signed changes only to an owner, not to a member', (tester) async {
+    await pumpScreen(tester, sheet(alice, signedOnly: () async => false));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('space-signed-only')), findsOneWidget);
+
+    await pumpScreen(tester, sheet(bob, signedOnly: () async => false));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('space-signed-only')), findsNothing);
   });
 
   testWidgets('shows a person just invited by the address typed, not the start of their account id', (tester) async {
@@ -451,8 +518,10 @@ void main() {
 
         await _tapOn(tester, find.byKey(actionKey('member-confirm', theo.id)));
         expect(find.text(messages.t('space.confirm.title', {'name': 'Theo'})), findsOneWidget);
-        expect(find.text(fingerprintRows(theo.bundle.fingerprint).first.first), findsOneWidget);
         expect(confirmed, isEmpty, reason: 'nothing is confirmed before they compare');
+        final matches = find.byKey(const ValueKey('space-confirm-matches'));
+        expect(tester.widget<FilledButton>(matches).onPressed, isNull, reason: 'four groups are typed first');
+        await typeAskedGroups(tester);
 
         await _tapOn(tester, find.byKey(const ValueKey('space-confirm-matches')));
 

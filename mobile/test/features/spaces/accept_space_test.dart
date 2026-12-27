@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/accept_space_sheet.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
+import 'package:kemlock/features/spaces/fingerprint_check.dart';
 import 'package:kemlock/features/spaces/fingerprint_view.dart';
 import 'package:kemlock/features/spaces/space_contact.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
@@ -11,6 +12,7 @@ import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fingerprint_check.dart';
 import '../../helpers/test_app.dart';
 import 'chain_kit.dart';
 
@@ -62,7 +64,7 @@ void main() {
           contact: contact,
           invited: invitedHere,
           accountRecovery: recovery,
-          onCompared: () async => compared++,
+          onCompared: (bundle, fingerprint) async => compared++,
           onAccept: onAccept ?? () async => accepted++,
           onDecline: () => declined++,
           scan: scan,
@@ -83,12 +85,10 @@ void main() {
       testWidgets('shows the inviter’s fingerprint as the chain records it, and no Accept until it matches', (tester) async {
         await show(tester, sheet(contactOf(invited(), theo)));
 
-        final groups = alice.bundle.fingerprintDigits.split(' ');
-        for (var i = 0; i < 12; i++) {
-          expect((tester.widget(find.byKey(fingerprintGroupKey(i))) as Text).data, groups[i]);
-        }
+        _expectFourHidden(tester, alice.bundle.fingerprintDigits);
         expect(find.byKey(acceptKey), findsNothing);
         expect(find.byKey(acceptMatchesKey), findsOneWidget);
+        expect(tester.widget<FilledButton>(find.byKey(acceptMatchesKey)).onPressed, isNull, reason: 'nothing typed yet');
         expect(find.text(messages.t('accept.compare', {'who': 'inviter', 'person': alice.id.substring(0, 8)})), findsOneWidget);
         expect(compared, 0);
         expect(accepted, 0);
@@ -98,14 +98,14 @@ void main() {
         await show(tester, sheet(contactOf(invited(), theo), names: {alice.id: 'alice@example.com', bob.id: 'bob@example.com'}));
 
         expect(find.text(messages.t('accept.compare', {'who': 'inviter', 'person': 'alice@example.com'})), findsOneWidget);
-        expect((tester.widget(find.byKey(fingerprintGroupKey(0))) as Text).data, alice.bundle.fingerprintDigits.split(' ').first);
+        _expectFourHidden(tester, alice.bundle.fingerprintDigits);
       });
 
       testWidgets('“It matches” stores the anchor first, then offers Accept with the recovery notice before it', (tester) async {
         await show(tester, sheet(contactOf(invited(), theo), recovery: true));
         expect(find.text(messages.t('accept.recovery')), findsNothing, reason: 'the space’s notices wait for the comparison');
 
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         expect(compared, 1);
         expect(find.byKey(fingerprintGroupKey(0)), findsNothing);
@@ -123,7 +123,7 @@ void main() {
         await show(tester, sheet(contactOf(invited(), theo), leaveFirst: current));
         expect(find.byKey(acceptLeaveFirstKey), findsNothing, reason: 'the space’s notices wait for the comparison');
 
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         expect(find.byKey(acceptKey), findsNothing);
         expect(find.byKey(acceptLeaveFirstKey), findsOneWidget);
@@ -138,7 +138,7 @@ void main() {
         const current = LeaveFirst(space: '5b000000-0000-4000-8000-000000000001', name: null, byCurrent: false);
         await show(tester, sheet(contactOf(invited(), theo), leaveFirst: current));
 
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         expect(find.text(messages.t('accept.leaveFirst', {'side': 'joined', 'space': '5b000000'})), findsOneWidget);
         expect(find.byKey(acceptKey), findsNothing);
@@ -193,7 +193,7 @@ void main() {
           ..invite(mallory, theo);
         await show(tester, sheet(contactOf(forged, theo), scan: () async => fingerprintQrText(alice.bundle.fingerprint)));
 
-        expect((tester.widget(find.byKey(fingerprintGroupKey(0))) as Text).data, mallory.bundle.fingerprintDigits.split(' ').first);
+        _expectFourHidden(tester, mallory.bundle.fingerprintDigits);
         expect(mallory.bundle.fingerprintDigits, isNot(alice.bundle.fingerprintDigits));
 
         await _tapOn(tester, find.byKey(acceptScanKey));
@@ -226,8 +226,23 @@ void main() {
 
         await _tapOn(tester, find.byKey(acceptPickKey(alice.id)));
 
-        expect((tester.widget(find.byKey(fingerprintGroupKey(0))) as Text).data, alice.bundle.fingerprintDigits.split(' ').first);
+        _expectFourHidden(tester, alice.bundle.fingerprintDigits);
         expect(find.byKey(acceptMatchesKey), findsOneWidget);
+      });
+
+      testWidgets('with nobody left to compare with, accepting takes a step of its own and is not the default', (tester) async {
+        await show(tester, sheet(const FirstContact(kind: ContactKind.pickOwner, admittedAt: 1)));
+
+        expect(find.text(messages.t('accept.nobody')), findsOneWidget);
+        expect(find.byKey(acceptKey), findsNothing);
+
+        await _tapOn(tester, find.byKey(acceptNobodyKey));
+
+        expect(find.text(messages.t('accept.nobody')), findsOneWidget);
+        expect(tester.widget(find.byKey(acceptKey)), isA<OutlinedButton>());
+        await _tapOn(tester, find.byKey(acceptKey));
+        expect(accepted, 1);
+        expect(compared, 0);
       });
 
       testWidgets('a person whose key signed nothing since the account was admitted offers no comparison', (tester) async {
@@ -268,7 +283,7 @@ void main() {
         expect(find.text(messages.t('space.policies.title')), findsNothing);
         expect(find.byKey(const ValueKey('accept-notice-disableExport')), findsNothing);
 
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         expect(find.text(messages.t('accept.space', {'name': 'Example Co'})), findsOneWidget);
         expect(find.text(messages.t('space.policies.title')), findsOneWidget);
@@ -288,7 +303,7 @@ void main() {
       testWidgets('Decline answers for good through its own callback, where Not now leaves the invitation alone', (tester) async {
         var rejected = 0;
         await show(tester, sheet(contactOf(invited(), theo), onReject: () => rejected++));
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         await _tapOn(tester, find.byKey(acceptDeclineKey));
 
@@ -299,7 +314,7 @@ void main() {
 
       testWidgets('an answer the server doesn’t take is said, not left to look done', (tester) async {
         await show(tester, sheet(contactOf(invited(), theo), onReject: () async => throw StateError('no network')));
-        await _tapOn(tester, find.byKey(acceptMatchesKey));
+        await _matches(tester);
 
         await _tapOn(tester, find.byKey(acceptDeclineKey));
 
@@ -317,7 +332,7 @@ void main() {
             tester,
             sheet(contactOf(invited(), theo), onAccept: () async => throw KmError(KmProblem.auth, status: 403, slug: slug)),
           );
-          await _tapOn(tester, find.byKey(acceptMatchesKey));
+          await _matches(tester);
 
           await _tapOn(tester, find.byKey(acceptKey));
 
@@ -336,6 +351,22 @@ void main() {
       });
     });
   }
+}
+
+/// The screen shows [digits] with four groups hidden, and every other one as it is.
+void _expectFourHidden(WidgetTester tester, String digits) {
+  final groups = digits.split(' ');
+  final shown = [for (var i = 0; i < 12; i++) (tester.widget(find.byKey(fingerprintGroupKey(i))) as Text).data!];
+  expect(shown.where((group) => group == fingerprintMasked), hasLength(fingerprintCheckGroups));
+  for (var i = 0; i < 12; i++) {
+    if (shown[i] != fingerprintMasked) expect(shown[i], groups[i]);
+  }
+}
+
+/// Types the hidden groups, then presses “It matches”.
+Future<void> _matches(WidgetTester tester) async {
+  await typeAskedGroups(tester);
+  await _tapOn(tester, find.byKey(acceptMatchesKey));
 }
 
 /// Scrolls [finder] into view, taps it and lets the screen settle.

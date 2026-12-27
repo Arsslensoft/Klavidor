@@ -7,13 +7,13 @@
 /// its own named `card-<uuid>.json` or `identity-<uuid>.json`:
 ///
 /// ```text
-/// {"v": 1, "kind": "card" | "identity", "epk": base64(ephemeral public point, 65 bytes),
-///  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
-/// key = HKDF-SHA-256(ikm = ECDH(ephemeral, inbox key),
-///                    salt = epk || inbox public point,
-///                    info = "kemlock-card-inbox-v1" | "kemlock-identity-inbox-v1", 32 bytes)
+/// {"v": 2, "kind": "card" | "identity", "bid": …, "epk": …, "nonce": …, "ct": …}
+/// info = "kemlock-card-inbox-v2" | "kemlock-identity-inbox-v2"
 /// plaintext = the record's JSON, see [FormInboxRecord]
 /// ```
+///
+/// Bound to the phone's binder key as a passkey's file is (`passkey_inbox.dart`);
+/// a version 1 file, without it, is still opened.
 ///
 /// The outer `kind` tells the app which info opens the file before it is
 /// opened. A version from before cards and identities tries such a file as a
@@ -28,13 +28,17 @@ import '../../crypto/bytes.dart';
 import '../../crypto/p256.dart';
 import '../../models/identity.dart';
 import '../../models/payment_card.dart';
-import '../passkeys/passkey_inbox.dart' show InboxFileError, hkdfSha256, inboxVersion;
+import '../passkeys/passkey_inbox.dart' show InboxFileError, SealBinder, boundInboxVersion, inboxFileKey, inboxVersion, sealInboxFile;
 
 /// The HKDF info of a card file's key.
 const cardInboxInfo = 'kemlock-card-inbox-v1';
 
 /// The HKDF info of an identity file's key.
 const identityInboxInfo = 'kemlock-identity-inbox-v1';
+
+/// The HKDF infos of bound card and identity files.
+const boundCardInboxInfo = 'kemlock-card-inbox-v2';
+const boundIdentityInboxInfo = 'kemlock-identity-inbox-v2';
 
 /// The outer `kind` of a card file.
 const cardInboxKind = 'card';
@@ -240,23 +244,32 @@ class IdentityInboxRecord extends FormInboxRecord {
   String toString() => 'IdentityInboxRecord($id, $name)';
 }
 
-Uint8List _fileKey(String info, Uint8List shared, Uint8List epk, Uint8List recipient) =>
-    hkdfSha256(shared, salt: Uint8List.fromList([...epk, ...recipient]), info: Uint8List.fromList(utf8.encode(info)));
-
 String _infoOf(String kind) => kind == cardInboxKind ? cardInboxInfo : identityInboxInfo;
 
-/// [record] sealed to the inbox key whose public point is [recipient]. The
-/// [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
-Future<String> sealFormRecord(FormInboxRecord record, Uint8List recipient, {P256KeyPair? ephemeral, Uint8List? nonce}) async {
-  final eph = ephemeral ?? newP256KeyPair();
-  final key = _fileKey(_infoOf(record.kind), p256SharedSecret(eph.d, recipient), eph.point, recipient);
-  final sealed = await aesGcmEncrypt(key, utf8.encode(jsonEncode(record.toJson())), nonce: nonce);
-  return jsonEncode({'v': inboxVersion, 'kind': record.kind, 'epk': b64(eph.point), 'nonce': b64(sealed.nonce), 'ct': b64(sealed.ct)});
-}
+String _boundInfoOf(String kind) => kind == cardInboxKind ? boundCardInboxInfo : boundIdentityInboxInfo;
 
-/// Opens a card or identity [file] with the [inbox] key. Throws [InboxFileError] for one
-/// that isn't such a file of this version, doesn't open, or holds no record.
-Future<FormInboxRecord> openFormRecord(String file, P256KeyPair inbox) async {
+/// [record] sealed to the inbox key whose public point is [recipient] ([sealInboxFile]). The
+/// [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
+Future<String> sealFormRecord(
+  FormInboxRecord record,
+  Uint8List recipient, {
+  P256KeyPair? ephemeral,
+  Uint8List? nonce,
+  SealBinder Function(Uint8List epk)? bind,
+}) => sealInboxFile(
+  record.toJson(),
+  recipient,
+  kind: record.kind,
+  info: _infoOf(record.kind),
+  boundInfo: _boundInfoOf(record.kind),
+  ephemeral: ephemeral,
+  nonce: nonce,
+  bind: bind,
+);
+
+/// Opens a card or identity [file] with the [inbox] key, and the phone's [binder] for a bound one. Throws
+/// [InboxFileError] for one that isn't such a file of a known version, doesn't open, or holds no record.
+Future<FormInboxRecord> openFormRecord(String file, P256KeyPair inbox, {SealBinder? binder}) async {
   final Map<String, Object?> json;
   try {
     json = jsonDecode(file) as Map<String, Object?>;
@@ -264,12 +277,11 @@ Future<FormInboxRecord> openFormRecord(String file, P256KeyPair inbox) async {
     throw const InboxFileError('not JSON');
   }
   final kind = json['kind'];
-  if (json['v'] != inboxVersion || (kind != cardInboxKind && kind != identityInboxKind)) {
+  if ((json['v'] != inboxVersion && json['v'] != boundInboxVersion) || (kind != cardInboxKind && kind != identityInboxKind)) {
     throw const InboxFileError('not a card or identity file of this version');
   }
   try {
-    final epk = unb64(json['epk']! as String);
-    final key = _fileKey(_infoOf(kind! as String), p256SharedSecret(inbox.d, epk), epk, inbox.point);
+    final key = inboxFileKey(json, inbox, binder, info: _infoOf(kind! as String), boundInfo: _boundInfoOf(kind as String));
     final plain = await aesGcmDecrypt(key, unb64(json['nonce']! as String), unb64(json['ct']! as String));
     final record = FormInboxRecord.fromJson(jsonDecode(utf8.decode(plain)) as Map<String, Object?>);
     // A file sealed as one kind can't hold the other

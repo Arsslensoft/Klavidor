@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/storage/key_value_store.dart' show StorageWriteError;
+import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/key_unlock.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
-import '../lock/master_password.dart';
 import '../lock/password_checks.dart';
+import '../lock/password_strength.dart';
 
 /// Adds, renames, hides, switches and deletes vaults, `VaultsDialog.tsx`.
 Future<void> showVaultsSheet(BuildContext context) =>
@@ -82,7 +84,7 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
     if (_hideRefused) return setState(() {});
     // A hidden vault opens with its password only, and the lock screen never asks biometrics for it: entries
     // left behind would open it for whoever reads the phone's storage, and could never be turned off again
-    if (!listed) unawaited(ref.read(vaultStoreProvider).removeBiometricUnlock().catchError((Object _) {}));
+    if (!listed) unawaited(turnBiometricUnlockOff(ref));
     ref.read(vaultRegistryProvider).setListed(current.id, listed);
     ref.read(vaultControllerProvider.notifier).vaultChanged();
     setState(() {});
@@ -108,8 +110,15 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
     final name = _name.text;
     final password = _password.text;
     if (name.trim().isEmpty || password != _confirm.text) return;
-    if (!masterPasswordLongEnough(password)) {
-      setState(() => _errorId = 'changePw.error.tooShort');
+    // Read at start-up; awaited here in case this form came first
+    final read = await readStrengthData();
+    if (!mounted || _busy || password != _password.text) return;
+    if (!read) {
+      setState(() => _errorId = 'setup.strength.unavailable');
+      return;
+    }
+    if (passwordRefusal(password) case final refusal?) {
+      setState(() => _errorId = refusal == PasswordRefusal.short ? 'changePw.error.tooShort' : 'changePw.error.weak');
       return;
     }
     setState(() {
@@ -384,4 +393,20 @@ class _LabelledControl extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Turns biometric unlock off for the open vault, and says so when an entry of an earlier version couldn't be deleted.
+Future<void> turnBiometricUnlockOff(WidgetRef ref) async {
+  final toasts = ref.read(toastsProvider.notifier);
+  final messages = ref.read(messagesProvider);
+  final store = ref.read(vaultStoreProvider);
+  try {
+    await store.removeBiometricUnlock();
+  } on Object catch (error) {
+    debugPrint('Turning biometric unlock off failed: ${error.runtimeType}');
+    // A key the phone kept opens nothing once the entries are gone; an entry still there is said
+    if (error is StorageWriteError || store.hasBiometricUnlock()) {
+      toasts.show(messages.t('settings.health.biometricNotRemoved'), severity: ToastSeverity.error);
+    }
+  }
 }

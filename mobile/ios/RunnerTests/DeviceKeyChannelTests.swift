@@ -43,8 +43,8 @@ final class DeviceKeyChannelTests: XCTestCase {
 
   func testSendsTheCodesTheDartSideReads() {
     XCTAssertEqual(
-      [DeviceKeyError.unavailable("x"), DeviceKeyError.missing, DeviceKeyError.failed("x")].map { $0.code },
-      ["unavailable", "missing", "failed"])
+      [DeviceKeyError.unavailable("x"), DeviceKeyError.missing, DeviceKeyError.failed("x"), DeviceKeyError.cancelled].map { $0.code },
+      ["unavailable", "missing", "failed", "cancelled"])
     XCTAssertEqual(DeviceKeyError.failed("Keychain said no").message, "Keychain said no")
     XCTAssertNil(DeviceKeyError.missing.message)
   }

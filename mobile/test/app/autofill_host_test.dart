@@ -52,6 +52,15 @@ void main() {
     });
   });
 
+  testWidgets('says that the copies are filled again when the phone made their key again', (tester) async {
+    await setUp(tester);
+    app.autofill.refills = true;
+
+    await app.unlock(tester, 'pw');
+
+    expect(find.textContaining('the key that protects the AutoFill copies'), findsOneWidget);
+  });
+
   testWidgets('writes no index when suggestions shouldn’t name the service', (tester) async {
     await setUp(tester, prefs: '{"autofill":true,"autofillNames":false}');
     await app.unlock(tester, 'pw');

@@ -1,8 +1,19 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:kemlock/features/passkeys/passkey_inbox.dart' show SealBinder;
 import 'package:kemlock/platform/autofill.dart';
+
+/// What a phone whose binder key is [key] gives for the ephemeral point [epk].
+SealBinder phoneBinder(Uint8List key, Uint8List epk) {
+  List<int> mac(List<int> data) => Hmac(sha256, key).convert(data).bytes;
+  return (
+    id: Uint8List.fromList(mac(utf8.encode('kemlock-seal-binder-id-v1')).sublist(0, 8)),
+    binder: Uint8List.fromList(mac([...utf8.encode('kemlock-seal-binder-v1'), ...epk])),
+  );
+}
 
 /// Stands in for the phone's autofill: keeps what the app wrote, in the
 /// clear, and answers status as the test says.
@@ -33,6 +44,15 @@ class FakeAutofill implements AutofillPlatform {
 
   /// What [passkeyStatus] answers.
   PasskeyStatus passkeys = const PasskeyStatus(supported: true, enabled: false);
+
+  /// The phone's binder key; null for a phone that has none.
+  Uint8List? binderKey = Uint8List.fromList(List.generate(32, (i) => 0x40 + i));
+
+  /// Makes [inboxBinder] answer as a phone that can't say now.
+  bool binderUnreadable = false;
+
+  /// What [writeVault] says: the phone made the key of the copies again.
+  bool refills = false;
 
   /// The inbox files waiting for each vault, by name.
   final Map<String, Map<String, String>> inbox = {};
@@ -74,7 +94,7 @@ class FakeAutofill implements AutofillPlatform {
   }
 
   @override
-  Future<void> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()}) async {
+  Future<bool> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()}) async {
     calls.add('write $vaultId');
     this.takes[vaultId] = takes;
     copies[vaultId] = jsonDecode(copy) as Map<String, Object?>;
@@ -84,6 +104,7 @@ class FakeAutofill implements AutofillPlatform {
     } else {
       inboxKeys[vaultId] = inboxKey;
     }
+    return refills;
   }
 
   @override
@@ -105,6 +126,13 @@ class FakeAutofill implements AutofillPlatform {
   Future<void> clearInbox(String vaultId, List<String> names) async {
     calls.add('clearInbox $vaultId ${names.join(',')}');
     inbox[vaultId]?.removeWhere((name, _) => names.contains(name));
+  }
+
+  @override
+  Future<SealBinder?> inboxBinder(Uint8List epk) async {
+    if (binderUnreadable) throw PlatformException(code: 'failed');
+    final key = binderKey;
+    return key == null ? null : phoneBinder(key, epk);
   }
 
   @override

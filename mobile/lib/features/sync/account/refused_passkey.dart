@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/public_suffixes.dart';
 import '../../../vault/vault_controller.dart';
-import '../kemlock/km_account_changes.dart' show KmAccountError;
+import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
 import '../kemlock/km_api.dart';
 import '../kemlock/km_passkey.dart';
 import '../kemlock/km_webauthn_create.dart';
@@ -61,16 +61,17 @@ class RecordingPasskeyCreator implements KmPasskeyCreator {
 
 /// What to show after [error] stopped adding a passkey with [creator], having taken back one that is certainly of no use.
 ///
-/// Only a refusal the server answered, or a step that failed before anything was sent, proves it wasn't stored. After a
-/// lost connection or a server fault it may have been, so nothing is removed and [error] stands as it is. A 408 and a 409
-/// prove nothing either way.
+/// Only a refusal of the request itself ([kmNothingWritten]), or a step that failed before anything was sent, proves it
+/// wasn't stored. After a lost connection, a server fault or a refusal of the session or its proof it may have been, so
+/// nothing is removed and [error] stands as it is. A 409 proves nothing either: a second copy of the request is answered
+/// one.
 Future<Object> afterRefusedPasskey(WidgetRef ref, RecordingPasskeyCreator creator, Object error) async {
   // The page stopped with an error of its own, and may or may not have made one first
   if (error case KmWebauthnError(issue: KmWebauthnIssue.invalid || KmWebauthnIssue.failed)) return KmPasskeyNotAdded(error);
   final made = creator.made;
   final refused = switch (error) {
-    KmAccountError() => true,
-    KmError(:final status) => status >= 400 && status < 500 && status != 408 && status != 409,
+    KmAccountError(:final issue) => issue != KmAccountIssue.unconfirmed,
+    KmError(:final status) => status != 409 && kmNothingWritten(error),
     _ => false,
   };
   if (made == null || !refused) return error;

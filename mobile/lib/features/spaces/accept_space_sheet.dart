@@ -4,6 +4,8 @@
 // **anchor person** (the inviter, or for a new device the confirmer) as the verified chain records it, against what that
 // person's own app shows under Settings › Account security, read out or scanned.
 //
+// Four groups are hidden on this screen and typed from theirs (`fingerprint_check.dart`), so a glance is not a comparison.
+//
 // What the screen holds back until the digits match, as the spec asks: the Accept button, storing an anchor, opening or
 // sealing a key, account recovery enrolment, and the space's policies and notices shown as checked. "Not now", digits
 // that differ, or a scanned code that differs store nothing, offer no Accept and say that a different fingerprint means
@@ -18,12 +20,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../crypto/account/bundle.dart' show KeyBundle, fingerprintDigitsOf;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
-import 'fingerprint_view.dart';
+import 'fingerprint_check.dart';
 import 'space_contact.dart';
 import 'space_overview.dart' show PoliciesSection;
 import 'space_policies.dart' show LeaveFirst;
@@ -40,6 +43,7 @@ const acceptKey = ValueKey('accept-accept');
 
 /// The key of the Decline button, for tests.
 const acceptDeclineKey = ValueKey('accept-decline');
+const acceptNobodyKey = ValueKey('accept-nobody');
 
 /// The key of the notice that the account must leave its other space first, for tests.
 const acceptLeaveFirstKey = ValueKey('accept-leave-first');
@@ -74,7 +78,7 @@ class AcceptSpaceSheet extends StatefulWidget {
     this.scan,
     this.leaveFirst,
     this.restored = false,
-    this.account,
+    this.vouched = false,
     this.names = const {},
   });
 
@@ -88,9 +92,9 @@ class AcceptSpaceSheet extends StatefulWidget {
   /// Whether the verified chain has account recovery on: the notice comes before the Accept button.
   final bool accountRecovery;
 
-  /// Told once the digits matched, and nothing before: this is where the device stores its anchor, at the head it
-  /// compared against.
-  final Future<void> Function() onCompared;
+  /// Told once the digits matched, and nothing before, with the keys and digits that were compared: this is where the device
+  /// stores its anchor, at the head they were compared against.
+  final Future<void> Function(KeyBundle bundle, String fingerprint) onCompared;
 
   /// Accepts the invitation (or opens the space on the new device), after a comparison or when none was needed.
   final Future<void> Function() onAccept;
@@ -121,8 +125,9 @@ class AcceptSpaceSheet extends StatefulWidget {
   /// words that speak of no invitation.
   final bool restored;
 
-  /// The account whose app this is: after a restore, a space it is alone in asks for its own fingerprint.
-  final String? account;
+  /// The account's own key vouches for the chain. After a restore with nobody to compare with, only that lets it go on: a
+  /// chain nothing shows to be the person's is left to a device that already had the space.
+  final bool vouched;
 
   /// By account id, what the server calls a person. It only labels them: the digits to compare are the chain's.
   final Map<String, String> names;
@@ -141,8 +146,24 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
   var _scanUnreadable = false;
   var _busy = false;
 
+  /// The fingerprint whose hidden groups were typed, or null.
+  String? _compared;
+
   /// What to say of the last step, which didn't go through: no network, or a server that refused it. Null when it did.
   String? _problem;
+
+  /// Whoever let the account in is gone and no Owner is left to pick: there is nobody to compare with.
+  bool get _nobody => _contact.kind == ContactKind.pickOwner && _contact.candidates.isEmpty;
+
+  /// Nobody to compare with after a restore, and nothing else that shows the chain is this account's.
+  bool get _stuck => _nobody && widget.restored && !widget.vouched;
+
+  /// What to say when there is nobody to compare with.
+  String get _nobodyKey => !widget.restored
+      ? 'accept.nobody'
+      : widget.vouched
+      ? 'accept.nobodyRestored'
+      : 'accept.nobodyElsewhere';
 
   /// Runs a step that asks the server, and says so when it fails: an invitation that looks declined and isn't would be
   /// left open.
@@ -176,8 +197,8 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     }
   }
 
-  Future<void> _matched() => _ask(() async {
-    await widget.onCompared();
+  Future<void> _matched(KeyBundle bundle, String fingerprint) => _ask(() async {
+    await widget.onCompared(bundle, fingerprint);
     if (mounted) {
       setState(() => _step = _Step.matched);
     }
@@ -191,7 +212,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     }
     switch (checkScannedFingerprint(text, bundle)) {
       case FingerprintCheck.match:
-        await _matched();
+        await _matched(bundle, bundle.fingerprintDigits);
       case FingerprintCheck.mismatch:
         setState(() {
           _scanUnreadable = false;
@@ -219,7 +240,13 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
       actions: switch (_step) {
         _Step.compare when contact.canCompare => [
           TextButton(key: acceptNotNowKey, onPressed: _busy ? null : _decline, child: Text(context.t('accept.notNow'))),
-          FilledButton(key: acceptMatchesKey, onPressed: _busy ? null : _matched, child: Text(context.t('accept.matches'))),
+          FilledButton(
+            key: acceptMatchesKey,
+            onPressed: _busy || _compared != fingerprintDigitsOf(contact.fingerprint!)
+                ? null
+                : () => unawaited(_matched(contact.bundle!, _compared!)),
+            child: Text(context.t('accept.matches')),
+          ),
         ],
         _Step.matched => [
           TextButton(
@@ -229,15 +256,19 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
           ),
           // One space per member: nothing to accept until the other space is left
           if (widget.leaveFirst == null)
-            FilledButton(key: acceptKey, onPressed: _busy ? null : _accept, child: Text(context.t('accept.accept'))),
+            // With nothing compared, accepting is never the default
+            if (_nobody)
+              OutlinedButton(key: acceptKey, onPressed: _busy ? null : _accept, child: Text(context.t('accept.accept')))
+            else
+              FilledButton(key: acceptKey, onPressed: _busy ? null : _accept, child: Text(context.t('accept.accept'))),
         ],
         _ => [TextButton(key: acceptNotNowKey, onPressed: widget.onDecline, child: Text(context.t('accept.notNow')))],
       },
       children: [
         switch (_step) {
+          _Step.pick || _Step.matched when _nobody => AppAlert(severity: AlertSeverity.warning, child: Text(context.t(_nobodyKey))),
           _Step.pick => SheetText(context.t(widget.restored ? 'accept.pickRestored' : 'accept.pick')),
           _Step.compare when !contact.canCompare => AppAlert(severity: AlertSeverity.warning, child: Text(context.t('accept.cantCompare'))),
-          _Step.compare when widget.restored && contact.person == widget.account => SheetText(context.t('accept.compareSelf')),
           _Step.compare when widget.restored => SheetText(context.t('accept.compareRestored', {'person': person})),
           _Step.compare => SheetText(context.t('accept.compare', {'who': who, 'person': person})),
           _Step.matched when contact.kind == ContactKind.vouched => SheetText(context.t('accept.vouched')),
@@ -252,18 +283,30 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
           ),
         },
         if (_problem case final problem?) AppAlert(severity: AlertSeverity.error, child: Text(problem)),
+        if (_step == _Step.pick && _nobody && !_stuck)
+          OutlinedButton(
+            key: acceptNobodyKey,
+            onPressed: () => setState(() => _step = _Step.matched),
+            child: Text(context.t('accept.nobody.continue')),
+          ),
         if (_step == _Step.pick)
           for (final owner in contact.candidates)
             OutlinedButton(
               key: acceptPickKey(owner),
               onPressed: () => setState(() {
                 _contact = widget.pick!(owner);
+                _compared = null;
                 _step = _Step.compare;
               }),
               child: Text(_called(owner)),
             ),
         // The digits come from the chain's bundle for the person, never from anything the server sent beside it
-        if (_step == _Step.compare && contact.canCompare) FingerprintView(fingerprint: contact.fingerprint!, showQr: false),
+        if (_step == _Step.compare && contact.canCompare)
+          FingerprintCheckFields(
+            digits: fingerprintDigitsOf(contact.fingerprint!),
+            enabled: !_busy,
+            onChecked: (digits) => setState(() => _compared = digits),
+          ),
         if (_step == _Step.compare && contact.canCompare && widget.scan != null)
           OutlinedButton(key: acceptScanKey, onPressed: _busy ? null : () => unawaited(_scan()), child: Text(context.t('accept.scan'))),
         if (_scanUnreadable && _step == _Step.compare)

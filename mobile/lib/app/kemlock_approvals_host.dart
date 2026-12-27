@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart' show clockProvider;
 import '../features/sync/kemlock_approval.dart';
+import '../features/sync/kemlock_home_change.dart';
 import '../features/sync/kemlock_push.dart';
 import '../features/sync/sync.dart';
 import '../features/sync/sync_store.dart';
+import '../i18n/messages.dart';
 import '../platform/push.dart';
 import '../platform/reminders.dart';
 import '../vault/vault_controller.dart';
@@ -20,6 +24,11 @@ import 'app_closed_lock.dart' show appShownProvider;
 /// mounting `SyncHost` without `KemlockApp` get the same single subscription.
 class _KemlockPushBridge {
   _KemlockPushBridge(this._ref) {
+    // iOS raises the notice itself when a push starts the app behind a locked phone, where nothing of it can run yet:
+    // it is given the words for it
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      _ref.listen(messagesProvider, (_, messages) => unawaited(_giveNoticeWords(messages)), fireImmediately: true);
+    }
     // Whenever the vault opens, the notice goes: the request is about to be shown. It may be one the Android plugin
     // raised in an earlier process, so what this bridge raised itself is not enough to go by
     _ref.listen(vaultControllerProvider.select((state) => state.session), (_, session) {
@@ -42,6 +51,17 @@ class _KemlockPushBridge {
   late final StreamSubscription<PushMessage> _nudges;
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
+
+  Future<void> _giveNoticeWords(Messages messages) async {
+    try {
+      await const MethodChannel('com.kemlock.app/push').invokeMethod<void>('lockedNotice', {
+        'title': messages.t('kemlock.approval.notice.title'),
+        'body': messages.t('kemlock.approval.notice.body'),
+      });
+    } on Object {
+      // A phone without the push channel raises no such notice
+    }
+  }
 
   /// Klavidor coming back to the front with the vault open shows the request, so the notice goes.
   late final AppLifecycleListener _front;
@@ -160,7 +180,8 @@ final kemlockPushBridgeProvider = Provider<void>((ref) {
 /// Reads the sign-in requests other devices of the account have made, while the vault is open: when the
 /// Klavidor Server host starts and after each sync (which a nudge also runs), and shows each new one in the
 /// approval sheet over the current screen (add-kemlock-server-sync, design 11). A request is shown once; one
-/// the person dismissed is not shown again, but stays listed for the next read.
+/// the person dismissed is not shown again, but stays listed for the next read. It also shows the question whether
+/// to use new addresses of the server ([kemlockHomeChangeProvider]).
 class KemlockApprovalsHost extends ConsumerStatefulWidget {
   const KemlockApprovalsHost({super.key, required this.child});
 
@@ -187,13 +208,26 @@ class _KemlockApprovalsHostState extends ConsumerState<KemlockApprovalsHost> {
       if (at != null && at != previous) unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
     });
     ref.listenManual(kemlockApprovalsProvider, (_, pending) => _showNext());
+    ref.listenManual(kemlockHomeChangeProvider, (_, question) {
+      if (question != null) _askHome(question);
+    }, fireImmediately: true);
+  }
+
+  void _askHome(KmHomeQuestion question) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Answered, or over, before it could be shown
+      if (!mounted || !identical(ref.read(kemlockHomeChangeProvider), question)) return;
+      final agreed = await showKemlockHomeChange(context, question.change);
+      if (mounted) ref.read(kemlockHomeChangeProvider.notifier).answer(question, agreed);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _showNext() {
     if (_open) return;
-    final next = ref.read(kemlockApprovalsProvider).where((pending) => !_shown.contains(pending.request.id)).firstOrNull;
+    final next = ref.read(kemlockApprovalsProvider).where((pending) => !_shown.contains(pending.id)).firstOrNull;
     if (next == null) return;
-    _shown.add(next.request.id);
+    _shown.add(next.id);
     _open = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) await showKemlockApproval(context, next);

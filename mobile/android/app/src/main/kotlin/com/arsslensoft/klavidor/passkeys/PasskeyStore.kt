@@ -3,11 +3,14 @@ package com.arsslensoft.klavidor.passkeys
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.arsslensoft.klavidor.autofill.AutofillEnvelope
 import com.arsslensoft.klavidor.autofill.AutofillKey
 import com.arsslensoft.klavidor.autofill.FormInbox
 import com.arsslensoft.klavidor.autofill.FormRecord
 import com.arsslensoft.klavidor.autofill.KeyInvalidatedException
+import com.arsslensoft.klavidor.autofill.KeystoreSealBinder
 import com.arsslensoft.klavidor.autofill.PasskeyEntry
+import com.arsslensoft.klavidor.autofill.SealBinder
 import com.arsslensoft.klavidor.autofill.removedAll
 import com.arsslensoft.klavidor.passwords.LoginInbox
 import com.arsslensoft.klavidor.passwords.LoginRecord
@@ -21,18 +24,22 @@ import java.io.IOException
  *
  * - `inbox/<vault>.key`: the public point of the vault's inbox key, base64, while passkeys or
  *   saving logins are on.
- * - `inbox/<vault>/<name>`: a passkey made while the vault was locked, sealed to that key
- *   ([Inbox]), until the app has taken it in and clears it; or, named `login-<uuid>.json`, a login
- *   saved or a password generated ([LoginInbox]).
+ * - `inbox/<vault>/<name>`: a passkey made while the vault was locked, sealed to that key and to
+ *   the phone's binder key ([Inbox]), until the app has taken it in and clears it; or, named
+ *   `login-<uuid>.json`, a login saved or a password generated ([LoginInbox]).
  * - `autofill/created/<vault>/<name>`: the same passkey sealed to [AutofillKey], with its site and
  *   account in the clear, so the provider signs in with it before the app has run. It goes with
  *   its inbox file, and with everything else sealed to that key when biometrics change; the inbox
- *   file stays, since its key is in the vault.
+ *   file stays, since its key is in the vault and the binder key stays on the phone.
  *
  * A file's name is the passkey's credential id, base64url, with `.json`.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(root, "autofill"))) {
+class PasskeyStore(
+    root: File,
+    private val sealer: Sealer = HardwareSealer(File(root, "autofill")),
+    private val binder: SealBinder = KeystoreSealBinder,
+) {
     constructor(context: Context) : this(context.noBackupFilesDir)
 
     /** Seals the provider's own records; [AutofillKey] on the phone. */
@@ -117,14 +124,9 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
         val name = "${record.credentialId}$JSON"
         require(validName.matches(name)) { "Not a credential id: ${record.credentialId}" }
         inboxDir(vault).mkdirs()
-        writeAtomically(File(inboxDir(vault), name), Inbox.seal(record, recipient))
+        writeAtomically(File(inboxDir(vault), name), Inbox.seal(record, recipient, binder))
         try {
-            val sealed = sealer.seal(record.toJson().toByteArray(Charsets.UTF_8))
-            createdDir(vault).mkdirs()
-            writeAtomically(
-                File(createdDir(vault), name),
-                Json.write(linkedMapOf("v" to VERSION, "passkey" to plain(record), "sealed" to sealed)),
-            )
+            writeCreated(vault, name, record)
         } catch (_: Exception) {
             // The inbox file brings it into the vault; until then it can't sign in
         }
@@ -140,7 +142,7 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
         val recipient = inboxKey(vault) ?: throw IllegalStateException("Saving is off for $vault")
         val name = LoginInbox.fileName()
         inboxDir(vault).mkdirs()
-        writeAtomically(File(inboxDir(vault), name), LoginInbox.seal(record, recipient))
+        writeAtomically(File(inboxDir(vault), name), LoginInbox.seal(record, recipient, binder))
         return name
     }
 
@@ -153,7 +155,7 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
         val recipient = inboxKey(vault) ?: throw IllegalStateException("Saving is off for $vault")
         val name = FormInbox.fileName(record.kind)
         inboxDir(vault).mkdirs()
-        writeAtomically(File(inboxDir(vault), name), FormInbox.seal(record, recipient))
+        writeAtomically(File(inboxDir(vault), name), FormInbox.seal(record, recipient, binder))
         return name
     }
 
@@ -170,15 +172,24 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
      * [vault]'s own records, with their keys. Pass an unlocked `AutofillDek::open` on the phone;
      * tests use [sealer]. Throws [KeyInvalidatedException] once biometrics changed since they were sealed.
      */
-    fun openCreated(vault: String, open: (String) -> ByteArray = sealer::open): List<PasskeyEntry> = records(createdDir(vault)).mapNotNull { (_, o) ->
+    fun openCreated(vault: String, open: (String) -> ByteArray = sealer::open): List<PasskeyEntry> = records(createdDir(vault)).mapNotNull { (name, o) ->
         try {
-            val r = InboxRecord.parse(String(open(o.getString("sealed")), Charsets.UTF_8))
+            val sealed = o.getString("sealed")
+            val r = InboxRecord.parse(String(open(sealed), Charsets.UTF_8))
+            // Written again when an earlier version sealed it, unless the app has taken it in meanwhile
+            if (AutofillEnvelope.isOld(sealed) && File(createdDir(vault), name).exists()) runCatching { writeCreated(vault, name, r) }
             PasskeyEntry(vault, r.credentialId, r.rpId, r.rpName, r.userHandle, r.userName, r.userDisplayName, r.privateKey)
         } catch (e: KeyInvalidatedException) {
             throw e
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun writeCreated(vault: String, name: String, record: InboxRecord) {
+        val sealed = sealer.seal(record.toJson().toByteArray(Charsets.UTF_8))
+        createdDir(vault).mkdirs()
+        writeAtomically(File(createdDir(vault), name), Json.write(linkedMapOf("v" to VERSION, "passkey" to plain(record), "sealed" to sealed)))
     }
 
     /** Everything of [vault]: its inbox key, its inbox files and the provider's records; false when some of it stays. */

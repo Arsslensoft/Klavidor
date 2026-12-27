@@ -47,10 +47,13 @@ final class AutofillChannel {
   }
 
   /// The name the lock screen shows for [vault], from the vault's config in
-  /// the app's preferences (`VaultRegistry.vaultName`), or nil for none.
-  static func vaultName(_ vault: String, defaults: UserDefaults = .standard) -> String? {
-    let key = "CapacitorStorage.backmycodes_vault_config" + (vault == "main" ? "" : "::\(vault)")
-    guard let raw = defaults.string(forKey: key), let config = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],
+  /// the app's values (`VaultRegistry.vaultName`), or nil for none. The values
+  /// are files in [files] (`VaultFiles`), and in [defaults] on a phone that
+  /// hasn't moved them yet.
+  static func vaultName(_ vault: String, defaults: UserDefaults = .standard, files: URL? = VaultFiles.directory) -> String? {
+    let key = "backmycodes_vault_config" + (vault == "main" ? "" : "::\(vault)")
+    let stored = files.flatMap { VaultFiles.value(of: key, in: $0) } ?? defaults.string(forKey: "CapacitorStorage." + key)
+    guard let raw = stored, let config = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any],
       let name = config["name"] as? String, !name.trimmingCharacters(in: .whitespaces).isEmpty
     else { return nil }
     return name
@@ -148,6 +151,23 @@ final class AutofillChannel {
       queue.async {
         let files = store.inbox(vault).map { ["name": $0.name, "content": $0.content] }
         DispatchQueue.main.async { result(files) }
+      }
+    // The phone's part of the key of one inbox file, for the app to open it with the vault's inbox key
+    case "inboxBinder":
+      // Only ever of a point: the binder key computes nothing else for the app
+      guard let epk = (arguments["epk"] as? FlutterStandardTypedData)?.data, epk.count == 65, epk.first == 4 else {
+        return result(FlutterError(code: "failed", message: "Not a point", details: nil))
+      }
+      let store = self.store
+      queue.async {
+        do {
+          let answer = try store.binders.existing().map { binder in
+            ["id": FlutterStandardTypedData(bytes: binder.id), "binder": FlutterStandardTypedData(bytes: binder.bind(epk))]
+          }
+          DispatchQueue.main.async { result(answer) }
+        } catch {
+          DispatchQueue.main.async { result(FlutterError(code: "failed", message: error.localizedDescription, details: nil)) }
+        }
       }
     case "clearInbox":
       guard let vault = arguments["vault"] as? String, let names = arguments["names"] as? [String] else { return result(nil) }

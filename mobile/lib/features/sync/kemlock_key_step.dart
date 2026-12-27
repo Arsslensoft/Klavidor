@@ -125,7 +125,7 @@ class KmKeyStep implements KmPasskeyAsserter {
         try {
           final typed = pin;
           final found = await hub.runOnKey(
-            (connection) => _assert(connection, options, hash, salt, typed),
+            (connection) => _assert(connection, options, hash, salt, typed, asksPrf: withPrf && prfInput.isNotEmpty),
             nfcMessage: nfcMessage,
             nfcFailure: nfcFailure,
           );
@@ -167,8 +167,9 @@ class KmKeyStep implements KmPasskeyAsserter {
     KmPasskeyOptions options,
     Uint8List hash,
     Uint8List salt,
-    Uint8List? pin,
-  ) async {
+    Uint8List? pin, {
+    required bool asksPrf,
+  }) async {
     connection.onTouchNeeded = (needed) => onStatus?.call(needed ? KmKeyStatus.touch : KmKeyStatus.waiting);
     try {
       final session = await connection.openFido();
@@ -176,7 +177,7 @@ class KmKeyStep implements KmPasskeyAsserter {
       final info = AuthenticatorInfo.parse(answer);
       if (!info.fido2) throw const KmKeyStepError(KmKeyProblem.notFido2);
       final exchange = HmacSecret(session, info);
-      final secret = withPrf && exchange.supported;
+      final secret = asksPrf && exchange.supported;
       if (pin == null && info.pin == KeyPinState.set && secret) throw const _PinNeeded();
       final token = pin == null
           ? null

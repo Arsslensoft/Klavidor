@@ -19,6 +19,7 @@ import '../../../i18n/messages.dart';
 import '../../../platform/network.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
+import '../../spaces/fingerprint_check.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_emergency_access.dart';
@@ -152,7 +153,11 @@ class _EmergencyRequestsNoticeState extends ConsumerState<EmergencyRequestsNotic
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(context.t('kemlock.acct.emergency.requestNotice', {'email': grant.granteeEmail})),
+                  Text(
+                    grant.granteeEmail.isEmpty
+                        ? context.t('kemlock.acct.emergency.requestNotice.unknown')
+                        : context.t('kemlock.acct.emergency.requestNotice', {'email': grant.granteeEmail}),
+                  ),
                   if (grant.daysLeft(now) case final left? when left > 0)
                     Text(context.t('kemlock.acct.emergency.state.waiting', {'days': left})),
                   if (_failed == grant.id) Text(context.t('kemlock.acct.emergency.refuseFailed')),
@@ -186,14 +191,6 @@ Future<bool?> _mailConfigured(KmConnection connection) async {
 /// The waits the person picks from, in days; the server takes any from 1 to 90.
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];
 
-/// The sealed key's fingerprint as lines of five groups, as the people read it to each other.
-List<String> fingerprintLines(String fingerprint) {
-  // Core writes the digits already in groups: the spaces go before they are counted off again
-  final digits = fingerprint.replaceAll(RegExp(r'\s'), '');
-  final groups = [for (var i = 0; i < digits.length; i += 5) digits.substring(i, i + 5 > digits.length ? digits.length : i + 5)];
-  return [for (var i = 0; i < groups.length; i += 4) groups.skip(i).take(4).join(' ')];
-}
-
 class KemlockEmergencySheet extends ConsumerStatefulWidget {
   const KemlockEmergencySheet({super.key});
 
@@ -209,10 +206,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   final _email = TextEditingController();
   var _wait = 7;
 
-  /// The contact being checked before confirming, and whether the person compared the digits.
+  /// The contact being checked before confirming, and the fingerprint the person compared.
   KmContactCheck? _check;
   String? _checking;
-  var _compared = false;
+  String? _compared;
 
   /// What opening a released key said, by grant.
   final _opened = <String, KmEmergencyKey>{};
@@ -269,7 +266,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       setState(() {
         _check = null;
         _checking = null;
-        _compared = false;
+        _compared = null;
       });
       await _load(done: done);
     }
@@ -286,7 +283,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       setState(() {
         _check = check;
         _checking = grant.id;
-        _compared = false;
+        _compared = null;
       });
     }
   }
@@ -358,7 +355,14 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.emergency.approveNow', {'email': grant.granteeEmail}))),
+      AppAlert(
+        severity: AlertSeverity.warning,
+        child: Text(
+          grant.granteeEmail.isEmpty
+              ? context.t('kemlock.acct.emergency.approveNow.unknown')
+              : context.t('kemlock.acct.emergency.approveNow', {'email': grant.granteeEmail}),
+        ),
+      ),
       FreshProofFields(
         code: _code,
         password: _password,
@@ -411,7 +415,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   Widget _row(KmEmergencyView view, {required bool mine}) {
     final p = context.palette;
     final grant = view.grant;
-    final who = mine ? grant.granteeEmail : (view.grantorEmail ?? grant.grantorId);
+    final email = mine ? grant.granteeEmail : (view.grantorEmail ?? '');
+    final who = email.isEmpty ? context.t('kemlock.acct.emergency.unknownAddress') : email;
     final opened = _opened[grant.id];
     final actions = <Widget>[
       if (mine) ...[
@@ -497,37 +502,30 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.emergency.compare', {'email': check.email}))),
-      Container(
-        key: const ValueKey('emergency-fingerprint'),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: context.palette.paper,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: context.palette.divider),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final line in fingerprintLines(check.fingerprint))
-              Text(line, style: AppType.mono(fontSize: 15, color: context.palette.text)),
-          ],
+      AppAlert(
+        severity: AlertSeverity.info,
+        child: Text(
+          check.email.isEmpty
+              ? context.t('kemlock.acct.emergency.compare.unknown')
+              : context.t('kemlock.acct.emergency.compare', {'email': check.email}),
         ),
       ),
-      CheckRow(
-        key: const ValueKey('emergency-compared'),
-        value: _compared,
-        onChanged: busy ? null : (on) => setState(() => _compared = on),
-        title: context.t('kemlock.acct.emergency.comparedBox'),
+      // Four groups are typed from what the contact reads out: ticking a box asked nothing of the person
+      FingerprintCheckFields(
+        key: ValueKey('emergency-fingerprint-${grant.id}'),
+        digits: check.fingerprint,
+        enabled: !busy,
+        onChecked: (digits) => setState(() => _compared = digits),
       ),
-      Row(
+      Wrap(
         spacing: 8,
+        runSpacing: 4,
         children: [
           FilledButton(
             key: const ValueKey('emergency-confirm'),
-            onPressed: busy || !_compared
+            onPressed: busy || _compared != check.fingerprint
                 ? null
-                : () => _step((access) => access.confirm(grant.id, check.fingerprint), context.t('kemlock.acct.emergency.confirmed')),
+                : () => unawaited(_step((access) => access.confirm(grant.id, check), context.t('kemlock.acct.emergency.confirmed'))),
             child: Text(context.t('kemlock.acct.emergency.confirm')),
           ),
           TextButton(

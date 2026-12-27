@@ -34,6 +34,7 @@ import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
 import '../spaces/space_choices.dart';
 import '../sync/attachment_downloads.dart';
+import '../sync/attachment_names.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../vault/owner_check.dart';
@@ -237,7 +238,7 @@ class _NotePageState extends ConsumerState<NotePage> {
     final store = ref.read(attachmentStoreProvider);
     final vaultId = ref.read(vaultControllerProvider).vault.id;
     for (final file in _files) {
-      final here = await store.exists(vaultId, file.id);
+      final here = await store.exists(vaultId, await attachmentName(store, vaultId, file, _saved.spaceId));
       if (!mounted) return;
       setState(() => _stored[file.id] = here);
     }
@@ -250,8 +251,13 @@ class _NotePageState extends ConsumerState<NotePage> {
     return _stored[file.id] == false ? AttachmentStatus.missing : AttachmentStatus.here;
   }
 
-  Future<Uint8List> _plain(NoteAttachment file) =>
-      _decrypted[file.id] ??= ref.read(attachmentStoreProvider).read(ref.read(vaultControllerProvider).vault.id, file.id, unb64(file.key));
+  Future<Uint8List> _plain(NoteAttachment file) => _decrypted[file.id] ??= _read(file);
+
+  Future<Uint8List> _read(NoteAttachment file) async {
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = ref.read(vaultControllerProvider).vault.id;
+    return store.read(vaultId, await attachmentName(store, vaultId, file, _saved.spaceId), unb64(file.key));
+  }
 
   /// [file]'s picture, decrypted in memory, once it opens.
   Future<MemoryImage> _image(NoteAttachment file) async {

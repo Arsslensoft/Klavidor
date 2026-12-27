@@ -74,7 +74,8 @@ final class AutofillChannelTests: XCTestCase {
     let waiting = await call(channel, "readInbox", ["vault": "main"])
     let files = try XCTUnwrap(waiting as? [[String: String]])
     XCTAssertEqual(files.map { $0["name"] }, ["\(made.credentialId.base64URL).json"])
-    XCTAssertEqual(try PasskeyInbox.open(Data(try XCTUnwrap(files.first?["content"]).utf8), with: inbox), made.record)
+    XCTAssertEqual(
+      try PasskeyInbox.open(Data(try XCTUnwrap(files.first?["content"]).utf8), with: inbox, binder: try store.binders.existing()), made.record)
     let cleared = await call(channel, "clearInbox", ["vault": "main", "names": ["../main.copy", files[0]["name"]!]])
     XCTAssertNil(cleared)
     let left = await call(channel, "readInbox", ["vault": "main"])
@@ -97,6 +98,29 @@ final class AutofillChannelTests: XCTestCase {
     XCTAssertNil(removed)
     XCTAssertNil(store.read(store.copyURL("main")))
     XCTAssertNil(store.read(store.indexURL("main")))
+  }
+
+  func testGivesTheBinderOfAPointAndNoneWithoutAKey() async throws {
+    guard #available(iOS 18.0, *) else { throw XCTSkip("Passkeys need iOS 18") }
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let binders = MemoryBinders()
+    let channel = AutofillChannel(store: AutofillStore(folder: base.appendingPathComponent("Autofill"), binders: binders))
+    let epk = P256.KeyAgreement.PrivateKey().publicKey.x963Representation
+    let arguments: [String: Any] = ["epk": FlutterStandardTypedData(bytes: epk)]
+
+    let answer = await call(channel, "inboxBinder", arguments)
+    let map = try XCTUnwrap(answer as? [String: FlutterStandardTypedData])
+    XCTAssertEqual(map["id"]?.data, binders.binder?.id)
+    XCTAssertEqual(map["binder"]?.data, binders.binder?.bind(epk))
+
+    binders.binder = nil
+    let none = await call(channel, "inboxBinder", arguments)
+    XCTAssertNil(none)
+
+    binders.unreadable = true
+    let failed = await call(channel, "inboxBinder", arguments)
+    XCTAssertEqual((failed as? FlutterError)?.code, "failed")
   }
 
   func testRefusesAnInboxKeyThatIsNoPoint() async throws {
@@ -149,13 +173,41 @@ final class AutofillChannelTests: XCTestCase {
     }
   }
 
+  func testWaitsForTheUnlockOnceAndAsksAgainWhenTheAppComesToTheFront() {
+    let center = NotificationCenter()
+    var unlocked = false
+    var ran = 0
+    VaultFiles.whenUnlocked(available: { unlocked }, center: center) { ran += 1 }
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    XCTAssertEqual(ran, 0)
+
+    unlocked = true
+    center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    center.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    XCTAssertEqual(ran, 1)
+  }
+
   func testReadsTheVaultsNameFromTheAppsPreferences() throws {
     let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
     defaults.set(#"{"name":"Work","kdf":"scrypt"}"#, forKey: "CapacitorStorage.backmycodes_vault_config::0123456789ab")
     defaults.set(#"{"kdf":"scrypt"}"#, forKey: "CapacitorStorage.backmycodes_vault_config")
 
-    XCTAssertEqual(AutofillChannel.vaultName("0123456789ab", defaults: defaults), "Work")
-    XCTAssertNil(AutofillChannel.vaultName("main", defaults: defaults))
-    XCTAssertNil(AutofillChannel.vaultName("aaaaaaaaaaaa", defaults: defaults))
+    XCTAssertEqual(AutofillChannel.vaultName("0123456789ab", defaults: defaults, files: nil), "Work")
+    XCTAssertNil(AutofillChannel.vaultName("main", defaults: defaults, files: nil))
+    XCTAssertNil(AutofillChannel.vaultName("aaaaaaaaaaaa", defaults: defaults, files: nil))
+  }
+
+  func testReadsTheVaultsNameFromTheAppsFiles() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+    let files = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: files) }
+    // SHA-256 of "backmycodes_vault_config", as FilePreferences.fileName names it
+    let name = SHA256.hash(data: Data("backmycodes_vault_config".utf8)).map { String(format: "%02x", $0) }.joined() + ".json"
+    let stored = ["key": "backmycodes_vault_config", "value": #"{"name":"Home"}"#]
+    try JSONSerialization.data(withJSONObject: stored).write(to: files.appendingPathComponent(name))
+
+    XCTAssertEqual(AutofillChannel.vaultName("main", defaults: defaults, files: files), "Home")
   }
 }

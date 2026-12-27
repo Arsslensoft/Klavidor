@@ -8,7 +8,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_registry.dart';
 import '../../vault/vault_store.dart';
-import '../lock/master_password.dart';
+import '../lock/password_strength.dart';
 import 'piece_collector.dart';
 import 'recovery_sheet_layout.dart';
 
@@ -113,8 +113,16 @@ class _RecoveryUnlockSheetState extends ConsumerState<RecoveryUnlockSheet> {
   Future<void> _save() async {
     final session = _session;
     if (session == null || !_canSave) return;
-    if (!masterPasswordLongEnough(_password.text)) {
-      setState(() => _error = 'changePw.error.tooShort');
+    final password = _password.text;
+    // Read at start-up; awaited here in case this form came first
+    final read = await readStrengthData();
+    if (!mounted || _busy || password != _password.text) return;
+    if (!read) {
+      setState(() => _error = 'setup.strength.unavailable');
+      return;
+    }
+    if (passwordRefusal(password) case final refusal?) {
+      setState(() => _error = refusal == PasswordRefusal.short ? 'changePw.error.tooShort' : 'changePw.error.weak');
       return;
     }
     setState(() {
@@ -122,7 +130,7 @@ class _RecoveryUnlockSheetState extends ConsumerState<RecoveryUnlockSheet> {
       _error = null;
     });
     try {
-      final next = await ref.read(vaultStoreProvider).resetToPassword(session, _password.text);
+      final next = await ref.read(vaultStoreProvider).resetToPassword(session, password);
       // Saved: the vault the pieces opened stays active, for the lock screen to open
       _activeBefore = null;
       if (mounted) Navigator.of(context).pop(next);

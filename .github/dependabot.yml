@@ -14,9 +14,11 @@
 # container (mobile/tool/release/Containerfile) pins its tools by checksum so that releases stay
 # reproducible, and is updated by hand.
 #
-# Version updates wait 7 days after a release (cooldown), so a hijacked release of a dependency
+# Version updates wait 14 days after a release (cooldown), so a hijacked release of a dependency
 # (the npm worms of 2025-26 were pulled within hours) is gone before Dependabot proposes it.
-# Security updates are not held back by the cooldown.
+# Security updates are not held back by the cooldown. Every pull request merges by itself once the
+# dependency guard lets it and the required checks pass (.github/workflows/dependabot-automerge.yml,
+# .github/scripts/dependency-guard.mjs).
 version: 2
 
 updates:
@@ -33,7 +35,7 @@ updates:
       timezone: Etc/UTC
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 7
+      default-days: 14
     labels:
       - dependencies
       - dart
@@ -59,7 +61,7 @@ updates:
       timezone: Etc/UTC
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 7
+      default-days: 14
     labels:
       - dependencies
       - android
@@ -88,7 +90,7 @@ updates:
       timezone: Etc/UTC
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 7
+      default-days: 14
     labels:
       - dependencies
       - github-actions

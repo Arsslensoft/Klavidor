@@ -1,12 +1,24 @@
 package com.arsslensoft.klavidor.devicekeys
 
+import android.app.KeyguardManager
+import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import android.security.keystore.UserNotAuthenticatedException
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -15,15 +27,21 @@ import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.PublicKey
 import java.security.Signature
+import java.security.UnrecoverableKeyException
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.MGF1ParameterSpec
+import java.security.spec.X509EncodedKeySpec
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.OAEPParameterSpec
+import javax.crypto.spec.PSource
 
 /** Why a device key couldn't be made or used, as `lib/platform/device_keys.dart` reads the error codes. */
 sealed class DeviceKeyError(val code: String, message: String?) : Exception(message) {
@@ -35,6 +53,9 @@ sealed class DeviceKeyError(val code: String, message: String?) : Exception(mess
 
     /** The Keystore failed. */
     class Failed(message: String?) : DeviceKeyError("failed", message)
+
+    /** The person didn't confirm it's them, or there was no screen to ask on. */
+    class Cancelled(message: String? = null) : DeviceKeyError("cancelled", message)
 }
 
 /**
@@ -44,7 +65,8 @@ sealed class DeviceKeyError(val code: String, message: String?) : Exception(mess
 object DeviceKeyFormat {
     const val PREFIX = "kemlock_device_"
 
-    // The parameters of the keys: P-256 signing and AES-256-GCM wrapping, neither asking the user for anything
+    // The parameters of the keys: P-256 signing and AES-256-GCM wrapping, neither asking the user for anything.
+    // The wrapping key of a trusted phone is another kind: see [PRESENCE_PREFIX]
     const val CURVE = "secp256r1"
     const val SIGNATURE = "SHA256withECDSA"
     const val WRAP_KEY_BITS = 256
@@ -60,6 +82,30 @@ object DeviceKeyFormat {
 
     fun asksForStrongBox(sdk: Int): Boolean = sdk >= STRONGBOX_FIRST_SDK
 
+    /**
+     * The wrapping keys of a trusted phone (`km_trust.dart`): an RSA key pair, so wrapping takes the public half and
+     * asks nothing, and unwrapping takes the private half, which the person's biometrics or screen lock opens.
+     */
+    const val PRESENCE_PREFIX = "trust2."
+
+    fun asksForPresence(tag: String): Boolean = tag.startsWith(PRESENCE_PREFIX)
+
+    const val RSA_BITS = 2048
+    const val OAEP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
+
+    /** Before Android 11 a key opens for this long after the person confirmed it's them. */
+    const val PRESENCE_SECONDS = 10
+
+    /** Android's Keystore takes SHA-1 alone for the mask function, so both sides use it. */
+    fun oaep() = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
+
+    /** [plain] to [publicKey], which only its private half opens. */
+    fun wrapFor(publicKey: PublicKey, plain: ByteArray): ByteArray =
+        Cipher.getInstance(OAEP).run {
+            init(Cipher.ENCRYPT_MODE, publicKey, oaep())
+            doFinal(plain)
+        }
+
     /** [plain] under [secret]: the 12-byte IV the cipher made, then the ciphertext and tag. */
     fun seal(secret: SecretKey, plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(GCM).apply { init(Cipher.ENCRYPT_MODE, secret) }
@@ -74,6 +120,7 @@ object DeviceKeyFormat {
         }
         return cipher.doFinal(wrapped, IV_LENGTH, wrapped.size - IV_LENGTH)
     }
+
     private val TAG = Regex("^[A-Za-z0-9_.:-]{1,128}$")
 
     fun isValidTag(tag: String): Boolean = TAG.matches(tag)
@@ -101,8 +148,9 @@ object DeviceKeyFormat {
 
 /**
  * The Keystore keys behind the Klavidor Server session, alias `kemlock_device_<tag>`: an EC P-256 key that signs
- * DPoP proofs (SHA-256 with ECDSA), and an AES-256-GCM key that wraps the trusted-device key. Both are in
- * StrongBox where the phone has one, then in the TEE, and need no user authentication, so a sync needs no prompt.
+ * DPoP proofs (SHA-256 with ECDSA), and the key that wraps the trusted-device key. Both are in StrongBox where the
+ * phone has one, then in the TEE. A signing key needs no user authentication, so a sync needs no prompt; a trusted
+ * phone's wrapping key opens nothing without the person ([DeviceKeyFormat.PRESENCE_PREFIX]).
  * A Keystore that keeps its keys in software (an emulator) is no hardware key: the key is deleted and the phone
  * answers `unavailable`, and Dart uses its own software key.
  */
@@ -146,6 +194,64 @@ object DeviceKeystore {
         }
     }
 
+    /**
+     * Makes the wrapping key of a trusted phone under [tag]. A phone with no screen lock can't ask for the person, and
+     * has no such key.
+     */
+    fun createPresence(context: Context, tag: String) {
+        delete(tag)
+        if (!context.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
+            throw DeviceKeyError.Unavailable("The phone has no screen lock")
+        }
+        val alias = DeviceKeyFormat.alias(tag)
+        try {
+            val pair = try {
+                generatePresence(alias, strongBox = DeviceKeyFormat.asksForStrongBox(Build.VERSION.SDK_INT))
+            } catch (e: Exception) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && e is StrongBoxUnavailableException) generatePresence(alias, strongBox = false) else throw e
+            }
+            val info = KeyFactory.getInstance(pair.private.algorithm, STORE).getKeySpec(pair.private, KeyInfo::class.java)
+            if (!inHardware(info)) throw DeviceKeyError.Unavailable("The Keystore keeps its keys in software")
+            // The person must be asked by the hardware itself, not only by the system around it
+            if (!info.isUserAuthenticationRequirementEnforcedBySecureHardware) {
+                throw DeviceKeyError.Unavailable("The Keystore doesn't ask for the person in hardware")
+            }
+        } catch (e: Exception) {
+            runCatching { delete(tag) }
+            throw e
+        }
+    }
+
+    private fun generatePresence(alias: String, strongBox: Boolean): java.security.KeyPair {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setKeySize(DeviceKeyFormat.RSA_BITS)
+            .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+            .setUserAuthenticationRequired(true)
+            // A new fingerprint must not cost an account with no password its way back in
+            .setInvalidatedByBiometricEnrollment(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // 0 seconds: each use needs the prompt made for it
+            spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+        } else {
+            @Suppress("DEPRECATION")
+            spec.setUserAuthenticationValidityDurationSeconds(DeviceKeyFormat.PRESENCE_SECONDS)
+        }
+        // Older releases lose track of an unlock by face or a trusted device, and refuse an unlocked phone
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) spec.setUnlockedDeviceRequired(true)
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) spec.setIsStrongBoxBacked(true)
+        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, STORE).run {
+            initialize(spec.build())
+            generateKeyPair()
+        }
+    }
+
+    /** A cipher that unwraps with [tag]'s private key, once the person confirmed. */
+    fun decrypter(tag: String): Cipher {
+        val key = keyStore().getKey(DeviceKeyFormat.alias(tag), null) as? PrivateKey ?: throw DeviceKeyError.Missing()
+        return Cipher.getInstance(DeviceKeyFormat.OAEP).apply { init(Cipher.DECRYPT_MODE, key, DeviceKeyFormat.oaep()) }
+    }
+
     /** Makes the wrapping key under [tag], replacing any earlier one. */
     fun createWrapping(tag: String) {
         delete(tag)
@@ -184,12 +290,36 @@ object DeviceKeystore {
     /** The signing key's public point, or null when there is no key under [tag]. */
     fun point(tag: String): ByteArray? {
         val certificate = keyStore().getCertificate(DeviceKeyFormat.alias(tag)) ?: return null
-        val point = (certificate.publicKey as ECPublicKey).w
+        // A trusted phone's wrapping key is a pair too, with no point to give
+        val point = (certificate.publicKey as? ECPublicKey)?.w ?: return null
         return DeviceKeyFormat.uncompressedPoint(point.affineX, point.affineY)
     }
 
     /** Whether a key, of either use, is under [tag]. */
     fun exists(tag: String): Boolean = keyStore().containsAlias(DeviceKeyFormat.alias(tag))
+
+    /**
+     * Whether the key under [tag] can still be used. A trusted phone's key dies with the screen lock, while its name can
+     * stay in the Keystore. Preparing a cipher asks the person nothing.
+     */
+    fun usable(context: Context, tag: String): Boolean {
+        if (!exists(tag)) return false
+        if (!DeviceKeyFormat.asksForPresence(tag)) return true
+        if (!context.getSystemService(KeyguardManager::class.java).isDeviceSecure) return false
+        return try {
+            decrypter(tag)
+            true
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            false
+        } catch (_: UnrecoverableKeyException) {
+            false
+        } catch (_: DeviceKeyError.Missing) {
+            false
+        } catch (_: UserNotAuthenticatedException) {
+            // Before Android 11 the key opens only just after the person confirmed: it is as good as ever
+            true
+        }
+    }
 
     /** An ECDSA signature of [message], SHA-256, DER encoded. */
     fun sign(tag: String, message: ByteArray): ByteArray {
@@ -201,8 +331,17 @@ object DeviceKeystore {
         }
     }
 
-    /** [key] under the wrapping key: the 12-byte IV the Keystore made, then the ciphertext and tag. */
-    fun wrap(tag: String, key: ByteArray): ByteArray = DeviceKeyFormat.seal(secretKey(tag), key)
+    /**
+     * [key] under the wrapping key: to the public half of a trusted phone's pair, and otherwise the 12-byte IV the
+     * Keystore made, then the ciphertext and tag.
+     */
+    fun wrap(tag: String, key: ByteArray): ByteArray {
+        if (!DeviceKeyFormat.asksForPresence(tag)) return DeviceKeyFormat.seal(secretKey(tag), key)
+        val certificate = keyStore().getCertificate(DeviceKeyFormat.alias(tag)) ?: throw DeviceKeyError.Missing()
+        // A copy of the public key outside the Keystore, which would ask for the person here too
+        val public = KeyFactory.getInstance(certificate.publicKey.algorithm).generatePublic(X509EncodedKeySpec(certificate.publicKey.encoded))
+        return DeviceKeyFormat.wrapFor(public, key)
+    }
 
     /** What [wrap] returned, opened. A change to it, or another key, fails. */
     fun unwrap(tag: String, wrapped: ByteArray): ByteArray = DeviceKeyFormat.open(secretKey(tag), wrapped)
@@ -227,9 +366,12 @@ object DeviceKeystore {
  * The app's side of `com.kemlock.app/device_keys` (lib/platform/device_keys.dart). Making a StrongBox key can take
  * seconds, so Keystore work runs off the main thread.
  */
-class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
+class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "com.kemlock.app/device_keys")
     private val main = Handler(Looper.getMainLooper())
+
+    /** The screen the person is asked on, while one is attached to the engine. */
+    var activity: FragmentActivity? = null
 
     init {
         channel.setMethodCallHandler(this)
@@ -247,7 +389,7 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
                     when (use) {
                         "signing" -> mapOf("protection" to "keystore", "point" to DeviceKeystore.createSigning(tag))
                         "wrapping" -> {
-                            DeviceKeystore.createWrapping(tag)
+                            if (DeviceKeyFormat.asksForPresence(tag)) DeviceKeystore.createPresence(context, tag) else DeviceKeystore.createWrapping(tag)
                             mapOf("protection" to "keystore")
                         }
                         else -> throw DeviceKeyError.Failed("Unknown use")
@@ -257,6 +399,7 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
             "info" -> background(result) {
                 if (!DeviceKeystore.exists(tag)) null else mapOf("protection" to "keystore", "point" to DeviceKeystore.point(tag))
             }
+            "usable" -> background(result) { DeviceKeystore.usable(context, tag) }
             "sign" -> {
                 val message = call.argument<ByteArray>("message") ?: return result.error("failed", "No message", null)
                 background(result) { DeviceKeystore.sign(tag, message) }
@@ -267,10 +410,68 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
             }
             "unwrap" -> {
                 val data = call.argument<ByteArray>("data") ?: return result.error("failed", "No data", null)
-                background(result) { DeviceKeystore.unwrap(tag, data) }
+                if (DeviceKeyFormat.asksForPresence(tag)) {
+                    unwrapForPerson(tag, data, call.argument<String>("reason").orEmpty(), result)
+                } else {
+                    background(result) { DeviceKeystore.unwrap(tag, data) }
+                }
             }
             "delete" -> background(result) { DeviceKeystore.delete(tag) }
             else -> result.notImplemented()
+        }
+    }
+
+    /**
+     * Unwraps with a trusted phone's key once the person confirmed with their biometrics or screen lock. From
+     * Android 11 the prompt authorises that one use; before, the key opens for a few seconds after it.
+     */
+    private fun unwrapForPerson(tag: String, wrapped: ByteArray, reason: String, answer: MethodChannel.Result) {
+        val screen = activity
+        if (screen == null || screen.isFinishing || screen.isDestroyed || screen.supportFragmentManager.isStateSaved) {
+            return answer.error("cancelled", "No screen to ask on", null)
+        }
+        val result = Once(answer)
+        // A screen that goes takes its prompt along without a word, and the app would wait for good
+        val gone = object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = result.error("cancelled", "The screen closed", null)
+        }
+        screen.lifecycle.addObserver(gone)
+        result.done = { screen.lifecycle.removeObserver(gone) }
+        val perUse = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val cipher = try {
+            if (perUse) DeviceKeystore.decrypter(tag) else null
+        } catch (e: DeviceKeyError) {
+            return result.error(e.code, e.message, null)
+        } catch (e: Exception) {
+            return result.error("failed", e.message, null)
+        }
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(reason.ifEmpty { "Klavidor" })
+            .setAllowedAuthenticators(if (perUse) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+            .setConfirmationRequired(false)
+            .build()
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(authenticated: BiometricPrompt.AuthenticationResult) {
+                val authorised = authenticated.cryptoObject?.cipher
+                background(result) {
+                    try {
+                        (authorised ?: DeviceKeystore.decrypter(tag)).doFinal(wrapped)
+                    } catch (e: UserNotAuthenticatedException) {
+                        // Before Android 11 a weak face unlock passes the prompt and opens no key
+                        throw DeviceKeyError.Cancelled(e.message)
+                    }
+                }
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                result.error("cancelled", errString.toString(), null)
+            }
+        }
+        try {
+            val prompt = BiometricPrompt(screen, ContextCompat.getMainExecutor(screen), callback)
+            if (cipher != null) prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher)) else prompt.authenticate(info)
+        } catch (e: Exception) {
+            result.error("failed", e.message, null)
         }
     }
 
@@ -285,6 +486,25 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
                 main.post { result.error("failed", e.message, null) }
             }
         }
+    }
+
+    /** Answers [result] the first time only; everything here answers on the main thread. */
+    private class Once(private val result: MethodChannel.Result) : MethodChannel.Result {
+        var done: () -> Unit = {}
+        private var answered = false
+
+        private fun once(answer: () -> Unit) {
+            if (answered) return
+            answered = true
+            done()
+            answer()
+        }
+
+        override fun success(value: Any?) = once { result.success(value) }
+
+        override fun error(code: String, message: String?, details: Any?) = once { result.error(code, message, details) }
+
+        override fun notImplemented() = once { result.notImplemented() }
     }
 
     private companion object {

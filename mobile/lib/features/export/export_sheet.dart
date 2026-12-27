@@ -22,9 +22,11 @@ import '../../vault/export_archive.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_export.dart';
 import '../../vault/vault_providers.dart';
+import '../lock/password_strength.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/remembered_export_policies.dart';
+import '../sync/attachment_names.dart';
 import '../vault/owner_check.dart';
 import 'credential_export_sheet.dart';
 import 'export_key.dart';
@@ -117,9 +119,9 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   /// Whether a plain export carries the attached files, decrypted. Off at first: they would sit in the clear in one place.
   bool _includePlainFiles = false;
 
-  /// What the backup just saved left out of its archive: the attached files, or the ones that weren't on this phone. Such a backup
-  /// isn't counted.
-  ({bool all, int missing})? _filesLeftOut;
+  /// What the backup just saved left out of its archive: the attached files, the ones that weren't on this phone, or the ones
+  /// that share their id with another file. Such a backup isn't counted.
+  ({bool all, int missing, int sharing})? _filesLeftOut;
 
   /// Whether the encrypted backup just saved left out items of server spaces whose policy isn't known: a partial backup,
   /// which Vault health doesn't count.
@@ -165,16 +167,25 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   bool get _mismatch => _confirm.isNotEmpty && _password != _confirm;
   bool get _canExport => !_encrypted || (_password.isNotEmpty && _confirm.isNotEmpty && !_mismatch);
 
+  /// What is wrong with the password that will encrypt the file, or null. It is the file's only lock, so it follows the
+  /// rule of a password that is set: reading a file asks for none.
+  Future<String?> _passwordProblem(String password, String confirm) async {
+    if (password != confirm) return 'export.error.mismatch';
+    if (!await readStrengthData()) return 'export.error.unchecked';
+    return switch (passwordRefusal(password)) {
+      PasswordRefusal.short => 'export.error.tooShort',
+      PasswordRefusal.weak => 'export.error.weak',
+      null => null,
+    };
+  }
+
   Future<void> _export() async {
     if (_loading) return;
     final encrypted = _encrypted;
-    final problem = !encrypted
-        ? null
-        : _password != _confirm
-        ? 'export.error.mismatch'
-        : _password.length < 8
-        ? 'export.error.tooShort'
-        : null;
+    final password = _password;
+    final problem = encrypted ? await _passwordProblem(password, _confirm) : null;
+    // Edited while the estimator was read: it has to be submitted again
+    if (!mounted || password != _password) return;
     if (problem != null) {
       setState(() => _error = context.t(problem));
       return;
@@ -248,12 +259,17 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
       final SaveResult result;
       String? archive;
       var missing = const <String>[];
+      var sharing = 0;
       if (!carries) {
         result = await files.saveFile(exportFileName(now), utf8.encode(json));
       } else {
         final attachments = ref.read(attachmentStoreProvider);
         final vaultId = vault.vault.id;
         final name = exportFileName(now, archive: true);
+        // A space's files are stored under names of their own, told by the space of the item that names each. Several items
+        // may name one id for different files, of which the archive holds one
+        final byId = attachmentsById(exportable.notes, exportable.files);
+        sharing = filesSharingAnId(byId);
         // One archive at a time: what an earlier try left goes before the next is built
         _dropScratch();
         final scratch = _scratch = File('${(await ref.read(exportScratchProvider)()).path}${Platform.pathSeparator}$name');
@@ -262,8 +278,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           scratch.path,
           exportJson: json,
           files: encrypted
-              ? sealedArchiveFiles(attached, (id) => attachments.readSealed(vaultId, id))
-              : plainArchiveFiles(attached, (file) => _plainOrNull(attachments, vaultId, file)),
+              ? sealedArchiveFiles(attached, (id) async => (await archivedFile(attachments, vaultId, byId[id]!))?.sealed)
+              : plainArchiveFiles(attached, (file) => _plainOrNull(attachments, vaultId, byId[file.id]!)),
         );
         archive = scratch.path;
         result = await files.saveFileFrom(scratch.path, name, mimeType: 'application/zip');
@@ -276,7 +292,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
       // A plain archive holds every file in the clear, and nothing reads it again
       if (!encrypted) _dropScratch();
       // What the file left out of the vault's files: all of them, or the ones this phone no longer held
-      final leftOut = attached.isNotEmpty && (!carries || missing.isNotEmpty);
+      final leftOut = attached.isNotEmpty && (!carries || missing.isNotEmpty || sharing > 0);
       // Feeds the "Encrypted backup" item of Vault health, unless the backup left something out: items of spaces whose rules it
       // couldn't read, or attached files
       if (encrypted && !partial && !leftOut) prefs.recordBackup();
@@ -285,7 +301,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         _done = true;
         _partial = partial;
         // A plain export is no backup, so it only says when files it should have carried weren't there
-        _filesLeftOut = leftOut && (encrypted || carries) ? (all: !carries, missing: missing.length) : null;
+        _filesLeftOut = leftOut && (encrypted || carries) ? (all: !carries, missing: missing.length, sharing: sharing) : null;
         _savedPath = result is Saved ? result.location : null;
         _password = '';
         _confirm = '';
@@ -318,9 +334,14 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   }
 
   /// An attached file decrypted for a plain export, or null when it isn't on this phone or doesn't open.
-  static Future<Uint8List?> _plainOrNull(AttachmentStore store, String vaultId, NoteAttachment file) async {
+  static Future<Uint8List?> _plainOrNull(
+    AttachmentStore store,
+    String vaultId,
+    List<({NoteAttachment file, String? spaceId})> named,
+  ) async {
     try {
-      return await store.read(vaultId, file.id, unb64(file.key));
+      final held = await archivedFile(store, vaultId, named);
+      return held == null ? null : await kma1Decrypt(held.sealed, unb64(held.file.key));
     } catch (_) {
       return null;
     }
@@ -439,7 +460,14 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           if (_filesLeftOut case final left?)
             AppAlert(
               severity: AlertSeverity.warning,
-              child: Text(left.all ? context.t('export.files.leftOut') : context.t('export.files.missing', {'count': left.missing})),
+              child: Text(
+                left.all
+                    ? context.t('export.files.leftOut')
+                    : [
+                        if (left.missing > 0) context.t('export.files.missing', {'count': left.missing}),
+                        if (left.sharing > 0) context.t('export.files.sharing', {'count': left.sharing}),
+                      ].join('\n\n'),
+              ),
             ),
           if (_exported case final exported?) VerifyBackup(exported: exported.json, archive: exported.archive, counts: exported.counts),
         ] else if (!_encrypted)

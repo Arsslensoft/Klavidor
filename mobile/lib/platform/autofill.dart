@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/passkeys/passkey_inbox.dart' show SealBinder;
+
 /// Where autofill stands on this phone.
 class AutofillStatus {
   const AutofillStatus({
@@ -161,8 +163,10 @@ abstract interface class AutofillPlatform {
   /// [inboxKey] is the public point of the vault's passkey inbox key,
   /// base64 (65 bytes, uncompressed), while passkeys are on; without it the
   /// phone forgets the vault's inbox key and offers none of its passkeys.
-  /// [takes] says what else the phone may do with the vault.
-  Future<void> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()});
+  /// [takes] says what else the phone may do with the vault. True when the
+  /// phone had to make the key that protects the copies again, so that other
+  /// vaults' copies are gone until those vaults are opened.
+  Future<bool> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()});
 
   /// Whether the phone can take passkeys from Klavidor, and does.
   Future<PasskeyStatus> passkeyStatus();
@@ -176,6 +180,10 @@ abstract interface class AutofillPlatform {
 
   /// Deletes the inbox files [names] of [vaultId], once their passkeys are in the vault.
   Future<void> clearInbox(String vaultId, List<String> names);
+
+  /// The phone's part of the key of a bound inbox file whose ephemeral point is [epk] ([SealBinder]). Null when the
+  /// phone holds no binder key, so what was sealed with one opens no more. Throws when the phone can't say now.
+  Future<SealBinder?> inboxBinder(Uint8List epk);
 
   /// Keeps the domains of the sites a data breach took passwords from, for
   /// the warning before a fill, on Android and iOS. Public data.
@@ -215,8 +223,21 @@ class ChannelAutofillPlatform implements AutofillPlatform {
   Future<bool> openChromeSettings() => _bool('openChromeSettings');
 
   @override
-  Future<void> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()}) =>
-      _call('writeVault', {'vault': vaultId, 'copy': copy, 'index': index, 'inboxKey': inboxKey, 'takes': takes.toMap()});
+  Future<bool> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()}) async {
+    try {
+      final refilled = await _channel.invokeMethod<bool>('writeVault', {
+        'vault': vaultId,
+        'copy': copy,
+        'index': index,
+        'inboxKey': inboxKey,
+        'takes': takes.toMap(),
+      });
+      return refilled ?? false;
+    } on MissingPluginException {
+      // No native side: nothing to write.
+      return false;
+    }
+  }
 
   @override
   Future<PasskeyStatus> passkeyStatus() async {
@@ -249,6 +270,15 @@ class ChannelAutofillPlatform implements AutofillPlatform {
 
   @override
   Future<void> clearInbox(String vaultId, List<String> names) => _call('clearInbox', {'vault': vaultId, 'names': names});
+
+  @override
+  Future<SealBinder?> inboxBinder(Uint8List epk) async {
+    // Without the native side this throws: that says nothing of what the phone holds
+    final map = await _channel.invokeMapMethod<Object?, Object?>('inboxBinder', {'epk': epk});
+    if (map == null) return null;
+    if (map case {'id': final Uint8List id, 'binder': final Uint8List binder}) return (id: id, binder: binder);
+    throw PlatformException(code: 'failed', message: 'Not a binder');
+  }
 
   @override
   Future<void> writeBreachedSites(List<String> domains) => _call('writeBreachedSites', {'domains': domains});

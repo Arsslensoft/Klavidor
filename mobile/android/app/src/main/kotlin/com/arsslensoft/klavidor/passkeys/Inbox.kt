@@ -2,14 +2,13 @@ package com.arsslensoft.klavidor.passkeys
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.arsslensoft.klavidor.autofill.BoundSeal
+import com.arsslensoft.klavidor.autofill.SealBinder
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.security.PrivateKey
-import java.security.SecureRandom
 import java.util.Base64
-import javax.crypto.Cipher
 import javax.crypto.Mac
-import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /** base64 as the app writes it: standard with padding for keys and points, url-safe without for WebAuthn ids. */
@@ -80,22 +79,19 @@ class InboxRecord(
 
 /**
  * The inbox a passkey made while its vault is locked waits in, until the app opens it with the
- * vault's inbox key (lib/features/passkeys/passkey_inbox.dart). One file per passkey:
+ * vault's inbox key (lib/features/passkeys/passkey_inbox.dart). One file per passkey, sealed to
+ * that key and to the phone's binder key ([BoundSeal]):
  *
  * ```text
- * {"v": 1, "epk": base64(ephemeral public point, 65 bytes),
- *  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
- * key = HKDF-SHA-256(ikm = ECDH(ephemeral, inbox key), salt = epk || inbox public point,
- *                    info = "kemlock-passkey-inbox-v1", 32 bytes)
+ * {"v": 2, "bid": …, "epk": …, "nonce": …, "ct": …}
+ * info = "kemlock-passkey-inbox-v2"
  * plaintext = the record's JSON, see [InboxRecord]
  * ```
  */
 @RequiresApi(Build.VERSION_CODES.O)
 object Inbox {
-    const val INFO = "kemlock-passkey-inbox-v1"
-    const val VERSION = 1
-
-    private val random = SecureRandom()
+    const val INFO = "kemlock-passkey-inbox-v2"
+    const val VERSION = 2
 
     /** HKDF-SHA-256 (RFC 5869) of [ikm]. */
     fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int = 32): ByteArray {
@@ -111,30 +107,18 @@ object Inbox {
         return out.toByteArray().copyOf(length)
     }
 
-    /** The AES key of an inbox file whose ephemeral point is [epk], for the inbox key at [recipient]. */
-    fun fileKey(shared: ByteArray, epk: ByteArray, recipient: ByteArray): ByteArray =
-        hkdf(shared, salt = epk + recipient, info = INFO.toByteArray(Charsets.UTF_8))
-
     /**
-     * [record] sealed to the inbox key whose public point is [recipient], as the inbox file's JSON.
-     * The ephemeral key (its private half and point) and the nonce are fresh unless given, as the
-     * fixtures give them.
+     * [record] sealed to the inbox key whose public point is [recipient] and to [binder], as the inbox
+     * file's JSON. The ephemeral key (its private half and point) and the nonce are fresh unless given,
+     * as the fixtures give them.
      */
-    fun seal(record: InboxRecord, recipient: ByteArray, ephemeral: Pair<PrivateKey, ByteArray>? = null, nonce: ByteArray? = null): String {
-        val (ephemeralKey, epk) = ephemeral ?: P256.newKeyPair().let { it.private to P256.point(it.public) }
-        val iv = nonce ?: ByteArray(12).also(random::nextBytes)
-        require(iv.size == 12) { "The nonce is 12 bytes" }
-        val key = fileKey(P256.sharedSecret(ephemeralKey, recipient), epk, recipient)
-        val ct = try {
-            Cipher.getInstance("AES/GCM/NoPadding").run {
-                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-                doFinal(record.toJson().toByteArray(Charsets.UTF_8))
-            }
-        } finally {
-            key.fill(0)
-        }
-        return Json.write(linkedMapOf("v" to VERSION, "epk" to B64.encode(epk), "nonce" to B64.encode(iv), "ct" to B64.encode(ct)))
-    }
+    fun seal(
+        record: InboxRecord,
+        recipient: ByteArray,
+        binder: SealBinder,
+        ephemeral: Pair<PrivateKey, ByteArray>? = null,
+        nonce: ByteArray? = null,
+    ): String = BoundSeal.seal(record.toJson().toByteArray(Charsets.UTF_8), recipient, INFO, VERSION, binder, ephemeral = ephemeral, nonce = nonce)
 
     private fun hmac(key: ByteArray, data: ByteArray): ByteArray = Mac.getInstance("HmacSHA256").run {
         // RFC 5869: no salt is a hash length of zeros, which HMAC gives an empty key anyway

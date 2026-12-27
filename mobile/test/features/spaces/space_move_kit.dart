@@ -97,7 +97,16 @@ KmServerSpaces sourceOn(
 Future<KmServerSpaces> anchoredSourceOn(FakeSpaceServer server, KmAccount account, Map<String, Object?> store) async {
   final source = sourceOn(server, account, store);
   final contact = await source.readContact(familyUuid);
-  await source.rememberAnchor(familyUuid, contact.anchor!);
+  // As the first-contact sheet does: who made the space has nothing to compare, anyone else compares its maker's keys
+  final maker = contact.records.first.entry.by;
+  final bundle = maker == account.accountId ? null : contact.state.member(maker)!.bundle!;
+  await source.rememberAnchor(
+    familyUuid,
+    contact,
+    bundle: bundle,
+    fingerprint: bundle?.fingerprintDigits,
+    without: bundle == null ? KmUncompared.nobodyToCompare : null,
+  );
   return source;
 }
 
@@ -204,6 +213,7 @@ Future<void> removeMember(FakeSpaceServer server, KmAccount owner, KmAccount oth
   await actions.confirm(
     member: other.accountId,
     bundle: bundle,
+    fingerprint: bundle.fingerprintDigits,
     bundleSignature: await signBundle(bundle, other.sig1PrivateKey),
     confirmerSig1PrivateKey: owner.sig1PrivateKey,
   );

@@ -28,10 +28,13 @@ import '../../crypto/aes_gcm.dart';
 import '../../crypto/bytes.dart';
 import '../../crypto/p256.dart';
 import '../../models/login.dart';
-import '../passkeys/passkey_inbox.dart' show InboxFileError, hkdfSha256, inboxVersion;
+import '../passkeys/passkey_inbox.dart' show InboxFileError, SealBinder, boundInboxVersion, inboxFileKey, inboxVersion, sealInboxFile;
 
 /// The HKDF info of a login file's key.
 const loginInboxInfo = 'kemlock-login-inbox-v1';
+
+/// The HKDF info of a bound login file's key.
+const boundLoginInboxInfo = 'kemlock-login-inbox-v2';
 
 /// The outer `kind` of a login file.
 const loginInboxKind = 'login';
@@ -152,31 +155,39 @@ class LoginInboxRecord {
   );
 }
 
-Uint8List _fileKey(Uint8List shared, Uint8List epk, Uint8List recipient) =>
-    hkdfSha256(shared, salt: Uint8List.fromList([...epk, ...recipient]), info: Uint8List.fromList(utf8.encode(loginInboxInfo)));
-
-/// [record] sealed to the inbox key whose public point is [recipient]. The
+/// [record] sealed to the inbox key whose public point is [recipient] ([sealInboxFile]). The
 /// [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
-Future<String> sealLoginRecord(LoginInboxRecord record, Uint8List recipient, {P256KeyPair? ephemeral, Uint8List? nonce}) async {
-  final eph = ephemeral ?? newP256KeyPair();
-  final key = _fileKey(p256SharedSecret(eph.d, recipient), eph.point, recipient);
-  final sealed = await aesGcmEncrypt(key, utf8.encode(jsonEncode(record.toJson())), nonce: nonce);
-  return jsonEncode({'v': inboxVersion, 'kind': loginInboxKind, 'epk': b64(eph.point), 'nonce': b64(sealed.nonce), 'ct': b64(sealed.ct)});
-}
+Future<String> sealLoginRecord(
+  LoginInboxRecord record,
+  Uint8List recipient, {
+  P256KeyPair? ephemeral,
+  Uint8List? nonce,
+  SealBinder Function(Uint8List epk)? bind,
+}) => sealInboxFile(
+  record.toJson(),
+  recipient,
+  kind: loginInboxKind,
+  info: loginInboxInfo,
+  boundInfo: boundLoginInboxInfo,
+  ephemeral: ephemeral,
+  nonce: nonce,
+  bind: bind,
+);
 
-/// Opens a login [file] with the [inbox] key. Throws [InboxFileError] for one
-/// that isn't a login file of this version, doesn't open, or holds no record.
-Future<LoginInboxRecord> openLoginRecord(String file, P256KeyPair inbox) async {
+/// Opens a login [file] with the [inbox] key, and the phone's [binder] for a bound one. Throws [InboxFileError] for one
+/// that isn't a login file of a known version, doesn't open, or holds no record.
+Future<LoginInboxRecord> openLoginRecord(String file, P256KeyPair inbox, {SealBinder? binder}) async {
   final Map<String, Object?> json;
   try {
     json = jsonDecode(file) as Map<String, Object?>;
   } catch (_) {
     throw const InboxFileError('not JSON');
   }
-  if (json['v'] != inboxVersion || json['kind'] != loginInboxKind) throw const InboxFileError('not a login file of this version');
+  if ((json['v'] != inboxVersion && json['v'] != boundInboxVersion) || json['kind'] != loginInboxKind) {
+    throw const InboxFileError('not a login file of this version');
+  }
   try {
-    final epk = unb64(json['epk']! as String);
-    final key = _fileKey(p256SharedSecret(inbox.d, epk), epk, inbox.point);
+    final key = inboxFileKey(json, inbox, binder, info: loginInboxInfo, boundInfo: boundLoginInboxInfo);
     final plain = await aesGcmDecrypt(key, unb64(json['nonce']! as String), unb64(json['ct']! as String));
     return LoginInboxRecord.fromJson(jsonDecode(utf8.decode(plain)) as Map<String, Object?>);
   } catch (_) {

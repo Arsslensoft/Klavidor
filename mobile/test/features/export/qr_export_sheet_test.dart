@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/export/qr_export_sheet.dart';
 import 'package:kemlock/features/export/qr_printout.dart';
+import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -39,8 +40,25 @@ Future<ProviderContainer> _open(
   showQrExportSheet,
   vault: RecordingVault(accounts: accounts),
   files: files,
-  overrides: [(printer ?? FakePrinter()).asOverride],
+  overrides: [(printer ?? FakePrinter()).asOverride, _words],
 );
+
+/// The word list, which the asset bundle can't load in fake time.
+final _words = wordListProvider.overrideWith((ref) => const ['alpha', 'bravo', 'delta', 'kilo']);
+
+/// A password of the person's own that the estimator takes.
+const _strong = 'zebra quartz lantern 94 violin';
+
+/// Switches to typing a password of one's own and types [password] and [confirm].
+Future<void> _typeOwn(WidgetTester tester, String password, [String? confirm]) async {
+  if (find.text(t('qrExport.phrase.own')).evaluate().isNotEmpty) await tapOn(tester, find.text(t('qrExport.phrase.own')));
+  await tester.enterText(fieldLabelled('export.field.password'), password);
+  await tester.enterText(fieldLabelled('export.field.confirm'), confirm ?? password);
+  await tester.pump();
+}
+
+/// The password Klavidor made, as the sheet shows it.
+String _shownPhrase() => (find.byKey(qrPhraseKey).evaluate().single.widget as Text).data!;
 
 Future<void> _makePlain(WidgetTester tester) async {
   await tester.tap(find.text(t('export.mode.plaintext')));
@@ -49,7 +67,7 @@ Future<void> _makePlain(WidgetTester tester) async {
 }
 
 /// The start of the code on screen, as the sheet prints it under the code.
-String _shownChunk() => (find.textContaining(RegExp(r'^BMC[1P]:')).evaluate().single.widget as Text).data!;
+String _shownChunk() => (find.textContaining(RegExp(r'^BMC[2P]:')).evaluate().single.widget as Text).data!;
 
 void main() {
   testWidgets('encrypts by default, with what it holds and how', (tester) async {
@@ -59,22 +77,56 @@ void main() {
     expect(find.text(t('qrExport.body', {'accountCount': 1, 'serviceCount': 0})), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel(t('export.mode.encrypted'))), isSemantics(isChecked: true));
     expect(find.text(t('export.chip.encrypted')), findsOneWidget);
-    expect(find.textContaining('PBKDF2'), findsNothing);
-    expect(fieldLabelled('export.field.password'), findsOneWidget);
+    expect(find.textContaining('scrypt'), findsNothing);
+    // The password is made for the person, six words of the list, and typing one's own is offered beside it
+    expect(_shownPhrase().split('-'), hasLength(6));
+    expect(fieldLabelled('export.field.password'), findsNothing);
+    expect(find.text(t('qrExport.phrase.own')), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('shows the password it made by itself, then the codes without it', (tester) async {
+    await _open(tester);
+    final phrase = _shownPhrase();
+    await tapOn(tester, find.text(t('qrExport.generate')));
+    await pumpUntilFound(tester, find.text(t('qrExport.ready', {'total': 1})));
+    await tester.pumpAndSettle();
+
+    expect(_shownPhrase(), phrase);
+    expect(find.text(t('qrExport.phrase.keep')), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(find.text(t('qrExport.print')), findsNothing);
+
+    await tapOn(tester, find.text(t('qrExport.phrase.toCodes')));
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.byKey(qrPhraseKey), findsNothing);
+
+    await tapOn(tester, find.text(t('qrExport.phrase.show')));
+    expect(_shownPhrase(), phrase);
+    expect(find.byType(QrImageView), findsNothing);
+  });
+
+  testWidgets('makes no codes for a password that can’t be measured, and says so', (tester) async {
+    testStrengthDataFails = true;
+    addTearDown(() => testStrengthDataFails = false);
+    await _open(tester);
+    await _typeOwn(tester, _strong);
+    await tapOn(tester, find.text(t('qrExport.generate')));
+
+    expect(find.text(t('qrExport.error.unchecked')), findsOneWidget);
+    expect(find.byType(QrImageView), findsNothing);
   });
 
   testWidgets('encrypts the codes with the export password, which makes no backup until one is kept', (tester) async {
     final container = await _open(tester);
-    await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
-    await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
-    await tester.pump();
+    await _typeOwn(tester, _strong);
     await tapOn(tester, find.text(t('qrExport.generate')));
-    // PBKDF2 runs in another isolate.
+    // The key is derived in another isolate.
     await pumpUntilFound(tester, find.text(t('qrExport.ready', {'total': 1})));
     await tester.pumpAndSettle();
 
-    expect(_shownChunk(), startsWith('BMC1:01/01:'));
+    expect(_shownChunk(), startsWith('BMC2:01/01:'));
+    expect(find.byKey(qrPhraseKey), findsNothing);
     expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 1})), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
     // Larger than the 220 it was drawn at, which a camera struggled with
@@ -100,19 +152,17 @@ void main() {
     expect(tester.getRect(code).bottom, lessThanOrEqualTo(390));
   });
 
-  testWidgets('asks for matching passwords of at least 8 characters', (tester) async {
+  testWidgets('asks for matching passwords that are long and hard to guess', (tester) async {
     await _open(tester);
-    await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
-    await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough');
-    await tester.pump();
+    await _typeOwn(tester, _strong, 'zebra quartz');
     expect(find.text(t('export.field.mismatch')), findsOneWidget);
 
-    await tester.enterText(fieldLabelled('export.field.password'), 'short');
-    await tester.enterText(fieldLabelled('export.field.confirm'), 'short');
-    await tester.pump();
-    await tapOn(tester, find.text(t('qrExport.generate')));
-    expect(find.text(t('export.error.tooShort')), findsOneWidget);
-    expect(find.text(t('qrExport.ready', {'total': 1})), findsNothing);
+    for (final weak in ['short', 'passwordpassword']) {
+      await _typeOwn(tester, weak);
+      await tapOn(tester, find.text(t('qrExport.generate')));
+      expect(find.text(t('qrExport.error.weak')), findsOneWidget, reason: weak);
+      expect(find.text(t('qrExport.ready', {'total': 1})), findsNothing);
+    }
   });
 
   testWidgets('shows a plain export’s codes one after another, without recording a backup', (tester) async {
@@ -148,7 +198,7 @@ void main() {
       tester,
       showQrExportSheet,
       vault: RecordingVault(accounts: _many),
-      overrides: [printer.asOverride, autoLockHoldsProvider.overrideWithValue(holds)],
+      overrides: [printer.asOverride, autoLockHoldsProvider.overrideWithValue(holds), _words],
     );
     await _makePlain(tester);
     await tester.runAsync(() async {
@@ -187,19 +237,19 @@ void main() {
   });
 
   test('says on paper what an encrypted export needs', () {
-    final printout = QrPrintout(chunks: const ['BMC1:01/01:abc'], encrypted: true, accounts: 1, services: 2, exportedAt: testNow);
+    final printout = QrPrintout(chunks: const ['BMC2:01/01:abc'], encrypted: true, accounts: 1, services: 2, exportedAt: testNow);
 
     expect(qrPrintTitle(printout), 'Klavidor — Encrypted Vault QR Export');
     expect(qrPrintMeta(printout), endsWith('· 1 account + 2 backup services · 1 QR code · Encrypted'));
     expect(
       qrPrintHowTo(printout),
       'Scan all 1 QR code in the Klavidor app (Settings → Scan transfer QR codes). You will need your export password to decrypt. '
-      'Format: AES-256-GCM, with PBKDF2-SHA256 from the password.',
+      'Format: BMC2, AES-256-GCM, with scrypt (N 131072, r 8, p 1) from the password.',
     );
   });
 
   test('says on paper how many items the codes carry beside the accounts', () {
-    final printout = QrPrintout(chunks: const ['BMC1:01/01:abc'], encrypted: true, accounts: 1, services: 0, items: 3, exportedAt: testNow);
+    final printout = QrPrintout(chunks: const ['BMC2:01/01:abc'], encrypted: true, accounts: 1, services: 0, items: 3, exportedAt: testNow);
 
     expect(qrPrintMeta(printout), contains('· 1 account + 3 items · 1 QR code'));
   });
@@ -218,7 +268,7 @@ void main() {
       showQrExportSheet,
       vault: RecordingVault(accounts: const [_account]),
       ownerCheck: check,
-      overrides: [FakePrinter().asOverride],
+      overrides: [FakePrinter().asOverride, _words],
     );
 
     await _makePlain(tester);
@@ -228,9 +278,7 @@ void main() {
 
     await tester.tap(find.text(t('export.mode.encrypted')));
     await tester.pumpAndSettle();
-    await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
-    await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
-    await tester.pump();
+    await _typeOwn(tester, _strong);
     await tapOn(tester, find.text(t('qrExport.generate')));
     expect(check.reasons, hasLength(2));
     expect(find.byType(QrImageView), findsNothing);

@@ -2,16 +2,20 @@
 // task 8.7): what it shows, what it asks after a run the removal guard stopped,
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/features/sync/kemlock/km_sync.dart' show KmHeldItem;
+import 'package:kemlock/features/sync/kemlock/km_sync.dart' show KmHeldContent, KmHeldItem, KmNotKept;
 import 'package:kemlock/features/sync/kemlock_held.dart';
+import 'package:kemlock/features/sync/kemlock_held_all.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';
+import 'package:kemlock/features/sync/kemlock_not_kept.dart';
 import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/removal_guard.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -19,7 +23,9 @@ import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_push_tokens.dart';
@@ -34,17 +40,78 @@ const _target = KemlockTarget(
 );
 
 class _HeldHost extends Fake implements KmHost {
-  var held = <KmHeldItem>[(id: 'item-1', kind: 'note', revision: 2, deleted: false, name: 'Door code', canKeep: true)];
+  var held = <KmHeldItem>[
+    (id: 'item-1', kind: 'note', revision: 2, deleted: false, name: 'Door code', canKeep: true, why: KmHeldWhy.notEditor),
+  ];
   final kept = <String>[];
+
+  /// What each keep was asked for: the copy that was looked at, or null for the accepted version.
+  final seen = <String?>[];
 
   @override
   Future<List<KmHeldItem>> heldItems() async => held;
 
   @override
-  Future<void> keepHeld(KemlockTarget target, String id, {int? now, int? lastSyncAt}) async {
+  Future<KmHeldContent?> heldContent(String id) async => (
+    id: id,
+    kind: 'note',
+    entry: <String, Object?>{'id': 'n1', 'title': 'Door code', 'text': '2222', 'addedAt': 1},
+    accepted: null,
+    why: KmHeldWhy.notEditor,
+    seen: 'digest',
+  );
+
+  @override
+  Future<List<KmLostVersion>> lostVersions() async => const [];
+
+  /// What "Keep all" was asked to keep, and whether unsigned items are expected here.
+  final keptAll = <Map<String, String?>>[];
+  var unexpected = false;
+
+  @override
+  Future<bool> heldUnsignedUnexpected() async => unexpected;
+
+  @override
+  Future<List<String>> keepAllHeld(KemlockTarget target, Map<String, String?> shown, {int? now, int? lastSyncAt}) async {
+    keptAll.add(shown);
+    held = [];
+    return const [];
+  }
+
+  @override
+  Future<void> keepHeld(KemlockTarget target, String id, {String? seen, int? now, int? lastSyncAt}) async {
     kept.add(id);
+    this.seen.add(seen);
     held = [];
   }
+}
+
+class _NotKeptHost extends Fake implements KmHost {
+  _NotKeptHost(this.entryId);
+
+  final String entryId;
+
+  /// The notices the person closed.
+  final closed = <KmNotKept>[];
+
+  @override
+  Future<void> forgetNotKept(Iterable<KmNotKept> shown) async => closed.addAll(shown);
+
+  @override
+  Future<List<KmNotKept>> notKept() async => closed.isNotEmpty
+      ? const []
+      : [
+          (
+            serverId: 'r1',
+            address: 'https://replica.example.com',
+            count: 1,
+            latest: '2026-12-26T10:00:00Z',
+            items: [(id: 's1', entryId: entryId, name: 'Door code')],
+          ),
+        ];
+
+  @override
+  Future<List<KmHeldItem>> heldItems() async => const [];
 }
 
 class _Values extends Fake implements KmVaultValues {
@@ -190,7 +257,7 @@ void main() {
     expect(const SyncSettings(kemlock: _target).toJson()['kemlock'], isNot(contains('push')), reason: 'on is the default, and not written');
   });
 
-  testWidgets('shows the items sync holds back, and keeps one', (tester) async {
+  testWidgets('shows the items sync holds back and why, and keeps one only after it was shown', (tester) async {
     final kit = await _open(tester);
     final host = _HeldHost();
     kit.container.read(kemlockHostProvider.notifier).set(host);
@@ -198,12 +265,75 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(t('space.held.item', {'named': 'yes', 'name': 'Door code'})), findsOneWidget);
+    expect(find.text(t('held.why.notEditor')), findsOneWidget);
+    expect(find.byKey(KemlockHeldSection.keepKey('item-1')), findsNothing);
+    await tester.ensureVisible(find.byKey(KemlockHeldSection.showKey('item-1')));
+    await tester.tap(find.byKey(KemlockHeldSection.showKey('item-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('space.held.notChecked')), findsOneWidget);
     await tester.ensureVisible(find.byKey(KemlockHeldSection.keepKey('item-1')));
     await tester.tap(find.byKey(KemlockHeldSection.keepKey('item-1')));
     await tester.pumpAndSettle();
 
     expect(host.kept, ['item-1']);
+    expect(host.seen, ['digest']);
     expect(find.byKey(KemlockHeldSection.keepKey('item-1')), findsNothing);
+  });
+
+  testWidgets('asks once about the items that carry no signature: each opens, and all are kept in one go', (tester) async {
+    final kit = await _open(tester);
+    final host = _HeldHost()
+      ..unexpected = true
+      ..held = [
+        for (final (id, name) in [('item-1', 'Door code'), ('item-2', 'Alarm')])
+          (id: id, kind: 'note', revision: 1, deleted: false, name: name, canKeep: false, why: KmHeldWhy.noSignature),
+      ];
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+    kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(count: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('kemlock.held.all.count', {'count': 2})), findsOneWidget);
+    expect(find.text(t('kemlock.held.all.unexpected')), findsOneWidget);
+    expect(find.byKey(KemlockHeldSection.deleteKey('item-1')), findsNothing);
+    await tester.ensureVisible(find.byKey(KemlockHeldAll.openKey('item-1')));
+    await tester.tap(find.byKey(KemlockHeldAll.openKey('item-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('space.held.notChecked')), findsOneWidget);
+    expect(find.byKey(KemlockHeldSection.deleteKey('item-1')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(KemlockHeldAll.keepKey));
+    await tester.tap(find.byKey(KemlockHeldAll.keepKey));
+    await tester.pumpAndSettle();
+
+    expect(host.keptAll, [
+      {'item-1': 'digest', 'item-2': 'digest'},
+    ]);
+    expect(host.kept, isEmpty);
+    expect(find.byKey(KemlockHeldAll.keepKey), findsNothing);
+  });
+
+  testWidgets('offers to save again an item whose change a server could not keep', (tester) async {
+    final kit = await _open(tester);
+    await kit.container.read(vaultControllerProvider.notifier).addNote(const SecureNote(id: 'n1', title: 'Door code', addedAt: 1000));
+    final note = kit.container.read(vaultControllerProvider).notes.single;
+    final host = _NotKeptHost(note.id);
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+    kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(count: 1));
+    await tester.pumpAndSettle();
+    expect(find.text(t('kemlock.notKept.body', {'count': 1, 'server': 'https://replica.example.com'})), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(KemlockNotKeptSection.saveKey('s1')));
+    await tester.tap(find.byKey(KemlockNotKeptSection.saveKey('s1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('kemlock.notKept.saved')), findsOneWidget);
+    expect(kit.container.read(vaultControllerProvider).notes.single.changedAt, greaterThan(note.changedAt));
+
+    await tester.ensureVisible(find.byKey(KemlockNotKeptSection.closeKey));
+    await tester.tap(find.byKey(KemlockNotKeptSection.closeKey));
+    await tester.pumpAndSettle();
+
+    expect(host.closed.single.serverId, 'r1');
+    expect(find.text(t('kemlock.notKept.title')), findsNothing);
   });
 
   group('a server that gave back an older copy', () {
@@ -321,6 +451,32 @@ void main() {
       expect(kit.vaultState.logins.map((login) => login.name), ['Larkspur Mail', 'Bank']);
       expect(kit.container.read(syncProvider).status, isNot(contains(kemlockScope)));
       expect(find.text(t('sync.connect')), findsOneWidget, reason: 'the setup is back');
+    });
+
+    testWidgets('says that the Secret Key leaves the phone, and offers to show it first', (tester) async {
+      final kit = await _open(tester, signedOut: []);
+      await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+          .saveSecretKeyV2(Uri.parse(_target.home.url), _target.accountId, KmSecretKeyV2.generate());
+
+      await tapButton(tester, t('sync.off'));
+
+      expect(find.text(t('sync.off.secretKeyBody')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('sync-off-show-secret-key')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('secret-key-text')), findsOneWidget);
+      expect(kit.settings?.kemlock, isNotNull, reason: 'nothing is turned off by looking');
+    });
+
+    testWidgets('says that a Secret Key it never heard back about leaves the phone too', (tester) async {
+      final kit = await _open(tester, signedOut: []);
+      await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+          .savePending(Uri.parse(_target.home.url), _target.email, KmSecretKeyV2.generate());
+
+      await tapButton(tester, t('sync.off'));
+
+      expect(find.text(t('sync.off.pendingKeyBody')), findsOneWidget);
+      expect(find.text(t('sync.off.secretKeyBody')), findsNothing);
+      expect(find.byKey(const ValueKey('sync-off-show-secret-key')), findsNothing);
     });
 
     testWidgets('goes on when the server can’t be reached: the phone signs out anyway', (tester) async {

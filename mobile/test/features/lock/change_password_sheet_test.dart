@@ -45,11 +45,11 @@ void main() {
     expect(find.text(t('changePw.body')), findsOneWidget);
     expect(canChange(tester), isFalse);
 
-    await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-passwor');
+    await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-passwor');
     expect(find.text(t('changePw.field.mismatch')), findsOneWidget);
     expect(canChange(tester), isFalse);
 
-    await typeInto(tester, t('changePw.field.confirm'), 'new-password');
+    await typeInto(tester, t('changePw.field.confirm'), 'new-longer-password');
     expect(find.text(t('changePw.field.mismatch')), findsNothing);
     expect(canChange(tester), isTrue);
   });
@@ -73,6 +73,17 @@ void main() {
     await tapOn(tester, buttonLabelled(t('changePw.button')));
 
     expect(find.text(t('changePw.error.tooShort')), findsOneWidget);
+    await expectLater(phone.vaultStore.unlockVault('old-password'), completes);
+  });
+
+  testWidgets('refuses a long new password that is easy to guess', (tester) async {
+    final phone = LockPhone();
+    await open(tester, phone);
+
+    await fill(tester, current: 'old-password', next: 'passwordpassword', confirm: 'passwordpassword');
+    await tapOn(tester, buttonLabelled(t('changePw.button')));
+
+    expect(find.text(t('changePw.error.weak')), findsOneWidget);
     await expectLater(phone.vaultStore.unlockVault('old-password'), completes);
   });
 
@@ -141,25 +152,26 @@ void main() {
     final phone = LockPhone();
     await open(tester, phone);
 
-    await fill(tester, current: 'guess', next: 'new-password', confirm: 'new-password');
+    await fill(tester, current: 'guess', next: 'new-longer-password', confirm: 'new-longer-password');
     await tapOn(tester, buttonLabelled(t('changePw.button')));
 
     expect(find.text(t('changePw.error.incorrect')), findsOneWidget);
     expect(canChange(tester), isTrue);
-    await expectLater(phone.vaultStore.unlockVault('new-password'), throwsA(isA<AesGcmAuthError>()));
+    await expectLater(phone.vaultStore.unlockVault('new-longer-password'), throwsA(isA<AesGcmAuthError>()));
   });
 
   testWidgets('changes the password and keeps the vault’s keys', (tester) async {
     final phone = LockPhone();
     final session = await open(tester, phone);
 
-    await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+    await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
     await tapOn(tester, buttonLabelled(t('changePw.button')));
 
     expect(find.text(t('changePw.body')), findsNothing);
-    expect(phone.container.read(toastsProvider)?.message, t('app.snack.passwordChanged'));
+    expect(phone.container.read(toastsProvider)?.message, t('changePw.done'));
+    expect(phone.container.read(toastsProvider)?.actionLabel, t('changePw.replaceKey'));
     expect(phone.state.session, same(session));
-    expect((await phone.vaultStore.unlockVault('new-password')).secretKey, session.secretKey);
+    expect((await phone.vaultStore.unlockVault('new-longer-password')).secretKey, session.secretKey);
     await expectLater(phone.vaultStore.unlockVault('old-password'), throwsA(isA<AesGcmAuthError>()));
   });
 
@@ -167,18 +179,18 @@ void main() {
     final phone = LockPhone();
     await open(tester, phone);
 
-    await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+    await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    await expectLater(phone.vaultStore.unlockVault('new-password'), completes);
+    await expectLater(phone.vaultStore.unlockVault('new-longer-password'), completes);
   });
 
   testWidgets('can be cancelled', (tester) async {
     final phone = LockPhone();
     await open(tester, phone);
 
-    await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+    await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
     await tapOn(tester, buttonLabelled(t('changePw.cancel')));
 
     expect(find.text(t('changePw.body')), findsNothing);
@@ -230,13 +242,13 @@ void main() {
       await open(tester, phone);
       expect(box(tester), isTrue);
 
-      await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
       expect(pwned.requests, isEmpty);
       await tapOn(tester, buttonLabelled(t('changePw.button')));
 
-      expect(pwned.asked, [FakePwnedPasswords.prefixOf('new-password')]);
+      expect(pwned.asked, [FakePwnedPasswords.prefixOf('new-longer-password')]);
       expect(find.text(t('changePw.body')), findsNothing);
-      await expectLater(phone.vaultStore.unlockVault('new-password'), completes);
+      await expectLater(phone.vaultStore.unlockVault('new-longer-password'), completes);
     });
 
     testWidgets('does not change to a leaked password, and says how often it appeared', (tester) async {
@@ -304,7 +316,7 @@ void main() {
       final pwned = FakePwnedPasswords(down: true);
       final phone = phoneWith(pwned, on: true);
       await open(tester, phone);
-      await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
 
       await tapOn(tester, buttonLabelled(t('changePw.button')));
       expect(find.text(t('leakCheck.failed')), findsOneWidget);
@@ -314,7 +326,7 @@ void main() {
       await tapOn(tester, find.text(t('leakCheck.continue')));
 
       expect(pwned.requests, hasLength(1));
-      await expectLater(phone.vaultStore.unlockVault('new-password'), completes);
+      await expectLater(phone.vaultStore.unlockVault('new-longer-password'), completes);
       expect(phone.container.read(prefsProvider).leakCheck, isTrue);
     });
 
@@ -323,7 +335,7 @@ void main() {
       final phone = phoneWith(pwned, on: true);
       await open(tester, phone);
 
-      await fill(tester, current: 'guess', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'guess', next: 'new-longer-password', confirm: 'new-longer-password');
       await tapOn(tester, buttonLabelled(t('changePw.button')));
 
       expect(find.text(t('changePw.error.incorrect')), findsOneWidget);
@@ -375,7 +387,7 @@ void main() {
       final blue = SoftKey(pin: '123456');
       await openKeyed(tester, rig, [blue], UnlockMode.both);
 
-      await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
       await tapOn(tester, buttonLabelled(t('changePw.button')));
       expect(find.text(t('unlockMethod.prove.key.title')), findsOneWidget);
       rig.hold(blue);
@@ -387,7 +399,7 @@ void main() {
       expect(store.unlockMode(), UnlockMode.both);
       expect(store.enrolledKeys(), hasLength(1));
       await tester.runAsync(() async {
-        expect(await store.beginUnlock('new-password', mainVault), isA<UnlockNeedsKey>());
+        expect(await store.beginUnlock('new-longer-password', mainVault), isA<UnlockNeedsKey>());
         await expectLater(store.beginUnlock('old-password', mainVault), throwsA(isA<IncorrectPasswordError>()));
       });
     });
@@ -397,7 +409,7 @@ void main() {
       await openKeyed(tester, rig, [SoftKey(pin: '123456')], UnlockMode.both);
       final stored = rig.phone.store.getItem(keyConfig);
 
-      await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
       await tapOn(tester, buttonLabelled(t('changePw.button')));
       await tapOn(tester, buttonLabelled(t('export.cancel')).last);
 
@@ -409,13 +421,13 @@ void main() {
       final rig = KeyPhone();
       await openKeyed(tester, rig, [SoftKey(pin: '123456')], UnlockMode.password);
 
-      await fill(tester, current: 'old-password', next: 'new-password', confirm: 'new-password');
+      await fill(tester, current: 'old-password', next: 'new-longer-password', confirm: 'new-longer-password');
       await tapOn(tester, buttonLabelled(t('changePw.button')));
 
       expect(find.text(t('unlockMethod.prove.key.title')), findsNothing);
       expect(find.text(t('changePw.title')), findsNothing);
       expect(rig.phone.vaultStore.enrolledKeys(), hasLength(1));
-      await expectLater(tester.runAsync(() => rig.phone.vaultStore.unlockVault('new-password')), completes);
+      await expectLater(tester.runAsync(() => rig.phone.vaultStore.unlockVault('new-longer-password')), completes);
     });
   });
 }

@@ -7,6 +7,7 @@ import '../../platform/network.dart';
 import '../../platform/pinned_http.dart' show normalizeFingerprint;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../lock/password_strength.dart';
 import '../settings/offline_alert.dart';
 import 'certificate_trust.dart';
 import 'dav_fields.dart';
@@ -84,14 +85,21 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
       _dav.username.trim().isNotEmpty &&
       _passphrase.text.isNotEmpty;
 
+  /// What is wrong with a passphrase that is being set, as a message id, or null.
+  Future<String?> _passphraseProblem(String passphrase, DavAccount dav) async {
+    if (!await readStrengthData()) return 'setup.strength.unavailable';
+    final easy = [dav.username.trim(), Uri.tryParse(dav.url.trim())?.host ?? ''].where((word) => word.isNotEmpty).toList();
+    return switch (passwordRefusal(passphrase, userInputs: easy)) {
+      PasswordRefusal.short => 'sync.error.shortPassphrase',
+      PasswordRefusal.weak => 'sync.error.weakPassphrase',
+      null => null,
+    };
+  }
+
   Future<void> _connect() async {
     final session = ref.read(vaultControllerProvider).session;
     if (ref.read(syncProvider).settings == null || session == null || !_canConnect) return;
     final passphrase = _passphrase.text;
-    if (passphrase.length < 8) {
-      setState(() => _error = context.t('sync.error.shortPassphrase'));
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
@@ -100,6 +108,15 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     final store = ref.read(syncProvider.notifier);
     try {
       final existing = await ref.read(webDavProvider).readFile(dav, syncFile);
+      // A new file's passphrase is being set, so it follows the rule; an existing file is read with whatever it has
+      if (existing == null) {
+        final problem = await _passphraseProblem(passphrase, dav);
+        if (!mounted) return;
+        if (problem != null) {
+          setState(() => _error = context.t(problem));
+          return;
+        }
+      }
       // Joining an existing sync: its salt gives the same key, and the file proves the passphrase
       final kdf = existing != null ? readKdf(existing.text) : newKdf();
       // A space's file has no passphrase salt; it isn't this folder's vault sync

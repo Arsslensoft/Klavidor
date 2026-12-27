@@ -12,7 +12,8 @@
 //   matched (`SpaceActions.confirm`).
 // - **A fresh comparison** is what a confirmed member with `needsReconfirmation` needs: the row says so, whether or not
 //   the chain already holds their new bundle (a `rekey` was vouched for by the old key, and nobody compared it).
-// - **Names** are the member's name, or else their email, as the server shows them. They only label a row.
+// - **Names** are the member's name, or else their email, as the server shows them. They only label a row. An account of
+//   another server has no address here: one with no name either is listed apart, for the screen to say so.
 //
 // Pure Dart, no Flutter.
 
@@ -32,7 +33,13 @@ typedef BundleOffer = ({KeyBundle bundle, Uint8List bundleSignature});
 
 /// What the server told of a space's members, checked against the chain.
 class SpaceMembers {
-  const SpaceMembers({this.offers = const {}, this.reconfirm = const {}, this.declined = const {}, this.names = const {}});
+  const SpaceMembers({
+    this.offers = const {},
+    this.reconfirm = const {},
+    this.declined = const {},
+    this.names = const {},
+    this.elsewhere = const {},
+  });
 
   /// By account id, the bundles to compare and confirm.
   final Map<String, BundleOffer> offers;
@@ -45,6 +52,12 @@ class SpaceMembers {
 
   /// By account id, what the server calls the member.
   final Map<String, String> names;
+
+  /// The members of another server with no name and no known address.
+  final Set<String> elsewhere;
+
+  /// [names], with [unknown] for each member of [elsewhere].
+  Map<String, String> named(String unknown) => {...names, for (final id in elsewhere) id: unknown};
 }
 
 /// The longest name the sheet shows.
@@ -81,6 +94,7 @@ class SpaceMembersClient {
     final reconfirm = <String>{};
     final declined = <String>{};
     final names = <String, String>{};
+    final elsewhere = <String>{};
     for (final item in list) {
       if (item is! Map<String, Object?>) {
         continue;
@@ -95,9 +109,12 @@ class SpaceMembersClient {
       if (member == null || !member.inSpace) {
         continue;
       }
-      final name = _text(item['name']) ?? _text(item['email']);
+      final email = item['email'];
+      final name = _text(item['name']) ?? _text(email is String ? kmKnownEmail(email) : null);
       if (name != null) {
         names[id] = name;
+      } else if (email is String) {
+        elsewhere.add(id);
       }
       if (member.status == MemberStatus.invited && item['state'] == 'revoked') {
         declined.add(id);
@@ -122,7 +139,7 @@ class SpaceMembersClient {
         }
       }
     }
-    return SpaceMembers(offers: offers, reconfirm: reconfirm, declined: declined, names: names);
+    return SpaceMembers(offers: offers, reconfirm: reconfirm, declined: declined, names: names, elsewhere: elsewhere);
   }
 
   /// The member's bundle and its signature when they are the account's own: of [id], at the key version the server says,

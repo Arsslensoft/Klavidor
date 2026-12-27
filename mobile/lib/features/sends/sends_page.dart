@@ -307,7 +307,25 @@ class _SendDetailSheetState extends ConsumerState<SendDetailSheet> {
       setState(() => _text = null);
       return;
     }
-    final payload = await _guard((service) => service.view(widget.owned));
+    // A Send whose password protects what it holds is read with it only. The server names the format, and the payload has
+    // the last word: one that doesn't open without the password asks for it
+    var locked = widget.owned.send.format == 2;
+    if (!locked) {
+      final payload = await _guard((service) async {
+        try {
+          return await service.view(widget.owned);
+        } on SendsInvalidInput catch (e) {
+          if (e.reason != SendsInvalid.passwordNeeded) rethrow;
+          locked = true;
+          return null;
+        }
+      });
+      if (payload != null && mounted) setState(() => _text = payload.text);
+      if (!locked || !mounted) return;
+    }
+    final password = await askSendPassword(context);
+    if (password == null || !mounted) return;
+    final payload = await _guard((service) => service.view(widget.owned, password: password));
     if (payload != null && mounted) setState(() => _text = payload.text);
   }
 

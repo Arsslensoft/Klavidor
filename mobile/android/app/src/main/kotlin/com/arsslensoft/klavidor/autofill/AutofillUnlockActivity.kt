@@ -493,6 +493,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
         private const val EXTRA_CLAIMED = "com.arsslensoft.klavidor.autofill.CLAIMED"
         private const val EXTRA_ANOTHER = "com.arsslensoft.klavidor.autofill.ANOTHER"
         private const val EXTRA_FORM = "com.arsslensoft.klavidor.autofill.FORM"
+        private const val MODE_CODE = "code"
         private const val MODE_LOGIN = "login"
         private const val MODE_CARD = "card"
         private const val MODE_IDENTITY = "identity"
@@ -531,11 +532,41 @@ class AutofillUnlockActivity : AppCompatActivity() {
             }
         }
 
-        private fun Intent.withSite(site: SiteCheck.Site?, linked: Set<String>, claimed: String?): Intent = this
-            .putExtra(EXTRA_CLAIMED, claimed)
-            .putExtra(EXTRA_HOST, site?.host)
-            .putExtra(EXTRA_NOTICE, site?.notice?.name)
-            .putExtra(EXTRA_LINKED, linked.toTypedArray())
+        /**
+         * The activity's intent with every extra it reads, null or empty where there is nothing: the PendingIntent
+         * around it is mutable, and filling it in adds only extras that aren't there yet.
+         */
+        private fun unlockIntent(
+            context: Context,
+            mode: String,
+            ids: List<AutofillId> = emptyList(),
+            characters: IntArray = IntArray(0),
+            username: AutofillId? = null,
+            password: AutofillId? = null,
+            form: Bundle? = null,
+            target: Target?,
+            vault: String?,
+            account: String?,
+            site: SiteCheck.Site?,
+            linked: Set<String>,
+            claimed: String?,
+            another: Boolean,
+        ): Intent =
+            Intent(context, AutofillUnlockActivity::class.java)
+                .putExtra(EXTRA_MODE, mode)
+                .putParcelableArrayListExtra(EXTRA_IDS, ArrayList(ids))
+                .putExtra(EXTRA_CHARACTERS, characters)
+                .putExtra(EXTRA_USERNAME, username)
+                .putExtra(EXTRA_PASSWORD, password)
+                .putExtra(EXTRA_FORM, form)
+                .putExtra(EXTRA_TARGET, target?.toString())
+                .putExtra(EXTRA_VAULT, vault)
+                .putExtra(EXTRA_ACCOUNT, account)
+                .putExtra(EXTRA_CLAIMED, claimed)
+                .putExtra(EXTRA_HOST, site?.host)
+                .putExtra(EXTRA_NOTICE, site?.notice?.name)
+                .putExtra(EXTRA_LINKED, linked.toTypedArray())
+                .putExtra(EXTRA_ANOTHER, another)
 
         fun intent(
             context: Context,
@@ -547,15 +578,19 @@ class AutofillUnlockActivity : AppCompatActivity() {
             linked: Set<String> = emptySet(),
             claimed: String? = null,
             another: Boolean = false,
-        ): Intent =
-            Intent(context, AutofillUnlockActivity::class.java)
-                .putParcelableArrayListExtra(EXTRA_IDS, ArrayList(fields.map { it.id }))
-                .putExtra(EXTRA_CHARACTERS, fields.map { it.character ?: -1 }.toIntArray())
-                .putExtra(EXTRA_TARGET, target?.toString())
-                .putExtra(EXTRA_VAULT, vault)
-                .putExtra(EXTRA_ACCOUNT, account)
-                .withSite(site, linked, claimed)
-                .putExtra(EXTRA_ANOTHER, another)
+        ): Intent = unlockIntent(
+            context,
+            MODE_CODE,
+            ids = fields.map { it.id },
+            characters = fields.map { it.character ?: -1 }.toIntArray(),
+            target = target,
+            vault = vault,
+            account = account,
+            site = site,
+            linked = linked,
+            claimed = claimed,
+            another = another,
+        )
 
         /** Fills [login] of [vault] into the form's [username] and [password] fields; with no login, the list. */
         fun loginIntent(
@@ -569,25 +604,32 @@ class AutofillUnlockActivity : AppCompatActivity() {
             linked: Set<String> = emptySet(),
             claimed: String? = null,
             another: Boolean = false,
-        ): Intent =
-            Intent(context, AutofillUnlockActivity::class.java)
-                .putExtra(EXTRA_MODE, MODE_LOGIN)
-                .putExtra(EXTRA_USERNAME, username)
-                .putExtra(EXTRA_PASSWORD, password)
-                .putExtra(EXTRA_TARGET, target?.toString())
-                .putExtra(EXTRA_VAULT, vault)
-                .putExtra(EXTRA_ACCOUNT, login)
-                .withSite(site, linked, claimed)
-                .putExtra(EXTRA_ANOTHER, another)
+        ): Intent = unlockIntent(
+            context,
+            MODE_LOGIN,
+            username = username,
+            password = password,
+            target = target,
+            vault = vault,
+            account = login,
+            site = site,
+            linked = linked,
+            claimed = claimed,
+            another = another,
+        )
 
         /** Fills the card or identity [id] of [vault] into [fields] of a payment or contact form; with none, the list. */
-        fun formIntent(context: Context, group: FormGroup, fields: List<FormField<AutofillId>>, target: Target?, site: SiteCheck.Site?, vault: String?, id: String?, claimed: String? = null): Intent =
-            Intent(context, AutofillUnlockActivity::class.java)
-                .putExtra(EXTRA_MODE, if (group == FormGroup.CARD) MODE_CARD else MODE_IDENTITY)
-                .putExtra(EXTRA_FORM, FormFieldBundle.pack(fields))
-                .putExtra(EXTRA_TARGET, target?.toString())
-                .putExtra(EXTRA_VAULT, vault)
-                .putExtra(EXTRA_ACCOUNT, id)
-                .withSite(site, emptySet(), claimed)
+        fun formIntent(context: Context, group: FormGroup, fields: List<FormField<AutofillId>>, target: Target?, site: SiteCheck.Site?, vault: String?, id: String?, claimed: String? = null): Intent = unlockIntent(
+            context,
+            if (group == FormGroup.CARD) MODE_CARD else MODE_IDENTITY,
+            form = FormFieldBundle.pack(fields),
+            target = target,
+            vault = vault,
+            account = id,
+            site = site,
+            linked = emptySet(),
+            claimed = claimed,
+            another = false,
+        )
     }
 }

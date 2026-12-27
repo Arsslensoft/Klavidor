@@ -3,7 +3,9 @@
 ///
 /// A new passkey is made on the server's own connector page, in the system's browser sheet (`browser_passkey_creator.dart`):
 /// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. An authenticator
-/// that gives a PRF output also stores a wrap of the root key, which lets the passkey open the vault at sign-in.
+/// that gives a PRF output also stores a wrap of the root key, which lets the passkey open the vault at sign-in. That wrap
+/// takes the account's Secret Key too: an account with a password and no key adds one first, and an account with no
+/// password gets one here, once the person kept its Emergency Sheet.
 ///
 /// Adding or removing a passkey takes a fresh proof: the master password proved again while no second step is on, a code of a
 /// step that is on, or a passkey assertion (`POST /account/two-factor/proof/webauthn/options`).
@@ -15,15 +17,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/providers.dart';
+import '../../../crypto/account/secret_key.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
-import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
+import '../../../vault/vault_providers.dart';
+import '../kemlock/km_account.dart';
+import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue, KmProfile;
+import '../kemlock/km_api.dart';
+import '../kemlock/km_secret_key_entry.dart';
+import '../kemlock/km_signin.dart' show KmSecretKeyNotice;
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
+import '../kemlock_host_factory.dart' show VaultKmValues;
 import '../sync_sheet_frame.dart';
+import 'account_secret_key.dart';
 import 'account_support.dart';
 import 'browser_passkey_creator.dart';
+import 'kemlock_marks.dart';
+import 'passkey_prompts.dart';
 import 'refused_passkey.dart';
 
 class KemlockPasskeysSheet extends ConsumerStatefulWidget {
@@ -48,6 +61,10 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   var _proofMode = ProofMode.password;
   var _hasPassword = true;
   var _phonePasskeys = true;
+  KmProfile? _profile;
+
+  /// Whether this phone holds the Secret Key a passkey's copy of the vault key takes.
+  var _holdsKey = false;
 
   /// The passkey being removed, which asks for its proof first.
   String? _removing;
@@ -76,17 +93,107 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       final list = await api.passkeys();
       // Best effort: without it, adding asks for a proof only if the server then wants one
       final steps = await api.list().then<KmTwoStep?>((steps) => steps, onError: (Object _) => null);
-      return (list, steps, await accountHasPassword(ref, connection), await phoneHasPasskeys(ref));
+      // Best effort too: unread, the account is taken to have a password, and the server refuses a proof that doesn't fit
+      final profile = await kemlockAccountChanges(ref, connection).profile().then<KmProfile?>((p) => p, onError: (Object _) => null);
+      final held = await _heldKey(account);
+      held?.wipeKey();
+      return (list, steps, profile, await phoneHasPasskeys(ref), held != null);
     }, done: done);
     if (loaded != null && mounted) {
       setState(() {
         _passkeys = loaded.$1;
         _twoStep = loaded.$2;
-        _hasPassword = loaded.$3;
+        _profile = loaded.$3;
+        _hasPassword = loaded.$3?.hasPassword ?? true;
         _phonePasskeys = loaded.$4;
+        _holdsKey = loaded.$5;
         _resetProofMode();
       });
     }
+  }
+
+  /// The `KL2-` key this phone holds for the account, or null.
+  Future<KmSecretKeyV2?> _heldKey(KmAccount account) async {
+    final keys = kemlockSecretKeysOf(ref);
+    final target = kemlockTargetOf(ref);
+    if (keys == null || target == null) return null;
+    final held = await keys.held(Uri.parse(target.home.url), account.accountId);
+    held.v1?.wipeKey();
+    return held.v2;
+  }
+
+  /// The Secret Key the new passkey's copy of the vault key is made with: the one this phone holds, else the server's
+  /// copy, else, for an account with no password, a new one whose Emergency Sheet the person kept, once the server has
+  /// it. Null adds the passkey with no copy, which signs in and opens nothing. An account with no password that can't be
+  /// given its key stops here: [_KeyNotSaved] when a key was made and the server doesn't have it.
+  Future<KmSecretKeyV2?> _secretKeyFor(KmConnection connection, KmAccount account) async {
+    final held = await _heldKey(account);
+    if (held != null) return held;
+    final keys = kemlockSecretKeysOf(ref);
+    final target = kemlockTargetOf(ref);
+    final profile = _profile;
+    if (keys == null || target == null || profile == null) return null;
+    final server = Uri.parse(target.home.url);
+    final changes = kemlockAccountChanges(ref, connection);
+    Future<void> keep(KmSecretKeyV2 key) =>
+        keys.keep(server, userId: account.accountId, email: profile.email, v2: key, keyVersion: account.keyVersion);
+    final KmSecretKeyV2? copy;
+    try {
+      copy = await changes.accountSecretKey(account);
+    } on KmAccountError catch (e) {
+      if (e.issue != KmAccountIssue.secretKeyUnreadable) rethrow;
+      _keyNotice = KmSecretKeyNotice.copyUnreadable;
+      return null;
+    } on KmError {
+      // Whether the account has a key isn't known, so none is made for it: the passkey is added to sign in with
+      return null;
+    }
+    if (copy != null) {
+      // Not put back on a phone the person removed it from
+      if (!await keys.removed(server, account.accountId)) await keep(copy);
+      return copy;
+    }
+    if (profile.hasPassword) return null;
+    final features = (await connection.api.config(connection.server)).features;
+    if (!features.contains('prf-wrap-2') || !features.contains('secret-key') || !mounted) return null;
+    // A key kept aside is shown and sent again, so its sheet stays good
+    final aside = await keys.pending(server, profile.email);
+    final made = aside.isEmpty ? KmSecretKeyV2.generate() : aside.removeLast();
+    for (final other in aside) {
+      other.wipeKey();
+    }
+    final kept =
+        mounted &&
+        await showNewSecretKeySheet(
+          context,
+          KmEmergencySheetText(
+            serverUrl: server.toString(),
+            email: profile.email,
+            formattedSecretKey: made.format(),
+            createdAt: ref.read(clockProvider)(),
+          ),
+        );
+    if (!kept || !mounted) {
+      made.wipeKey();
+      throw const _SheetLeft();
+    }
+    await keys.savePending(server, profile.email, made);
+    try {
+      await changes.saveSecretKeyCopy(account, made);
+    } on Exception catch (e) {
+      // The answer may be all that was lost: the server's copy says whether it has the key
+      final taken = await changes.accountSecretKey(account).then<KmSecretKeyV2?>((key) => key, onError: (Object _) => null);
+      final same = taken == made;
+      taken?.wipeKey();
+      if (!same) {
+        made.wipeKey();
+        // Another device gave the account its key meanwhile: said as that, and the next try uses that one
+        if (e case KmAccountError(issue: KmAccountIssue.otherSecretKey)) rethrow;
+        throw const _KeyNotSaved();
+      }
+    }
+    await keep(made);
+    return made;
   }
 
   Future<void> _rename(KmPasskeyRow passkey) async {
@@ -168,6 +275,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     if (sent == true && mounted) setState(() => _sent = true);
   }
 
+  /// Why the passkey just added got no copy of the vault key, when the server's copy of the Secret Key says why.
+  KmSecretKeyNotice? _keyNotice;
+
+  /// The passkey just added got no copy because the account's Secret Key couldn't be asked for.
+  var _noCopy = false;
+
   Future<void> _add() async {
     final name = _newName.text.trim().isEmpty ? context.t('kemlock.acct.passkeys.defaultName') : _newName.text.trim();
     final typed = _typed;
@@ -175,13 +288,36 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       ref.read(kemlockPasskeyCreatorProvider),
       held: ref.read(vaultControllerProvider.notifier).passkeyIds,
     );
+    _keyNotice = null;
+    _noCopy = false;
     final made = await run((connection, account) async {
       // A wrong password is found before a credential is made, which it would leave on the device with nothing storing it
       await checkPasswordFirst(ref, connection, typed);
       if (!mounted) return (null,);
-      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: creator);
-      // The proof is made after the authenticator was touched, right before the request: its state or challenge is short-lived
-      return (await enrol.addPasskey(name, proof: freshProofOf(context, ref, connection, typed)),);
+      final KmSecretKeyV2? secretKey;
+      try {
+        secretKey = await _secretKeyFor(connection, account);
+      } on _SheetLeft {
+        return (null,);
+      }
+      try {
+        if (!mounted) return (null,);
+        final session = ref.read(vaultControllerProvider).session;
+        final enrol = KmWebauthnEnrol(
+          connection: connection,
+          account: account,
+          creator: creator,
+          secretKey: secretKey,
+          // So an older copy of this passkey's key, served later, is refused
+          marks: session == null ? null : VaultKmMarks(VaultKmValues(ref.read(vaultStoreProvider), session)),
+        );
+        // The proof is made after the authenticator was touched, right before the request: its state or challenge is short-lived
+        final added = await enrol.addPasskey(name, proof: freshProofOf(context, ref, connection, typed));
+        _keyNotice = enrol.secretKeyNotice ?? _keyNotice;
+        return (added,);
+      } finally {
+        secretKey?.wipeKey();
+      }
     });
     _forgetProof();
     if (made == null && mounted && error != null) {
@@ -192,6 +328,8 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     setState(() {
       _adding = false;
       _newName.clear();
+      // A passkey that got no copy of the vault key, whatever the reason, is said to only sign in
+      _noCopy = made.$1?.prf == false;
     });
     // A null passkey is the person dismissing the prompt: nothing was stored
     if (made.$1 != null) await _load(done: context.t('kemlock.acct.passkeys.added', {'name': made.$1!.name}));
@@ -200,6 +338,15 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   String _when(DateTime? at) {
     if (at == null) return context.t('kemlock.devices.never');
     return DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(at.toLocal());
+  }
+
+  Future<void> _openSecretKey(KmProfile profile) async {
+    await showAppBottomSheet<void>(
+      context,
+      label: context.t('kemlock.acct.secretKey.title'),
+      builder: (context) => KemlockSecretKeySheet(profile: profile),
+    );
+    if (mounted) await _load();
   }
 
   List<Widget> _addForm(BuildContext context) {
@@ -223,8 +370,21 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
         ),
       ];
     }
+    final profile = _profile;
     return [
       SheetText(context.t('kemlock.acct.passkeys.addBody')),
+      // An account with a password gets its key with the password, from the Secret Key sheet
+      if (profile != null && profile.hasPassword && !_holdsKey) ...[
+        SheetText(context.t('kemlock.acct.passkeys.needsSecretKey')),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('passkey-add-secret-key'),
+            onPressed: busy ? null : () => _openSecretKey(profile),
+            child: Text(context.t('kemlock.acct.secretKey.title')),
+          ),
+        ),
+      ],
       accountField(
         context,
         controller: _newName,
@@ -235,8 +395,9 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       ),
       if (_proofOwed) _freshProof(),
       if (busy) SheetText(context.t('kemlock.acct.passkeys.waiting')),
-      Row(
+      Wrap(
         spacing: 8,
+        runSpacing: 4,
         children: [
           FilledButton(
             key: const ValueKey('passkey-make'),
@@ -274,7 +435,20 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
         actions: [accountClose(context, busy: busy)],
         children: [
           SheetText(context.t('kemlock.acct.passkeys.body')),
-          ?alert,
+          if (error is _KeyNotSaved)
+            AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.passkeys.keyNotSaved')))
+          else
+            ?alert,
+          if (_keyNotice != null || _noCopy)
+            AppAlert(
+              severity: AlertSeverity.warning,
+              child: Text(
+                [
+                  if (_keyNotice case final said?) context.t('kemlock.secretKeyNotice.${said.name}'),
+                  context.t('kemlock.acct.passkeys.noCopy'),
+                ].join(' '),
+              ),
+            ),
           if (busy && passkeys == null) const LinearProgressIndicator(),
           if (passkeys != null && passkeys.isEmpty) SheetText(context.t('kemlock.acct.passkeys.none')),
           for (final passkey in passkeys ?? const <KmPasskeyRow>[])
@@ -283,13 +457,14 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 4,
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
-                    Expanded(
-                      child: Text(
-                        passkey.name,
-                        style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
-                      ),
+                    Text(
+                      passkey.name,
+                      style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
                     ),
                     if (passkey.prf)
                       Text(context.t('kemlock.acct.passkeys.prf'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
@@ -304,8 +479,9 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                     enabled: !busy,
                     fieldKey: const ValueKey('passkey-name'),
                   ),
-                  Row(
+                  Wrap(
                     spacing: 8,
+                    runSpacing: 4,
                     children: [
                       FilledButton(
                         key: const ValueKey('passkey-rename-save'),
@@ -351,8 +527,9 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                 if (_removing == passkey.id) ...[
                   SheetText(context.t('kemlock.acct.passkeys.removeBody')),
                   _freshProof(),
-                  Row(
+                  Wrap(
                     spacing: 8,
+                    runSpacing: 4,
                     children: [
                       FilledButton(
                         key: ValueKey('passkey-remove-confirm-${passkey.id}'),
@@ -375,4 +552,14 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       ),
     );
   }
+}
+
+/// The server doesn't have the Secret Key just made: the passkey isn't added, as it would not open the vault.
+class _KeyNotSaved implements Exception {
+  const _KeyNotSaved();
+}
+
+/// The person left the Emergency Sheet of the new Secret Key: no passkey is added.
+class _SheetLeft implements Exception {
+  const _SheetLeft();
 }

@@ -16,18 +16,19 @@ import 'space_restore.dart' show SpaceRestorePreview;
 import 'space_state.dart';
 
 /// What [account] compares after a restore, where first contact gave [first]. A comparison is made even where first contact
-/// would skip it: with an Owner, or else another confirmed member, or, alone in the space, of the person's own fingerprint
-/// as the space records it. [chain] is the verified chain [state] comes from.
+/// would skip it: with an Owner, or else another confirmed member. Only a member who signed a record since joining is
+/// offered, and with none there is nobody to compare with. [chain] is the verified chain [state] comes from. As the browser
+/// extension does.
 FirstContact restoredContact(FirstContact first, SpaceState state, List<SignedChainEntry> chain, String account) {
-  if (first.kind != ContactKind.creator && first.kind != ContactKind.vouched) {
-    return first;
-  }
+  FirstContact of(String person) => compareWith(state: state, chain: chain, person: person, admittedAt: 0);
+  // Comparing the keys of a member who signed nothing, or this account's own, would show nothing of the chain
   final others = [
     for (final member in state.confirmedMembers)
-      if (member.id != account) member,
+      if (member.id != account && of(member.id).bundleSigned) member,
   ];
-  if (others.isEmpty) {
-    return compareWith(state: state, chain: chain, person: account, admittedAt: 0);
+  // Whom first contact names where their keys show something of the chain; where they don't, another member is offered
+  if (first.kind == ContactKind.compare && others.any((member) => member.id == first.person)) {
+    return first.bundleSigned ? first : of(first.person!);
   }
   final owners = [
     for (final member in others)

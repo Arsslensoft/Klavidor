@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
+import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../platform/browser_auth.dart';
 import '../../platform/device_keys.dart';
@@ -41,17 +42,23 @@ import '../security_keys/key_widgets.dart';
 import '../security_keys/pin_forms.dart';
 import '../settings/auto_lock.dart';
 import '../settings/offline_alert.dart';
-import '../spaces/fingerprint.dart' show fingerprintGroupsPerRow;
+import '../spaces/fingerprint_view.dart' show FingerprintGroupRows;
 import '../spaces/space_policies_provider.dart';
+import 'account/account_rotation.dart' show kemlockReplacesSafely, kemlockRotationsProvider;
 import 'account/account_secret_key_step.dart';
 import 'account/account_signup.dart';
+import 'account/kemlock_marks.dart';
+import 'account/kemlock_replace_offer.dart';
 import 'account/kemlock_secret_keys.dart';
+import 'account/passkey_prompts.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
+import 'kemlock/km_marks.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'kemlock/km_move_end.dart' show kmMoveSourceOf;
+import 'kemlock/km_passkey.dart';
 import 'kemlock/km_platform_passkey.dart';
 import 'kemlock/km_secret_key_entry.dart';
 import 'kemlock/km_session.dart';
@@ -82,8 +89,18 @@ enum _Step { address, ways, secondStep, certificate, open, approval, compare, se
 /// The words for what stopped a Klavidor Server sign-in. [host] is the server the person typed, which the refused
 /// downgrade names.
 String kemlockProblemText(BuildContext context, Object error, {String host = ''}) => switch (error) {
+  // The key this phone keeps may no longer be the account's
+  KmSignInError(issue: KmSignInIssue.wrongPassword, usedHeldSecretKey: true) => context.t('kemlock.signin.wrongPasswordOrReplacedKey'),
+  KmPasskeyOfAnotherAccount() => context.t('kemlock.signin.passkeyOtherAccount'),
+  // No Secret Key went with that attempt, and the server doesn't say whether the account has one
+  KmSignInError(issue: KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true) => context.t('kemlock.signin.wrongPasswordOrSecretKey'),
   KmSignInError(:final issue, :final detail) => context.t('kemlock.signin.${issue.name}', {'host': host, 'methods': detail ?? ''}),
   KmApprovalError(:final issue) => context.t('kemlock.approval.problem.${issue.name}'),
+  KmKeysWentBack() => context.t('kemlock.keysWentBack.body'),
+  // The server is still writing another change of the account: nothing is known yet, and nothing is given up
+  KmError(slug: 'account-busy') => context.t('kemlock.problem.accountBusy'),
+  // A refused fresh proof is never the sign-in's password
+  KmError(slug: 'proof-refused') => context.t('kemlock.acct.problem.proofRefused'),
   KmError(problem: KmProblem.auth) => context.t('kemlock.signin.wrongPassword'),
   KmError(problem: KmProblem.network, handshakeFailed: true) => context.t('sync.problem.certificate'),
   KmError(problem: KmProblem.rateLimited) => context.t('kemlock.problem.rateLimited'),
@@ -124,8 +141,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   final _code = TextEditingController();
   var _busy = false;
   var _deriving = false;
+
+  /// A replacement of the vault key begun from this vault isn't known to be over.
+  var _replacementPending = false;
   Object? _error;
   String? _notice;
+
+  /// The sign-in whose trusted copy waits for the person, who closed the prompt.
+  KmSignedIn? _trustWaiting;
 
   KmSetupFlow? _flow;
 
@@ -154,6 +177,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   var _asking = false;
   KmApprovalFlow? _approval;
 
+  /// The second step of a sign-in another device approved, while it is asked for.
+  KmApprovalSecondStep? _approvalSecond;
+
+  /// The answer to it on its way, which the flow's client stays open for.
+  Future<void>? _answering;
+
   /// The wait for [_approval]'s answer, while it is under way.
   Future<void>? _waiting;
   String? _phrase;
@@ -178,6 +207,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   final _secretKey = TextEditingController();
   var _scanning = false;
 
+  /// Set once the person has another Secret Key than the one this phone keeps to give.
+  var _otherKey = false;
+
   /// Set once signed in to a server that the vault's old store can move from: the move's sheet takes this one's place.
   KemlockTarget? _moveTarget;
 
@@ -191,6 +223,20 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.addListener(() => setState(() {}));
     }
+    unawaited(_readReplacement());
+  }
+
+  /// The server may have taken the new keys of an unfinished replacement, or not: every step of the sign-in then says to
+  /// keep the sheets and kits of both. Asks no server.
+  Future<void> _readReplacement() async {
+    final session = ref.read(vaultControllerProvider).session;
+    if (session == null) return;
+    try {
+      final pending = await ref.read(kemlockRotationsProvider).pending(VaultKmValues(ref.read(vaultStoreProvider), session));
+      if (mounted && pending != null && !pending.otherAccount) setState(() => _replacementPending = true);
+    } on Object catch (error) {
+      debugPrint('Reading whether a replacement is unfinished failed: ${error.runtimeType}');
+    }
   }
 
   @override
@@ -200,7 +246,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     _approval?.cancel();
     // Ending a session needs the flow's client, so it closes after: after the answer's rejection, or after a wait
     // that may still be given one
-    final ending = compare?.reject() ?? _waiting;
+    // The key an approval gave is wiped at once; ending a comparison needs the flow's client
+    _approvalSecond?.close();
+    final ending = compare?.reject() ?? _answering ?? _waiting;
     if (ending == null) {
       flow?.close();
     } else {
@@ -237,15 +285,32 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   void _fail(Object e) {
     final error = kmSignInFailure(e);
     _error = error;
+    // Whatever step it came at is spent: once the person chose, they sign in from the start
+    if (error is KmKeysWentBack) {
+      _approvalSecond?.close();
+      _approvalSecond = null;
+      _second = null;
+      _code.clear();
+      _step = _Step.ways;
+    }
     if (error is KmSignInError && error.issue == KmSignInIssue.ssoRequired) {
       _ssoOnly = true;
       _step = _Step.ways;
     }
+    // The field for the account's new key, in case that is what happened
+    if (error is KmSignInError && error.usedHeldSecretKey) _otherKey = true;
     // The second step came too late: its challenge is spent, so the sign-in starts again from the password or the passkey
     if (error is KmSignInError && error.issue == KmSignInIssue.challengeExpired) {
+      _approvalSecond?.close();
+      _approvalSecond = null;
       _second = null;
       _code.clear();
       _step = _Step.ways;
+    }
+    // The keys that opened the account were not the ones typed: the session is over
+    if (error is KmSignInError && error.issue == KmSignInIssue.fingerprintMismatch) {
+      _second = null;
+      _step = _Step.address;
     }
     if (error is KmSignInError && error.issue == KmSignInIssue.secretKeyRequired) {
       // Asked for again after a key was given: it is the other version's. The first time, the step only asks
@@ -267,6 +332,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       browser: ref.read(browserAuthProvider),
       secretKeys: VaultKmSecretKeyStore(VaultKmValues(ref.read(vaultStoreProvider), session)),
       clock: ref.read(clockProvider),
+      missedPendingKeys: ref.read(kemlockMissedPendingKeysProvider),
     );
   }
 
@@ -309,10 +375,23 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     pin ??= _resumePin;
     _flow?.close();
     _ssoOnly = false;
+    // Typed for the address before, which may not be this one
+    _secretKey.clear();
+    _scanning = false;
+    _otherKey = false;
+    _approvalSecond?.close();
+    _approvalSecond = null;
+    _trustWaiting = null;
     final flow = _flow = await _newFlow();
     final reach = await ref.read(securityKeysProvider).capabilities();
     try {
-      final methods = await flow.connect(_server.text, _email.text, pin: pin);
+      final methods = await flow.connect(
+        _server.text,
+        _email.text,
+        pin: pin,
+        accountId: _resumed?.accountId,
+        servers: _resumed?.servers ?? ref.read(syncProvider).settings?.kemlock?.servers ?? const [],
+      );
       final platformPasskey = await flow.platformPasskeyOffered(methods, ref.read(platformPasskeysProvider));
       if (!mounted) return;
       setState(() {
@@ -348,14 +427,22 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     await _connect(pin: fingerprint);
   }
 
-  Future<void> _password() => _run(() async {
-    setState(() => _deriving = true);
-    await _after(await _flow!.password(_passwordText.text));
-  });
+  /// The Secret Key typed, pasted or scanned, or null when the field is empty. A sheet of another server or account is
+  /// refused before anything is sent.
+  KmSecretKeyEntry? _typedSecretKey() {
+    if (_secretKey.text.trim().isEmpty) return null;
+    final flow = _flow!;
+    final entry = flow.readSecretKey(_secretKey.text);
+    if (!entry.namesAccount(flow.server, flow.email)) {
+      entry.wipeKey();
+      throw const KmSecretKeyEntryError(KmSecretKeyEntryProblem.mismatch);
+    }
+    return entry;
+  }
 
-  /// Signs in again with the Secret Key the person typed or scanned, and the password they gave before.
-  Future<void> _withSecretKey() => _run(() async {
-    final entry = _flow!.readSecretKey(_secretKey.text);
+  /// Signs in with the password, and the Secret Key when the field has one.
+  Future<void> _password() => _run(() async {
+    final entry = _typedSecretKey();
     setState(() => _deriving = true);
     await _after(await _flow!.password(_passwordText.text, secretKey: entry));
     if (mounted) _secretKey.clear();
@@ -366,7 +453,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _scanning = false;
       _secretKey.text = data;
     });
-    if (!_busy) unawaited(_withSecretKey());
+    if (!_busy) unawaited(_password());
   }
 
   Future<void> _sso() => _run(() async {
@@ -417,30 +504,128 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     }
   }
 
-  Future<void> _securityKey() => _run(() => _withKey(_flow!.passkey, withPrf: true));
+  /// What a passkey sign-in asks the person on the way to opening the vault.
+  AppPasskeyPrompts _prompts() => AppPasskeyPrompts(context: context, flow: _flow!, now: ref.read(clockProvider));
+
+  Future<void> _securityKey() => _run(() {
+    final prompts = _prompts();
+    return _withKey((step) => _flow!.passkey(step, prompts: prompts), withPrf: true);
+  });
 
   /// The second step answered by the person's security key.
-  Future<void> _secondStepKey() => _run(() => _withKey(_flow!.securityKeyStep, withPrf: false));
+  Future<void> _secondStepKey() => _run(() => _approvalSecond == null ? _withKey(_flow!.securityKeyStep, withPrf: false) : _approvalKey());
 
   Future<void> _platformSignIn() => _run(() async {
     try {
-      // The provider's screen covers the app, which must not lock under it
-      final step = await ref.read(autoLockHoldsProvider).withHeld(() => _flow!.platformPasskey(ref.read(platformPasskeysProvider)));
-      await _after(step);
+      // The provider's screen covers the app, which must not lock under it. The questions asked after it, and the Secret
+      // Key they may show, are the app's own screens, which lock as any other does
+      final asserter = _HeldAsserter(KmPlatformAsserter(ref.read(platformPasskeysProvider)), ref.read(autoLockHoldsProvider));
+      await _after(await _flow!.passkey(asserter, prompts: _prompts()));
     } on SecurityKeyCancelled {
       // The person closed the picker: the screen is as it was
     }
   });
 
-  Future<void> _secondStep() => _run(() async => _after(await _flow!.secondStep(_method, _code.text.trim())));
+  Future<void> _secondStep() => _run(() async {
+    final approval = _approvalSecond;
+    if (approval == null) return _after(await _flow!.secondStep(_method, _code.text.trim()));
+    await _answerApproval(() => approval.answer(_method, _code.text.trim()));
+  });
+
+  /// Answers an approval's second step with [answer]. An approval whose step went through and whose account then
+  /// didn't open is spent, and its step is left: it takes no other answer.
+  Future<void> _answerApproval(Future<KmApprovalCompare> Function() answer) async {
+    Future<void> run() async {
+      try {
+        await _compareApproved(await answer());
+      } on StateError {
+        if (mounted) _dropApproval(notice: context.t('kemlock.approval.spent'));
+      } on KmSignInError catch (e) {
+        if (e.issue == KmSignInIssue.unreadable) _dropApproval();
+        rethrow;
+      }
+    }
+
+    final answered = run();
+    // A sheet closing meanwhile waits for it, so the session it opens can still be ended
+    _answering = answered.catchError((Object _) {});
+    try {
+      await answered;
+    } finally {
+      _answering = null;
+    }
+  }
+
+  void _dropApproval({String? notice}) {
+    _approvalSecond?.close();
+    if (!mounted) return;
+    setState(() {
+      _approvalSecond = null;
+      _code.clear();
+      _step = _Step.open;
+      _notice = notice;
+    });
+  }
+
+  /// The approval's second step answered by the person's security key.
+  Future<void> _approvalKey() async {
+    final approval = _approvalSecond!;
+    final step = await _newKeyStep(withPrf: false);
+    if (step == null) return;
+    try {
+      final suffixes = await ref.read(publicSuffixListProvider.future);
+      await _answerApproval(() => approval.securityKeyWith(step, suffixes: suffixes));
+    } on SecurityKeyCancelled {
+      // Nothing was sent to the server: the screen is as it was
+    } finally {
+      _keyStep = null;
+      if (mounted) setState(() => _keyStatus = null);
+    }
+  }
+
+  /// The account an approval opened, for the person to compare before anything of it is kept.
+  Future<void> _compareApproved(KmApprovalCompare compare) async {
+    if (!mounted) return compare.reject();
+    setState(() {
+      _approvalSecond = null;
+      _passwordText.clear();
+      while (_groups.length < compare.asked.length) {
+        _groups.add(TextEditingController()..addListener(() => setState(() {})));
+      }
+      for (final group in _groups) {
+        group.clear();
+      }
+      _error = null;
+      _notice = null;
+      _compare = compare;
+      _answered = false;
+      _step = _Step.compare;
+    });
+  }
+
+  /// Leaves an approval's second step: the approved sign-in is dropped.
+  void _leaveApprovalSecond() {
+    final approval = _approvalSecond;
+    if (approval == null || _busy) return;
+    setState(() {
+      _approvalSecond = null;
+      _error = null;
+      _step = _Step.open;
+    });
+    approval.close();
+  }
+
+  /// The methods of the second step asked for now, an approval's or a sign-in's, and those this app can't answer.
+  List<String> get _secondMethods => _approvalSecond?.methods ?? _second!.methods;
+  List<String> get _secondUnsupported => _approvalSecond?.unsupported ?? _second!.unsupported;
 
   /// Whether this phone can answer a security key second step: it reaches keys.
   bool get _canKey => kmCanReachKey(_reach);
 
   /// The second-step methods the sheet lets the person choose among, in the server's order. The recovery code is not
   /// among them: it has a choice of its own, always there.
-  List<String> _choices(KmSecondStep second) => [
-    for (final method in second.methods)
+  List<String> _choices(List<String> methods) => [
+    for (final method in methods)
       if (method == 'totp' || method == 'email' || (method == 'webauthn' && _canKey)) method,
   ];
 
@@ -448,7 +633,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// limit) is shown, and the person can ask again.
   Future<void> _mailCode() async {
     try {
-      await _flow!.sendEmailCode();
+      final approval = _approvalSecond;
+      await (approval == null ? _flow!.sendEmailCode() : approval.sendEmailCode());
       if (mounted) setState(() => _emailSent = true);
     } catch (e) {
       if (mounted) setState(() => _fail(e));
@@ -482,8 +668,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     switch (step) {
       case final KmSecondStep second:
         // Without a method the phone can answer, the recovery code is what is left, and it is always offered
-        final choices = _choices(second);
+        final choices = _choices(second.methods);
         setState(() {
+          _approvalSecond = null;
           _second = second;
           _method = choices.isEmpty ? kmRecoveryStep : choices.first;
           _code.clear();
@@ -504,30 +691,73 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         var account = signed.account ?? enrolled;
         final byTrust = account == null;
         account ??= await _flow!.openWithTrust(signed.session);
+        _trustWaiting = account == null && _flow!.trustCancelled ? signed : null;
         if (account != null) {
           // The copy it was just opened with stays as it is: making another replaces its key before the new copy is
           // stored, and a lost upload would leave the phone with neither
-          await _finish(signed.session, account, trustPhone: !byTrust && enrolled == null && _trust);
+          await _finish(signed.session, account, trustPhone: !byTrust && enrolled == null && _trust, signed: signed);
           return;
         }
         if (!mounted) return;
         setState(() {
           _passwordText.clear();
+          // Why the passkey signed in without opening the vault
+          if (signed.passkeyNotice case final notice?) {
+            // The person may have typed no key: what didn't open was tried for them
+            _notice = context.t('kemlock.passkeyNotice.${_flow!.pendingKeyMissed ? 'pendingKeyMissed' : notice.name}');
+          }
           _step = _Step.open;
         });
     }
   }
 
-  Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
+  Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone, KmSignedIn? signed}) async {
     // Every way in ends here, an approval's included: nothing is kept of another account than the one signed in to again
     if (await _refuseAnother(session, account) || !mounted) return;
     final before = _resumed;
+    final messages = ref.read(messagesProvider);
     // The device this phone was is dead: the new session takes it off the list
     if (before != null && before.accountId == session.userId) await _flow!.forgetDevice(session, before.deviceId);
-    final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
+    // Read before the flow closes. Said once the sign-in is kept, by a message that outlives this sheet
+    final keyNotice = signed?.secretKeyNotice ?? _flow!.signIn.secretKeyNotice;
+    final passkeyNotice = signed?.passkeyNotice;
+    final replaceVaultKey = signed?.replaceVaultKey ?? false;
+    // An account with no Secret Key yet is first told to add one, and reads that the vault key is to be replaced. The offer
+    // follows where the key is added; the note of what is owed is written already
+    final needsKeyFirst = replaceVaultKey && passkeyNotice == KmPasskeyNotice.upgradeNeedsSecretKey && keyNotice == null;
+    // The vault is open now, so no notice asks for another way in. A refused older copy is still said, and, like what became
+    // of a sheet just kept, stays on the screen until it is closed
+    final (about, stays) = switch (passkeyNotice) {
+      null ||
+      KmPasskeyNotice.secretKeyNeeded ||
+      KmPasskeyNotice.secretKeyWrong ||
+      KmPasskeyNotice.fingerprintNotChecked ||
+      KmPasskeyNotice.otherKeyVersion ||
+      KmPasskeyNotice.unknownCopy => (null, false),
+      KmPasskeyNotice.oldCopyRefused => ('oldCopyRefusedOpened', true),
+      KmPasskeyNotice.newSecretKeyNotSaved || KmPasskeyNotice.newSecretKeyUnconfirmed => (passkeyNotice.name, true),
+      _ => (passkeyNotice.name, needsKeyFirst),
+    };
+    final said = [
+      if (keyNotice != null) messages.t('kemlock.secretKeyNotice.${keyNotice.name}'),
+      if (about != null && !stays) messages.t('kemlock.passkeyNotice.$about'),
+    ];
+    final mustRead = about != null && stays ? messages.t('kemlock.passkeyNotice.$about') : null;
+    // A vault that still has to move shows the move's sheet now: the vault key is replaced after it
+    final afterMove = messages.t('kemlock.replaceVaultKey.afterMove');
+    final toasts = ref.read(toastsProvider.notifier);
+    // Read before the sheet closes, which what follows the sign-in comes after
+    final host = mounted ? Navigator.of(context, rootNavigator: true).context : null;
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final providers = host == null || !host.mounted ? null : ProviderScope.containerOf(host, listen: false);
+    final offerNow = replaceVaultKey && !needsKeyFirst;
+    final readFirst = needsKeyFirst ? '$mustRead ${messages.t('kemlock.replaceVaultKey.owed')}' : mustRead;
+    final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust, signed: signed);
+    if (said.isNotEmpty) toasts.show(said.join(' '), severity: ToastSeverity.info);
     final vaultSession = ref.read(vaultControllerProvider).session;
     // Locked meanwhile: the vault that is open now may be another one, which this sign-in was not for
     if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
+    bool vaultOpen() => controller.stillOpen(vaultSession);
     final store = ref.read(syncProvider.notifier);
     if (before != null) {
       // Signed in again to the same account, which was checked above: its settings and what sync knows of its items stay
@@ -536,6 +766,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       store.signedInAgain();
       if (mounted) _passwordText.clear();
       widget.onResumed?.call();
+      if (host != null && host.mounted) {
+        unawaited(showKemlockAfterSignIn(host, mustRead: readFirst, replaceVaultKey: offerNow, vaultOpen: vaultOpen));
+      }
       return;
     }
     await store.forgetScope(kemlockScope, vaultSession);
@@ -549,10 +782,20 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
           _moveTarget = done.target;
         });
       }
+      // Not told as if the key could be replaced now, on a server that has to be updated first
+      final safely = replaceVaultKey ? await kemlockReplacesSafely(providers?.read(kemlockHostProvider), done.target) : null;
+      final later = [?mustRead, if (replaceVaultKey) safely == false ? messages.t('kemlock.replaceVaultKey.serverFirst') : afterMove];
+      if (host != null && host.mounted) {
+        final text = later.isEmpty ? null : later.join(' ');
+        unawaited(showKemlockAfterSignIn(host, mustRead: text, replaceVaultKey: false, vaultOpen: vaultOpen));
+      }
       return;
     }
     await store.saveSettings(settings.copyWith(personal: null, kemlock: done.target), vaultSession);
     if (mounted) _passwordText.clear();
+    if (host != null && host.mounted) {
+      unawaited(showKemlockAfterSignIn(host, mustRead: readFirst, replaceVaultKey: offerNow, vaultOpen: vaultOpen));
+    }
   }
 
   Future<void> _askApproval() => _run(() async {
@@ -573,24 +816,26 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       final outcome = await approval.wait();
       if (!mounted) {
         if (outcome case KmApproved(:final compare)) await compare.reject();
+        if (outcome case final KmApprovalSecondStep second) second.close();
         return;
       }
       switch (outcome) {
         case KmApproved(:final compare):
+          await _compareApproved(compare);
+        case final KmApprovalSecondStep second:
+          // The account has a second step: the approval alone signs nothing in
+          final choices = _choices(second.methods);
           setState(() {
-            _passwordText.clear();
-            while (_groups.length < compare.asked.length) {
-              _groups.add(TextEditingController()..addListener(() => setState(() {})));
-            }
-            for (final group in _groups) {
-              group.clear();
-            }
+            _approvalSecond = second;
+            _method = choices.isEmpty ? kmRecoveryStep : choices.first;
+            _code.clear();
+            _emailSent = false;
+            _emailAsked = false;
             _error = null;
             _notice = null;
-            _compare = compare;
-            _answered = false;
-            _step = _Step.compare;
+            _step = _Step.secondStep;
           });
+          if (_method == 'email') await _mailFirst();
         case KmApprovalDenied():
           setState(() {
             _notice = context.t('kemlock.approval.denied');
@@ -625,7 +870,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     KmSignedIn? signed;
     try {
       signed = await compare.confirm([for (final group in _groups.take(compare.asked.length)) group.text]);
-      await _finish(signed.session, signed.account!);
+      await _finish(signed.session, signed.account!, signed: signed);
     } catch (_) {
       if (signed != null) await flow?.abandon(signed.session, signed.account);
       // The session is ended or the sign-in can't be kept: it starts over
@@ -705,6 +950,22 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (_notice case final notice?) return AppAlert(severity: AlertSeverity.info, child: Text(notice));
     final error = _error;
     if (error == null) return null;
+    if (error is KmKeysWentBack) {
+      return AppAlert(
+        severity: AlertSeverity.error,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.t('kemlock.keysWentBack.body')),
+            TextButton(
+              key: const ValueKey('kemlock-take-server-keys'),
+              onPressed: _busy ? null : () => unawaited(_takeServerKeys(error)),
+              child: Text(context.t('kemlock.keysWentBack.use')),
+            ),
+          ],
+        ),
+      );
+    }
     // At the second step a 401 is about the code or the key, not the email and password, which were taken
     final refused = _step == _Step.secondStep && error is KmError && error.problem == KmProblem.auth;
     // The person's own Cancel is no fault: it is said, and nothing more
@@ -714,6 +975,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       child: Text(refused ? context.t('kemlock.step.notAccepted') : kemlockProblemText(context, error, host: kmHost(_server.text))),
     );
   }
+
+  /// The person's own choice to go on with the keys the server has: they become the newest this phone knows, and the
+  /// next sign-in takes them.
+  Future<void> _takeServerKeys(KmKeysWentBack error) => _run(() async {
+    final flow = _flow;
+    if (flow == null) return;
+    await VaultKmMarks(flow.values).saveKeyMark(error.accountId, error.served);
+    if (mounted) setState(() => _notice = context.t('kemlock.keysWentBack.again'));
+  });
 
   Widget _progress() => _deriving
       ? Column(
@@ -731,7 +1001,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     title: context.t('sync.title'),
     leading: leading,
     actions: actions,
-    children: children,
+    children: [
+      if (_replacementPending) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.rotate.signInKeepBoth'))),
+      ...children,
+    ],
   );
 
   Widget _cancel(BuildContext context) =>
@@ -802,7 +1075,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _cancel(context),
       FilledButton(
         key: const ValueKey('kemlock-secret-key-continue'),
-        onPressed: !_busy && _secretKey.text.trim().isNotEmpty ? _withSecretKey : null,
+        onPressed: !_busy && _secretKey.text.trim().isNotEmpty ? _password : null,
         child: Text(context.t('kemlock.signIn')),
       ),
     ],
@@ -816,10 +1089,49 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         scanning: _scanning,
         onScanning: (on) => setState(() => _scanning = on),
         onScan: _scannedSecretKey,
-        onSubmit: () => !_busy && _secretKey.text.trim().isNotEmpty ? _withSecretKey() : null,
+        onSubmit: () => !_busy && _secretKey.text.trim().isNotEmpty ? _password() : null,
       ),
       if (_busy) _progress(),
     ],
+  );
+
+  /// The field for a Secret Key: on a phone that holds none for the address, empty for an account without one; on one that
+  /// holds a key, for another one, once asked for.
+  List<Widget> _secretKeyChoice(BuildContext context) {
+    final held = _flow!.holdsSecretKey;
+    if (held && !_otherKey) {
+      return [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('kemlock-other-secret-key'),
+            onPressed: _busy ? null : () => setState(() => _otherKey = true),
+            child: Text(context.t('kemlock.field.secretKeyUseOther')),
+          ),
+        ),
+      ];
+    }
+    return [
+      _optionalSecretKey(
+        context,
+        label: context.t(held ? 'kemlock.field.secretKeyOther' : 'kemlock.field.secretKeyOptional'),
+        helper: context.t(held ? 'kemlock.field.secretKeyOtherHelper' : 'kemlock.field.secretKeyOptionalHelper'),
+      ),
+    ];
+  }
+
+  Widget _optionalSecretKey(BuildContext context, {required String label, required String helper}) => SecretKeyEntryFields(
+    controller: _secretKey,
+    enabled: !_busy,
+    scanning: _scanning,
+    label: label,
+    helper: helper,
+    onScanning: (on) => setState(() => _scanning = on),
+    onScan: (data) => setState(() {
+      _scanning = false;
+      _secretKey.text = data;
+    }),
+    onSubmit: () => !_busy && _passwordText.text.isNotEmpty ? _password() : null,
   );
 
   /// The ways in, as the server lists them for the email: SSO first, then a security key, then the password.
@@ -904,6 +1216,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
               helperMaxLines: 3,
             ),
           ),
+          ..._secretKeyChoice(context),
         ],
         // Trust keeps a key in the phone's hardware, so it isn't offered to a phone that has just said it has none
         if (!flow.softwareKey)
@@ -924,13 +1237,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   /// What the security key step waits on, with the way to cancel the wait.
-  Widget _keyStatusRow(BuildContext context, KmKeyStatus status) => Row(
+  Widget _keyStatusRow(BuildContext context, KmKeyStatus status) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
     children: [
-      Expanded(
-        child: Text(
-          context.t(status == KmKeyStatus.touch ? 'kemlock.key.status.touch' : 'kemlock.key.status.waiting'),
-          style: AppType.body2.copyWith(color: context.bmc.accentText),
-        ),
+      Text(
+        context.t(status == KmKeyStatus.touch ? 'kemlock.key.status.touch' : 'kemlock.key.status.waiting'),
+        style: AppType.body2.copyWith(color: context.bmc.accentText),
       ),
       TextButton(onPressed: _cancelKey, child: Text(context.t('changePw.cancel'))),
     ],
@@ -945,16 +1259,21 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// The second step: the methods the account has that this phone answers to choose from, with "Use the recovery code" always
   /// there, and the field or the key for the chosen one.
   Widget _secondStepView(BuildContext context) {
-    final second = _second!;
-    final choices = _choices(second);
+    final choices = _choices(_secondMethods);
     final recovery = _method == kmRecoveryStep;
     final byKey = _method == 'webauthn';
     final status = _keyStatus;
     // What the account has that no choice here answers: the methods the phone can't, and a key it can't reach
-    final unanswered = [...second.unsupported, if (second.methods.contains('webauthn') && !choices.contains('webauthn')) 'webauthn'];
+    final unanswered = [..._secondUnsupported, if (_secondMethods.contains('webauthn') && !choices.contains('webauthn')) 'webauthn'];
     return _frame(
       context,
-      leading: _back(context, _Step.ways),
+      leading: _approvalSecond == null
+          ? _back(context, _Step.ways)
+          : TextButton(
+              style: inheritButtonStyle(context),
+              onPressed: _busy ? null : _leaveApprovalSecond,
+              child: Text(context.t('kemlock.back')),
+            ),
       actions: [
         _cancel(context),
         if (!byKey)
@@ -989,9 +1308,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
           if (status != null) _keyStatusRow(context, status),
         ] else ...[
           if (_method == 'email')
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
-                Expanded(child: SheetText(context.t(_emailSent ? 'kemlock.step.emailSent' : 'kemlock.step.emailNotSent'))),
+                SheetText(context.t(_emailSent ? 'kemlock.step.emailSent' : 'kemlock.step.emailNotSent')),
                 TextButton(
                   onPressed: _busy ? null : _sendEmail,
                   child: Text(context.t(_emailSent ? 'kemlock.step.sendAgain' : 'kemlock.step.send')),
@@ -1054,6 +1376,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     ],
   );
 
+  /// Asks the phone's trusted copy again, after a prompt that was closed.
+  Future<void> _retryTrust(KmSignedIn signed) => _run(() async {
+    final account = await _flow!.openWithTrust(signed.session);
+    if (account != null) await _finish(signed.session, account, trustPhone: false);
+  });
+
   /// Signed in, with the account still closed: an approval from another device, or the master password.
   Widget _openStep(BuildContext context) => _frame(
     context,
@@ -1065,6 +1393,13 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       Text(context.t('kemlock.open.title'), style: AppType.h6),
       SheetText(context.t('kemlock.open.body')),
       ?_alert,
+      if (_trustWaiting case final signed?)
+        OutlinedButton.icon(
+          key: const ValueKey('kemlock-trust-again'),
+          onPressed: _busy ? null : () => _retryTrust(signed),
+          icon: const Icon(Icons.fingerprint_rounded, size: 20),
+          label: Text(context.t('kemlock.trust.again')),
+        ),
       OutlinedButton.icon(
         onPressed: _busy ? null : _askApproval,
         icon: const Icon(Icons.devices_rounded, size: 20),
@@ -1082,6 +1417,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         onSubmitted: (_) => !_busy && _passwordText.text.isNotEmpty ? _password() : null,
         decoration: InputDecoration(labelText: context.t('kemlock.field.password')),
       ),
+      ..._secretKeyChoice(context),
       if (_busy) _progress(),
     ],
   );
@@ -1165,35 +1501,29 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Widget _fingerprintGroups(BuildContext context, KmApprovalCompare compare) {
     final groups = compare.fingerprint.split(' ');
     final p = context.palette;
-    return Column(
-      spacing: 10,
-      children: [
-        for (var start = 0; start < groups.length; start += fingerprintGroupsPerRow)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var number = start + 1; number <= start + fingerprintGroupsPerRow; number++)
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ExcludeSemantics(
-                      child: Text('$number', style: AppType.mono(fontSize: 11, color: p.textSecondary)),
-                    ),
-                    Text(
-                      compare.asked.contains(number) ? '•••••' : groups[number - 1],
-                      key: ValueKey('kemlock-compare-shown-$number'),
-                      semanticsLabel: compare.asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
-                      style: AppType.mono(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                        color: compare.asked.contains(number) ? context.bmc.accentText : p.text,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-      ],
+    return FingerprintGroupRows(
+      count: groups.length,
+      group: (index) {
+        final number = index + 1;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Text('$number', style: AppType.mono(fontSize: 11, color: p.textSecondary)),
+            ),
+            Text(
+              compare.asked.contains(number) ? '•••••' : groups[index],
+              key: ValueKey('kemlock-compare-shown-$number'),
+              semanticsLabel: compare.asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
+              style: AppType.mono(
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                color: compare.asked.contains(number) ? context.bmc.accentText : p.text,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1202,3 +1532,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 String listedNumbers(BuildContext context, List<int> numbers) => numbers.length < 2
     ? numbers.join()
     : context.t('kemlock.compare.list', {'head': numbers.sublist(0, numbers.length - 1).join(', '), 'last': numbers.last});
+
+/// [inner] with auto-lock held while its screen is up.
+class _HeldAsserter implements KmPasskeyAsserter {
+  _HeldAsserter(this.inner, this.holds);
+
+  final KmPasskeyAsserter inner;
+  final AutoLockHolds holds;
+
+  @override
+  Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) =>
+      holds.withHeld(() => inner.assertion(options, prfInput, server));
+}

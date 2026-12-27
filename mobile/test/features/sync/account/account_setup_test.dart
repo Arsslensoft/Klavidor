@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/sync/account/account_signup.dart';
+import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/push.dart';
-import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField, ValueKey;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton, Text, TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
@@ -22,7 +24,8 @@ import 'account_kit.dart';
 const _password = 'correct horse battery staple';
 const _address = 'https://kem.example.com';
 
-Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server) async {
+/// With [usedKey], the phone once used a Secret Key of that version for the account, so it won't try the password alone.
+Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server, {int? usedKey}) async {
   final kit = SyncSheetKit();
   await kit.pump(
     tester,
@@ -37,6 +40,9 @@ Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server)
       ),
     ],
   );
+  if (usedKey != null) {
+    await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session)).pinSecretKeyVersion(Uri.parse(_address), accountEmail, usedKey);
+  }
   await kit.open(tester);
   await tester.tap(find.text(t('sync.where.kemlock')));
   await tester.pumpAndSettle();
@@ -54,10 +60,11 @@ void main() {
   setUpAll(makeAccountOwner);
 
   group('an account that uses a Secret Key', () {
-    Future<FakeKemlockAccountServer> signInAsksForTheKey(WidgetTester tester) async {
-      final server = FakeKemlockAccountServer(userId: accountUserId)..secretKeyVersion = 1;
+    Future<FakeKemlockAccountServer> signInAsksForTheKey(WidgetTester tester, {int usedKey = 1}) async {
+      // What the server says about the account doesn't decide it: this phone used a key for it before
+      final server = FakeKemlockAccountServer(userId: accountUserId);
       await server.registerOpaque(_password, accountOwner);
-      await _open(tester, server);
+      await _open(tester, server, usedKey: usedKey);
       await _connect(tester);
       await tester.enterText(field(t('kemlock.field.password')), _password);
       await tester.pump();
@@ -88,10 +95,10 @@ void main() {
       expect(find.text(t('kemlock.acct.secretKey.problem.format')), findsOneWidget);
     });
 
-    testWidgets('a key of the other version than the account has is refused', (tester) async {
-      await signInAsksForTheKey(tester);
+    testWidgets('a key of an older version than this phone used for the account is refused', (tester) async {
+      await signInAsksForTheKey(tester, usedKey: 2);
 
-      await tester.enterText(find.byKey(const ValueKey('secret-key-field')), KmSecretKeyV2.generate().format());
+      await tester.enterText(find.byKey(const ValueKey('secret-key-field')), KmSecretKey.generate().format());
       await tester.pump();
       await tapButton(tester, t('kemlock.signIn'));
 
@@ -116,12 +123,13 @@ void main() {
   group('making an account', () {
     FakeKemlockAccountServer registering(AccountRoutes routes) => FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
 
-    Future<void> openSignUp(WidgetTester tester, AccountRoutes routes) async {
-      await _open(tester, registering(routes));
+    Future<SyncSheetKit> openSignUp(WidgetTester tester, AccountRoutes routes) async {
+      final kit = await _open(tester, registering(routes));
       await tester.enterText(field(t('kemlock.field.server')), _address);
       await tester.enterText(field(t('kemlock.field.email')), accountEmail);
       await tester.pump();
       await tapButton(tester, t('kemlock.acct.register.entry'));
+      return kit;
     }
 
     const token = 'Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5';
@@ -136,14 +144,27 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> register(WidgetTester tester, AccountRoutes routes) async {
+    /// Taps Create, keeps the Emergency Sheet by typing the last group of its key, and waits until [call] was made.
+    /// Returns the key the sheet showed.
+    Future<String> register(WidgetTester tester, AccountRoutes routes, {String call = 'POST /accounts/register/finish'}) async {
+      await tester.ensureVisible(find.byKey(const ValueKey('signup-create')));
+      await tester.tap(find.byKey(const ValueKey('signup-create')));
+      await tester.pumpAndSettle();
+      final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+      await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-done')));
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('signup-create')));
-        for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') == 0; i++) {
+        await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
+        for (var i = 0; i < 600 && routes.count(call) == 0; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
+        // The request is counted as it starts: the answer, and the sheet leaving its busy state, need real time too, or the
+        // progress bar the pump below finds never stops
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       });
       await tester.pumpAndSettle();
+      return key;
     }
 
     AccountRoutes closed() => AccountRoutes()
@@ -253,6 +274,26 @@ void main() {
       expect(button(tester, t('kemlock.acct.register.create')).onPressed, isNotNull);
     });
 
+    testWidgets('nothing is sent until the last group of the new Secret Key was typed', (tester) async {
+      final routes = AccountRoutes()..on('GET /config', {'signupsAllowed': true});
+      await openSignUp(tester, routes);
+      await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+      await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.acct.register.create'));
+
+      expect(find.text(t('kemlock.acct.secretKey.new.title')), findsOneWidget);
+      expect(find.text(t('kemlock.acct.secretKey.nobody')), findsOneWidget);
+      expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+
+      final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+      expect(key, startsWith('KL2-'));
+      await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-')[1]);
+      await tester.pump();
+      expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+      expect(routes.count('POST /accounts/register/start'), 0);
+    });
+
     testWidgets('registers over OPAQUE, never sends the password, and says to open the mailed link', (tester) async {
       final routes = AccountRoutes()
         ..on('GET /config', {'signupsAllowed': true})
@@ -264,16 +305,12 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
       await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('signup-create')));
-        for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
-      });
-      await tester.pumpAndSettle();
+      final key = await register(tester, routes);
 
       expect(routes.bodies['POST /accounts/register/start'], containsPair('email', accountEmail));
+      expect(routes.bodies['POST /accounts/register/finish'], containsPair('secretKeyVersion', 2));
       expect(jsonEncode(routes.bodies), isNot(contains(_password)));
+      expect(jsonEncode(routes.bodies), isNot(contains(key)));
       expect(find.text(t('kemlock.acct.register.confirmMail', {'email': accountEmail})), findsOneWidget);
 
       await tapButton(tester, t('kemlock.acct.register.resend'));
@@ -288,6 +325,69 @@ void main() {
         reason: 'the address is carried back',
       );
     });
+
+    testWidgets('a second try at a sign-up that got no answer uses the same Secret Key', (tester) async {
+      final routes = closed()
+        ..on('GET /config', {'signupsAllowed': true})
+        ..on('POST /accounts/register/finish', problemResponse(500, 'internal'));
+      final kit = await openSignUp(tester, routes);
+      await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+      await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+      await tester.pump();
+      final key = await register(tester, routes);
+      Future<List<String>> keptAside() async => [
+        for (final kept in await VaultKmSecretKeyStore(
+          VaultKmValues(kit.vaultStore, kit.session),
+        ).pending(Uri.parse(_address), accountEmail))
+          kept.format(),
+      ];
+
+      // On the same screen the sheet was kept already: the next try goes straight to the server, with that key
+      await tester.ensureVisible(find.byKey(const ValueKey('signup-create')));
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('signup-create')));
+        for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pumpAndSettle();
+      expect(routes.count('POST /accounts/register/finish'), 2);
+      expect(await keptAside(), [key]);
+
+      // Left and opened again, it shows the same key
+      await tapButton(tester, t('kemlock.back'));
+      await tapButton(tester, t('kemlock.acct.register.entry'));
+      await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+      await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('signup-create')));
+      await tester.tap(find.byKey(const ValueKey('signup-create')));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data, key);
+    });
+
+    for (final (name, status, kept) in const [
+      ('keeps the Secret Key where the request that makes the account finds the address taken: it may be its own', 409, true),
+      ('forgets the Secret Key where the first request that makes the account is refused', 400, false),
+    ]) {
+      testWidgets(name, (tester) async {
+        final routes = closed()
+          ..on('GET /config', {'signupsAllowed': true})
+          ..on('POST /accounts/register/finish', problemResponse(status, status == 409 ? 'conflict' : 'invalid-request'));
+        final kit = await openSignUp(tester, routes);
+        await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+        await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+        await tester.pump();
+
+        final key = await register(tester, routes);
+
+        final pending = await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session)).pending(Uri.parse(_address), accountEmail);
+        expect([for (final left in pending) left.format()], kept ? [key] : isEmpty);
+        expect(find.text(t('kemlock.acct.register.signInInstead')), kept ? findsOneWidget : findsNothing);
+      });
+    }
 
     testWidgets('an address that has an account says so', (tester) async {
       final routes = AccountRoutes()
@@ -305,16 +405,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
       await tester.pump();
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('signup-create')));
-        for (var i = 0; i < 600 && routes.count('POST /accounts/register/start') == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-        // The request is counted as it starts: the answer, and the sheet leaving its busy state, need real time too, or the
-        // progress bar the pump below finds never stops
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      });
-      await tester.pumpAndSettle();
+      await register(tester, routes, call: 'POST /accounts/register/start');
 
       expect(find.text(t('kemlock.acct.register.problem.accountExists')), findsOneWidget);
     });

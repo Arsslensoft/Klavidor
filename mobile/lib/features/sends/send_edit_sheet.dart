@@ -1,9 +1,16 @@
 /// Editing a Send of the owner's list (`docs/plans/add-sends.md`, design 5 and task 6.2): the name, notes and text of a
 /// text Send, when it is deleted, when the link stops, the open limit (never below the opens used), the password (kept,
 /// changed or removed), "Hide my email" and an on/off switch. The server replaces every option, so [SendsService.update]
-/// sends them all again; the key, the file and the open count never change, so the link stays the same.
+/// sends them all again; the key, the file and the open count never change.
 ///
 /// A file Send's file and name can't change, and the sheet says to make a new Send.
+///
+/// A Send whose password protects what it holds (format 2) is read with that password only: the sheet asks for it
+/// before it shows the text, and its name, text and password change with it only. Dates, limits, notes and the switches
+/// change without it. Such a file Send's password can't change.
+///
+/// A password added to a text Send on a server that makes it part of the encryption, or removed from one that has it
+/// there, changes the link. The sheet says so before it is saved, and shows the new link after.
 library;
 
 import 'dart:async';
@@ -20,6 +27,7 @@ import '../../ui/ui.dart';
 import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../sync/sync_sheet_frame.dart';
+import 'send_link_sheet.dart';
 import 'sends_providers.dart';
 import 'sends_service.dart';
 import 'sends_support.dart';
@@ -59,6 +67,9 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
 
   /// The text of a text Send, read from the Send; null until it is.
   String? _loadedText;
+
+  /// The Send's current password, once it opened the text; only a format 2 Send takes it.
+  String? _currentPassword;
   var _loading = false;
   var _keepDeletion = true;
   int _deleteDays = 7;
@@ -72,6 +83,12 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
   var _busy = false;
   String? _error;
 
+  /// Whether this server makes a password part of the encryption; null until it has said.
+  bool? _protects;
+
+  /// The link that took the old one's place, once a save gave one.
+  SendChange? _replaced;
+
   List<TextEditingController> get _fields => [_name, _notes, _text, _password, _opens];
 
   @override
@@ -80,7 +97,48 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     for (final field in _fields) {
       field.addListener(_changed);
     }
-    if (!widget.owned.isFile) unawaited(_load());
+    if (!widget.owned.isFile && !_locked) unawaited(_load());
+    unawaited(_askProtects());
+  }
+
+  /// Asks what a password does on this server. A server that can't be asked is asked again when one is saved.
+  Future<Object?> _askProtects() async {
+    final service = ref.read(sendsServiceProvider);
+    if (service == null) return null;
+    try {
+      final protects = await service.passwordProtectsContents();
+      if (mounted) {
+        setState(() {
+          _protects = protects;
+          // The choice that goes with it leaves the sheet
+          if (protects && widget.owned.isFile && _passwordMode == _Password.change) {
+            _passwordMode = _Password.keep;
+            _password.clear();
+          }
+        });
+      }
+      return null;
+    } on Object catch (e) {
+      return e;
+    }
+  }
+
+  /// Whether a password is to be set or changed.
+  bool get _setsPassword => _passwordMode == _Password.change || (!widget.owned.send.hasPassword && _password.text.isNotEmpty);
+
+  /// Whether saving gives the Send another link.
+  bool get _linkChanges =>
+      !widget.owned.isFile && ((_setsPassword && _protects == true && !_locked) || (_passwordMode == _Password.remove && _locked));
+
+  /// The payload didn't open without the password, whatever format the server names.
+  var _needsPassword = false;
+
+  /// Whether only the Send's password reads what it holds.
+  bool get _locked => widget.owned.send.format == 2 || _needsPassword;
+
+  Future<void> _unlock() async {
+    final password = await askSendPassword(context);
+    if (password != null && mounted) await _load(password: password);
   }
 
   void _changed() {
@@ -100,17 +158,27 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({String? password}) async {
     final service = ref.read(sendsServiceProvider);
     if (service == null) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final payload = await service.view(widget.owned);
+      final payload = await service.view(widget.owned, password: password);
       if (!mounted) return;
+      _currentPassword = password;
       _loadedText = payload.text;
       _text.text = payload.text ?? '';
     } on Object catch (e) {
-      if (mounted) setState(() => _error = sendsErrorText(context, e));
+      if (!mounted) return;
+      if (password == null && e is SendsInvalidInput && e.reason == SendsInvalid.passwordNeeded) {
+        // The button that asks for it takes the place of an error
+        setState(() => _needsPassword = true);
+      } else {
+        setState(() => _error = sendsErrorText(context, e));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -139,7 +207,8 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
   bool get _passwordOk => _passwordMode != _Password.change || _password.text.isNotEmpty;
 
   bool get _valid {
-    final text = widget.owned.isFile ? true : _loadedText != null && _text.text.isNotEmpty;
+    // What only its password reads stays as it is without it
+    final text = widget.owned.isFile || (_loadedText == null ? _locked : _text.text.isNotEmpty);
     return (widget.owned.isFile || _name.text.trim().isNotEmpty) && text && _opensOk && _passwordOk && !_loading;
   }
 
@@ -159,32 +228,62 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
   Future<void> _save() async {
     final service = ref.read(sendsServiceProvider);
     if (service == null || _busy) return;
+    if (_setsPassword && _protects == null) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      final failed = await _askProtects();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (failed != null) _error = sendsErrorText(context, failed);
+      });
+      // What the password does to this Send is said first
+      if (_protects == null || (_protects == false && !_locked) || _linkChanges) return;
+    }
     final expiresAt = _expiresAt;
     final deletionAt = _deletionAt;
     // A kept expiry that is after a new deletion isn't offered; a stale one stops here rather than at the server
     final edit = SendEdit(
       name: widget.owned.isFile ? (widget.owned.meta?.name ?? '') : _name.text.trim(),
       notes: _notes.text,
-      text: widget.owned.isFile ? null : _text.text,
+      text: widget.owned.isFile || _loadedText == null ? null : _text.text,
       deletionAt: deletionAt,
       expiresAt: expiresAt,
       maxAccess: _limitOpens ? _opensNumber : null,
       hideEmail: _hideEmail,
       disabled: !_on,
-      newPassword: _passwordMode == _Password.change || (!widget.owned.send.hasPassword && _password.text.isNotEmpty)
-          ? _password.text
-          : null,
+      newPassword: _setsPassword ? _password.text : null,
       removePassword: _passwordMode == _Password.remove,
+      currentPassword: _currentPassword,
+      acceptDownloadOnlyPassword: _protects == false,
     );
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await service.update(widget.owned, edit);
+      final change = await service.update(widget.owned, edit);
       if (!mounted) return;
       ref.read(toastsProvider.notifier).show(context.t('sends.edit.saved'));
-      Navigator.of(context).pop(true);
+      if (change.newLink != null) {
+        setState(() => _replaced = change);
+      } else {
+        Navigator.of(context).pop(true);
+      }
+    } on SendsInvalidInput catch (e) {
+      if (!mounted) return;
+      switch (e.reason) {
+        case SendsInvalid.downloadOnlyPassword:
+          // The notice goes up, and the password is saved on the next press
+          setState(() => _protects = false);
+        case SendsInvalid.passwordNeeded:
+          setState(() => _error = sendsErrorText(context, e));
+          await _unlock();
+        default:
+          setState(() => _error = sendsErrorText(context, e));
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = sendsErrorText(context, e));
     } finally {
@@ -213,6 +312,23 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     final readable = widget.owned.readable;
     final service = ref.watch(sendsServiceProvider);
     final editing = !_busy && readable;
+    // A file Send's password can be set or changed only where it isn't part of the encryption
+    final noNewPassword = widget.owned.isFile && (_locked || _protects == true);
+    if (_replaced case final change?) {
+      return PopScope<bool>(
+        canPop: false,
+        // Back closes it as Done does, so the list is read again
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) Navigator.of(context).pop(true);
+        },
+        child: SendLinkSheet(
+          link: change.newLink!,
+          hasPassword: change.send.hasPassword,
+          replaces: true,
+          onDone: () => Navigator.of(context).pop(true),
+        ),
+      );
+    }
     return UnsavedGuard(
       changed: _changes,
       busy: () => _busy,
@@ -244,7 +360,7 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
               child: TextField(
                 enableIMEPersonalizedLearning: false,
                 controller: _text,
-                enabled: editing && !_loading,
+                enabled: editing && !_loading && !(_locked && _loadedText == null),
                 minLines: 3,
                 maxLines: 8,
                 autocorrect: false,
@@ -254,6 +370,14 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
               ),
             ),
             if (_loading) const LinearProgressIndicator(),
+            if (_locked && _loadedText == null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: editing && !_loading ? () => unawaited(_unlock()) : null,
+                  child: Text(context.t('sends.current.show')),
+                ),
+              ),
           ],
           TextField(
             enableIMEPersonalizedLearning: false,
@@ -328,13 +452,13 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
                 errorText: _opensOk ? null : context.t('sends.error.maxAccess', {'min': _floor}),
               ),
             ),
-          if (send.hasPassword)
+          if (send.hasPassword && !(widget.owned.isFile && _locked))
             _labelled(
               context.t('sends.password'),
               SegmentedControl<_Password>(
                 options: [
                   SegmentOption(value: _Password.keep, label: context.t('sends.edit.password.keep')),
-                  SegmentOption(value: _Password.change, label: context.t('sends.edit.password.change')),
+                  if (!noNewPassword) SegmentOption(value: _Password.change, label: context.t('sends.edit.password.change')),
                   SegmentOption(value: _Password.remove, label: context.t('sends.edit.password.remove')),
                 ],
                 value: _passwordMode,
@@ -343,7 +467,8 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
                 size: SegmentSize.small,
               ),
             ),
-          if (!send.hasPassword || _passwordMode == _Password.change)
+          if (noNewPassword && !_locked) SheetText(context.t('sends.edit.filePassword.note')),
+          if ((!send.hasPassword && !noNewPassword) || _passwordMode == _Password.change)
             SecretSelection(
               child: TextField(
                 enableIMEPersonalizedLearning: false,
@@ -362,6 +487,10 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
                 ),
               ),
             ),
+          // A Send that only its password reads stays so on any server
+          if (_setsPassword && _protects == false && !_locked)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.password.downloadOnly'))),
+          if (_linkChanges) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.edit.linkChanges'))),
           GroupRow(
             first: true,
             inset: 0,

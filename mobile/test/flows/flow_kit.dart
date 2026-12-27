@@ -3,6 +3,8 @@
 /// and finding things by their copy and by what screen readers hear.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
@@ -58,12 +60,36 @@ Future<void> pumpUntil(WidgetTester tester, Finder finder, {Duration timeout = c
   await tester.pumpAndSettle();
 }
 
-/// Taps [finder], once it is in view, and settles.
+/// Taps [finder], once it is in view, and settles. A list builds only what is near its view, so a widget further down is
+/// scrolled to first.
 Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isEmpty) await _scrollTo(tester, finder);
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// Scrolls each list that goes down the screen, the last built first (a sheet lies over the page), until [finder] finds
+/// something. A list that doesn't have it goes back to where it was.
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  for (final element in find.byType(Scrollable).evaluate().toList().reversed) {
+    if (!element.mounted) continue;
+    final list = (element as StatefulElement).state as ScrollableState;
+    final position = list.position;
+    if (list.axisDirection != AxisDirection.down || !position.hasContentDimensions) continue;
+    final start = position.pixels;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pump();
+    while (finder.evaluate().isEmpty && element.mounted && position.pixels < position.maxScrollExtent) {
+      position.jumpTo(math.min(position.pixels + 200, position.maxScrollExtent));
+      await tester.pump();
+    }
+    if (finder.evaluate().isNotEmpty) return;
+    if (!element.mounted) continue;
+    position.jumpTo(start);
+    await tester.pump();
+  }
 }
 
 /// The text field labelled [label].

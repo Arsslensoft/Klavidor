@@ -6,10 +6,16 @@ import 'package:kemlock/app/kemlock_live_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_live.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_trust.dart';
+import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/device_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_device_keys.dart';
+import '../features/sync/kemlock/fake_kemlock_accounts.dart';
+import '../features/sync/kemlock/km_phone_kit.dart';
 import '../features/sync/sync_screen_kit.dart';
 
 const _target = KemlockTarget(
@@ -38,6 +44,37 @@ class _ReadyHost extends Fake implements KmHost {
 }
 
 void main() {
+  testWidgets('a trust key that stopped working is made again, with a new copy for the server', (tester) async {
+    final account = (await tester.runAsync(() => KmTestAccount.create(_target.accountId)))!;
+    final server = FakeKemlockAccountServer(userId: account.userId)..keyCopy = {'wrappedKey': 'AAAA', 'protection': 'keystore'};
+    final host = await signedInHost(server, account);
+    final keys = FakeDeviceKeys(protection: 'keystore');
+    final tag = 'trust2.main.${_target.accountId}';
+    await keys.create(tag, DeviceKeyUse.wrapping);
+    keys.dead.add(tag);
+    final kit = SyncSheetKit();
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+      overrides: [
+        deviceKeysProvider.overrideWithValue(keys),
+        kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'keystore'))),
+      ],
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+
+    await kit.open(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+
+    expect(server.keyCopy!['wrappedKey'], isNot('AAAA'));
+    expect(await keys.usable('$tag.2'), isTrue);
+  });
+
   testWidgets('opens the socket on a resume that follows no show', (tester) async {
     final kit = SyncSheetKit();
     await kit.pump(

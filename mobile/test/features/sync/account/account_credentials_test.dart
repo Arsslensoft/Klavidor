@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
 import 'package:kemlock/features/sync/account/account_credentials.dart';
 import 'package:kemlock/features/sync/account/account_support.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
@@ -11,7 +12,7 @@ import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/vault/vault_store.dart';
-import 'package:material_ui/material_ui.dart' show Builder, Navigator, SizedBox, ValueKey;
+import 'package:material_ui/material_ui.dart' show Builder, Navigator, SizedBox, Text, ValueKey;
 
 import '../../../helpers/test_app.dart';
 import '../../../vault/fast_kdf.dart';
@@ -41,6 +42,12 @@ class _GatedKit extends SyncSheetKit {
 
 void main() {
   setUpAll(makeAccountOwner);
+  setUpAll(() => useStrengthData(testStrengthData));
+
+  test('a new password that is long and easy to guess is refused', () {
+    expect(passwordProblem('old password here', 'passwordpassword', 'passwordpassword'), 'weak');
+    expect(passwordProblem('old password here', 'Password1234', 'Password1234'), 'weak');
+  });
 
   test('a new password needs 12 characters, twice the same, and a change', () {
     expect(passwordProblem('old password here', 'short', 'short'), 'short');
@@ -82,6 +89,24 @@ void main() {
     expect(button(tester, change).onPressed, isNotNull);
   });
 
+  testWidgets('while the estimator can\'t be read, the form says so instead of calling a password easy to guess', (tester) async {
+    testStrengthDataFails = true;
+    addTearDown(() => testStrengthDataFails = false);
+    await openAccountWidget(tester, AccountRoutes(), () => const KemlockPasswordSheet(profile: _profile));
+    // Opening the page put the data in use for the meters, as a phone that read it would
+    useStrengthData(null);
+    addTearDown(() => useStrengthData(testStrengthData));
+    await tester.enterText(field(t('kemlock.acct.password.current')), 'the old password');
+    await tester.enterText(field(t('kemlock.acct.password.next')), 'a much longer new password');
+    await tester.enterText(field(t('kemlock.acct.password.again')), 'a much longer new password');
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('setup.strength.unavailable')), findsOneWidget);
+    expect(find.byKey(const ValueKey('strength-retry')), findsOneWidget);
+    expect(find.text(t('kemlock.acct.password.problem.weak', {'min': 12})), findsNothing);
+    expect(button(tester, t('kemlock.acct.password.change')).onPressed, isNull);
+  });
+
   testWidgets('an account with a second step also asks for a code before it changes anything', (tester) async {
     await openAccountWidget(
       tester,
@@ -107,7 +132,13 @@ void main() {
         'response': b64urlEncode(Uint8List(32)),
         'ticket': b64urlEncode([1, 2, 3]),
       })
-      ..on('POST /account/password/first', <String, Object?>{});
+      ..on('POST /account/password/first', <String, Object?>{})
+      ..on('GET /account/keys', {'keyVersion': 1})
+      ..on('GET /config', {
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'features': ['secret-key'],
+      });
     await openAccountWidget(
       tester,
       routes,
@@ -123,11 +154,67 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('account-password-change')));
     await tester.pumpAndSettle();
 
+    // The Secret Key the account gets with its password, shown before anything is sent
+    expect(routes.count('POST /account/password/first/start'), 0);
+    final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+    expect(key, startsWith('KL2-'));
+    await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-done')));
+    await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
+    await tester.pumpAndSettle();
+
     expect(find.text(t('kemlock.acct.password.first.done')), findsOneWidget);
     expect(routes.count('PUT /account/password'), 0);
     final sent = routes.bodies['POST /account/password/first']! as Map<String, Object?>;
     expect(sent.containsKey('keyProof'), isTrue);
     expect(sent.containsKey('proof'), isFalse);
+    expect(sent['secretKeyVersion'], 2);
+    expect(sent['sealedSecretKey'], isA<String>());
+  });
+
+  testWidgets('a first password’s key is kept when the try after an unclear answer is refused', (tester) async {
+    var tries = 0;
+    final routes = AccountRoutes()
+      ..on('POST /account/password/first/start', {
+        'response': b64urlEncode(Uint8List(32)),
+        'ticket': b64urlEncode([1, 2, 3]),
+      })
+      ..on('POST /account/password/first', (_) => ++tries == 1 ? problemResponse(500, 'internal') : problemResponse(403, 'sign-in-again'))
+      ..on('GET /account/profile', profileJson({'hasPassword': false, 'canSetFirstPassword': true}))
+      ..on('GET /account/keys', {'keyVersion': 1})
+      ..on('GET /config', {
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'features': ['secret-key'],
+      });
+    final kit = await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockPasswordSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
+      ),
+    );
+    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('account-password-change')));
+    await tester.pumpAndSettle();
+    final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+    await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-done')));
+    await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const ValueKey('account-password-change')));
+    await tester.tap(find.byKey(const ValueKey('account-password-change')));
+    await tester.pumpAndSettle();
+
+    expect(tries, 2);
+    final pending = await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
+        .pending(Uri.parse('https://kem.example.com'), accountEmail);
+    expect([for (final kept in pending) kept.format()], [key]);
   });
 
   testWidgets('a sheet closed while the phone\'s keys are read sends nothing and fails at nothing', (tester) async {

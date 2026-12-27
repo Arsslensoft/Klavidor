@@ -2,13 +2,14 @@
 /// the fields every proof and password step has.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/public_suffixes.dart';
 import '../../../crypto/account/encoding.dart' show wipe;
-import '../../../crypto/account/prf_wrap.dart' show prfEvalInput;
 import '../../../i18n/messages.dart';
 import '../../../platform/platform_passkeys.dart';
 import '../../../platform/secret_selection.dart';
@@ -60,6 +61,8 @@ const _refusalSlugs = {
   'sign-in-again': 'signInAgain',
   // A code typed while setting up a second step
   'code-wrong': 'codeWrong',
+  // A fresh proof the server didn't take, on the routes the two-step and passkey steps call
+  'proof-refused': 'proofRefused',
 };
 
 /// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `kemlock.acct.problem.*`
@@ -125,12 +128,15 @@ VaultKmSecretKeyStore? kemlockSecretKeysOf(WidgetRef ref) {
 KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
   final parts = ref.read(kemlockSetupPartsProvider);
   final keys = kemlockSecretKeysOf(ref);
+  final listed = kemlockTargetOf(ref)?.servers ?? const <KemlockServer>[];
   return KmAccountChanges(
     connection: connection,
     opaque: parts.opaque,
     opaque2: parts.opaque2,
     pins: keys,
-    loadPinnedOpaque2ServerKey: keys?.opaque2ServerKey,
+    // The pin a sign-in left, else the one the vault's own list of servers names
+    loadPinnedOpaque2ServerKey: (server) async =>
+        await keys?.opaque2ServerKey(server) ?? VaultKmSecretKeyStore.listedIdentityKey(listed, server),
     argon2: parts.argon2,
     clock: ref.read(clockProvider),
   );
@@ -192,6 +198,7 @@ Widget accountField(
   Iterable<String>? autofill,
   ValueChanged<String>? onSubmitted,
   Key? fieldKey,
+  int maxLines = 1,
 }) {
   final style = mono ? AppType.mono(fontSize: 14, color: context.palette.text) : null;
   final decoration = InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3);
@@ -203,6 +210,8 @@ Widget accountField(
         controller: controller,
         enabled: enabled,
         obscureText: obscure,
+        minLines: 1,
+        maxLines: obscure ? 1 : maxLines,
         autocorrect: false,
         enableSuggestions: false,
         keyboardType: keyboard,
@@ -418,7 +427,7 @@ Future<KmPasskeyAssertion> _assertAccountProof(
   if (info.supported && package != null && await _siteNamesApp(connection, options.rpId, package)) {
     try {
       // The provider's screen covers the app, which must not lock under it
-      return await holds.withHeld(() => KmPlatformAsserter(platform, suffixes: suffixes).assertion(options, prfEvalInput, server));
+      return await holds.withHeld(() => KmPlatformAsserter(platform, suffixes: suffixes).assertion(options, _noPrf, server));
     } on KmPlatformPasskeyError catch (e) {
       // The credential may be on a hardware key, which the provider doesn't hold
       if (!const {'noCredential', 'unsupported', 'failed'}.contains(e.code)) rethrow;
@@ -438,8 +447,11 @@ Future<KmPasskeyAssertion> _assertAccountProof(
     withPrf: false,
     askPin: (wrong) async => context.mounted ? showKeyPinPromptFor(context, body: pinBody, wrong: wrong) : null,
   );
-  return step.assertion(options, prfEvalInput, server);
+  return step.assertion(options, _noPrf, server);
 }
+
+/// A proof opens nothing, so no PRF output is asked of the passkey: an empty input asks none.
+final _noPrf = Uint8List(0);
 
 /// Whether [rpId]'s `assetlinks.json`, which Credential Manager checks itself, names [package]. A file that can't be
 /// read names nothing.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as hash;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +15,7 @@ import '../crypto/bytes.dart';
 import '../crypto/p256.dart';
 import '../features/autofill/autofill_copy.dart';
 import '../features/autofill/form_inbox.dart';
+import '../features/autofill/lost_inbox.dart';
 import '../features/backup/two_factor_directory.dart';
 import '../features/links/link_account.dart';
 import '../features/logins/login_inbox.dart';
@@ -136,35 +138,53 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     // The key a replacement of the vault's key pair left behind, for passkeys made before it
     final previous = await controller.previousPasskeyInbox();
     if (files.isEmpty) {
+      ref.read(lostInboxProvider.notifier).found(vaultId, const []);
       if (previous != null && mounted && ref.read(vaultControllerProvider).session == session) await controller.dropPreviousPasskeyInbox();
       return;
     }
     final inbox = await controller.passkeyInbox();
     if (inbox == null) return;
     final opened = <String>[];
+    // Sealed to a binder key this phone doesn't hold, as after a restore to another phone: they open nowhere now
+    final gone = <String>[];
+    // The phone couldn't say the binder of some file, which the next drain tries again
+    var waiting = false;
     final passkeys = <Passkey>[];
     final logins = <LoginInboxRecord>[];
     final forms = <FormInboxRecord>[];
     var underPrevious = false;
     // A file says when it holds a login, a card or an identity, each of which opens with its own info; any other is a passkey
-    Future<void> open(String content, P256KeyPair key) async {
+    Future<void> open(String content, P256KeyPair key, SealBinder? binder) async {
       if (isLoginFile(content)) {
-        logins.add(await openLoginRecord(content, key));
+        logins.add(await openLoginRecord(content, key, binder: binder));
       } else if (isFormFile(content)) {
-        forms.add(await openFormRecord(content, key));
+        forms.add(await openFormRecord(content, key, binder: binder));
       } else {
-        passkeys.add((await openInboxRecord(content, key)).toPasskey(newUuid()));
+        passkeys.add((await openInboxRecord(content, key, binder: binder)).toPasskey(newUuid()));
       }
     }
 
     for (final file in files) {
+      SealBinder? binder;
+      if (boundInboxFile(file.content) case final bound?) {
+        try {
+          binder = await platform.inboxBinder(bound.epk);
+        } catch (_) {
+          waiting = true;
+          continue;
+        }
+        if (binder == null || !listEquals(binder.id, bound.bid)) {
+          gone.add(file.name);
+          continue;
+        }
+      }
       try {
-        await open(file.content, inbox);
+        await open(file.content, inbox, binder);
         opened.add(file.name);
       } on InboxFileError {
         if (previous == null) continue; // Not this vault's, or damaged: left where it is
         try {
-          await open(file.content, previous);
+          await open(file.content, previous, binder);
           opened.add(file.name);
           underPrevious = true;
         } on InboxFileError {
@@ -173,9 +193,12 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       }
     }
     if (!mounted || ref.read(vaultControllerProvider).session != session) return;
+    // They stay until the person removes them, and the vault's page says so until then
+    ref.read(lostInboxProvider.notifier).found(vaultId, gone);
     // No file waits under the previous key any more: it has done its part
-    if (previous != null && !underPrevious) await controller.dropPreviousPasskeyInbox();
-    if (opened.isEmpty || !mounted) return;
+    if (previous != null && !underPrevious && !waiting) await controller.dropPreviousPasskeyInbox();
+    if (!mounted) return;
+    if (opened.isEmpty) return;
     final added = passkeys.isEmpty ? 0 : await controller.addPasskeys(passkeys);
     if (added == null || !mounted) return;
     final suffixes = logins.isEmpty ? null : await ref.read(publicSuffixListProvider.future);
@@ -381,8 +404,11 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     if (_last == digest) return;
     _last = digest;
     try {
-      await platform.writeVault(vault.id, copy, index, inboxKey: inboxKey, takes: takes);
+      final refilled = await platform.writeVault(vault.id, copy, index, inboxKey: inboxKey, takes: takes);
       _inboxHanded = inboxKey != null;
+      if (refilled && mounted) {
+        ref.read(toastsProvider.notifier).show(context.t('autofill.copies.refilled'), severity: ToastSeverity.info);
+      }
     } catch (_) {
       // Written again on the next change or unlock; Settings shows why it can't.
       _last = null;

@@ -254,7 +254,7 @@ class SettingsPage extends ConsumerWidget {
                   value: biometric,
                   onChanged: (_) {
                     if (biometric) {
-                      unawaited(ref.read(vaultStoreProvider).removeBiometricUnlock().catchError((Object _) {}));
+                      unawaited(turnBiometricUnlockOff(ref));
                     } else {
                       unawaited(showEnableBiometricSheet(context));
                     }

@@ -180,6 +180,10 @@ class OpenApiChecker {
 
   static const _apiPrefix = '/kem/v1/';
 
+  /// Headers that go with every request to a Klavidor server and that the spec names in its description, not per route,
+  /// with the value each must have: `x-kemlock-answers` names the newer answers this app reads (`KmApi.answersHeader`).
+  static const _generalHeaders = {'x-kemlock-answers': 'proof-refused'};
+
   /// Headers that belong to HTTP itself, or to the client library, and need no mention in the spec.
   static const _standardHeaders = {
     'accept',
@@ -299,7 +303,11 @@ class OpenApiChecker {
       _text(operation, 'header ${value['name']}', value['schema'], sent);
     }
     for (final name in headers.keys) {
-      if (!_standardHeaders.contains(name) && !declaredHeaders.containsKey(name)) {
+      if (_generalHeaders[name] case final expected?) {
+        if (headers[name] != expected) {
+          _add(operation, 'header $name', 'it is ${headers[name]}, and the only value is $expected');
+        }
+      } else if (!_standardHeaders.contains(name) && !declaredHeaders.containsKey(name)) {
         _add(operation, 'header $name', 'the spec lists no header $name');
       }
     }

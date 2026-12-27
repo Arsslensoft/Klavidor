@@ -5,22 +5,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/toasts.dart';
+import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/duplicates/dedup_store.dart';
 import 'package:kemlock/features/duplicates/dedup_tagger.dart';
 import 'package:kemlock/features/duplicates/duplicate_merge.dart';
+import 'package:kemlock/features/spaces/held_content_view.dart' show lostEntry;
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmAttachmentKey;
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/models/vault_entry.dart' show VaultEntry;
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/biometrics.dart';
+import 'package:kemlock/vault/item_links.dart' show entriesOf;
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
 import 'package:kemlock_core/models/trash.dart';
 
 import '../fakes/fake_attachments.dart';
@@ -51,9 +58,11 @@ class _FlakyStore extends VaultStore {
   }
 }
 
+const _serverSpace = '00000000-0000-4000-8000-00000000000a';
+
 class _Access extends HiddenPasswordsNotifier {
   @override
-  HiddenPasswords build() => const HiddenPasswords({}, {'team'});
+  HiddenPasswords build() => const HiddenPasswords({}, {'team', _serverSpace});
 }
 
 Login _login(String id, {String name = 'Proton', String password = 'one', String? accountId, String? spaceId}) => Login(
@@ -116,6 +125,48 @@ void main() {
     await controller().open(session);
     return session;
   }
+
+  test('a version a key replacement displaced is saved as a change of the item, in the space it is in', () async {
+    await openNew();
+    await controller().addLogin(_login('a', password: 'old', spaceId: 'team'));
+    final id = state().logins.single.id;
+
+    expect(await controller().saveLostVersion(_login(id, password: 'newer')), isTrue);
+    expect(await controller().saveLostVersion(_login('gone', password: 'newer')), isFalse);
+
+    expect((state().logins.single.password, state().logins.single.spaceId), ('newer', 'team'));
+  });
+
+  test('a displaced version of any kind the vault lists is saved, codes and recovery codes among them', () async {
+    await openNew();
+    const kinds = ['otp', 'backup-codes', 'key-otp', 'note', 'passkey', 'pgp-key', 'contact', 'login', 'card', 'identity', 'file'];
+    for (final kind in kinds) {
+      final id = 'item-$kind';
+      final json = <String, Object?>{'id': id, 'addedAt': 1, if (kind == 'pgp-key') 'kind': 'pgp'};
+      VaultEntry<Object?> version(Map<String, Object?> entry) =>
+          lostEntry((id: 'lost', kind: kind, revision: 2, name: null, entry: entry))!;
+      expect(await controller().saveEntries([version(json)]), isTrue, reason: kind);
+
+      final newer = version({...json, 'marker': 'newer'});
+
+      expect(controller().canSaveLostVersion(newer), isTrue, reason: kind);
+      expect(await controller().saveLostVersion(newer), isTrue, reason: kind);
+      expect(entriesOf(state().lists).firstWhere((entry) => entry.id == id).toJson()['marker'], 'newer', reason: kind);
+    }
+    final gone = lostEntry((id: 'lost', kind: 'otp', revision: 2, name: null, entry: {'id': 'gone', 'addedAt': 1}))!;
+    expect(controller().canSaveLostVersion(gone), isFalse);
+  });
+
+  test('the head of a space’s chain is kept in the report settings, the last one written', () async {
+    await openNew();
+    expect(controller().chainHeadOf(_serverSpace), isNull);
+
+    await controller().keepChainHead(_serverSpace, ChainHead(epoch: 1, seq: 4, link: b64(Uint8List(32))));
+    await controller().keepChainHead(_serverSpace, ChainHead(epoch: 1, seq: 2, link: b64(Uint8List(32))));
+
+    expect(controller().chainHeadOf(_serverSpace)!.seq, 2);
+    expect(state().reportSettings, hasLength(1));
+  });
 
   /// Two logins one site and username apart, the second added a minute after the first.
   Future<void> twoLogins({String? spaceOfSecond}) async {
@@ -325,6 +376,26 @@ void main() {
       expect((card.id, card.code, card.pin), ('k2', '123', '0000'));
     });
 
+    test('a server space’s file keeps no second copy under its id once the space’s name holds it', () async {
+      await openNew();
+      await container.read(syncProvider.notifier).load(state().session!);
+      final key = b64(randomBytes(32));
+      NoteAttachment of(String id) => NoteAttachment(id: id, name: 'scan.pdf', size: 4, key: key, addedAt: 0);
+      final scoped = kmAttachmentKey('both', scope: _serverSpace);
+      await controller().addNote(
+        SecureNote(id: 'n1', title: 'Theirs', text: '', addedAt: 0, spaceId: _serverSpace, attachments: [of('both'), of('plain')]),
+      );
+      final vaultId = state().vault.id;
+      for (final name in ['both', scoped, 'plain']) {
+        await files.writeSealed(vaultId, name, Uint8List(4));
+        files.files[vaultId]![name] = (sealed: Uint8List(4), modified: DateTime.utc(2020));
+      }
+
+      await controller().sweepAttachments();
+
+      expect(files.files[vaultId]!.keys, unorderedEquals([scoped, 'plain']));
+    });
+
     /// Two notes of one text, the older with a file the server holds.
     Future<void> twoNotesOneFile() async {
       const file = NoteAttachment(id: 'f1', name: 'scan.pdf', size: 4, key: 'a2V5', addedAt: 0, extra: {'kemlockFile': 'file-1'});
@@ -354,6 +425,63 @@ void main() {
 
       final kept = state().notes.single.files.single;
       expect((state().notes.single.id, kept.id, kept.extra['kemlockFile']), ('n2', 'f1', null));
+    });
+
+    /// A file of a space item and, under the same id, another file on this phone, each with its own key.
+    Future<({NoteAttachment theirs, NoteAttachment mine})> twoFilesOfOneId() async {
+      final theirKey = randomBytes(32);
+      final myKey = randomBytes(32);
+      NoteAttachment of(Uint8List key) =>
+          NoteAttachment(id: 'f1', name: 'scan.pdf', size: 4, key: b64(key), addedAt: 0, extra: const {'kemlockFile': 'file-1'});
+      await files.write(state().vault.id, 'f1', Uint8List.fromList([9, 9, 9, 9]), myKey);
+      await files.write(state().vault.id, kmAttachmentKey('f1', scope: 'team'), Uint8List.fromList([1, 2, 3, 4]), theirKey);
+      return (theirs: of(theirKey), mine: of(myKey));
+    }
+
+    test('nothing is merged where another file has the id of the one the copy that goes holds', () async {
+      await openNew();
+      final (:theirs, mine: _) = await twoFilesOfOneId();
+      await controller().addNote(SecureNote(id: 'n1', title: 'Passport', text: 'same', addedAt: 0, spaceId: 'team', attachments: [theirs]));
+      later(const Duration(minutes: 1));
+      await controller().addNote(const SecureNote(id: 'n2', title: 'Passport', text: 'same', addedAt: 0));
+      final before = state().allNotes;
+      final choices = MergeChoices(dedupItems(notes: state().notes));
+      // The space's copy stays unless the person says otherwise, and it holds the file already
+      expect(choices.keptId, 'n1');
+
+      expect(await controller().mergeDuplicates(choices.withKept('n2')), isFalse);
+
+      expect(state().allNotes, before);
+      expect(toast()?.message, t('vault.snack.mergeNeedsFiles'));
+    });
+
+    test('a file that leaves a space where its id is another file’s gets an id of its own', () async {
+      await openNew();
+      final (:theirs, :mine) = await twoFilesOfOneId();
+      await controller().addNote(SecureNote(id: 'n1', title: 'Theirs', text: '', addedAt: 0, spaceId: 'team', attachments: [theirs]));
+
+      // The same note, saved out of the space
+      expect(await controller().updateNote(SecureNote(id: 'n1', title: 'Theirs', text: '', addedAt: 0, attachments: [theirs])), isTrue);
+
+      final moved = state().notes.single;
+      expect(moved.spaceId, isNull);
+      expect(moved.files.single.id, isNot('f1'));
+      expect(await files.read(state().vault.id, moved.files.single.id, unb64(theirs.key)), [1, 2, 3, 4]);
+      expect(await files.read(state().vault.id, 'f1', unb64(mine.key)), [9, 9, 9, 9]);
+    });
+
+    test('an item’s server file is not dropped because another item’s file of the same id is here', () async {
+      await openNew();
+      final (:theirs, :mine) = await twoFilesOfOneId();
+      await files.delete(state().vault.id, 'f1');
+      await controller().addNote(SecureNote(id: 'n1', title: 'Mine', text: '', addedAt: 0, attachments: [mine]));
+      await controller().addNote(SecureNote(id: 'n2', title: 'Theirs', text: '', addedAt: 0, spaceId: 'team', attachments: [theirs]));
+
+      expect(await controller().giveNewIds(['n1']), isTrue);
+
+      final renamed = state().notes.firstWhere((note) => note.title == 'Mine');
+      expect(renamed.id, isNot('n1'));
+      expect(renamed.files.single.extra['kemlockFile'], 'file-1');
     });
   });
 

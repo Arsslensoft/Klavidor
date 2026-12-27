@@ -60,7 +60,8 @@ permissions: {}
 jobs:
   refresh:
     name: Refresh the lockfiles
-    if: >-
+    # The actor only narrows it further: whose pull request it is, and from which repository, is what decides
+    if: >- # zizmor: ignore[bot-conditions]
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -204,7 +205,8 @@ jobs:
   push:
     name: Push the lockfiles
     needs: refresh
-    if: >-
+    # The actor only narrows it further: whose pull request it is, and from which repository, is what decides (refresh)
+    if: >- # zizmor: ignore[bot-conditions]
       github.actor == 'dependabot[bot]' &&
       needs.refresh.outputs.changed == 'true'
     runs-on: ubuntu-26.04

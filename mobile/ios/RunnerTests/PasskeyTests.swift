@@ -7,6 +7,30 @@ import XCTest
 /// The passkey bytes and the inbox (ios/Shared), held to the same bytes as
 /// the Dart app and the Android provider through
 /// mobile/test/fixtures/passkeys/passkeys.json, which is never regenerated.
+/// The binder key in memory, in the Keychain's place.
+final class MemoryBinders: SealBinders {
+  var binder: SealBinder? = SealBinder(key: SymmetricKey(size: .bits256))
+  /// As while the phone is locked.
+  var unreadable = false
+
+  func existing() throws -> SealBinder? {
+    if unreadable { throw AutofillKeyError.failed("The phone is locked") }
+    return binder
+  }
+
+  func made() throws -> SealBinder {
+    if let held = try existing() { return held }
+    let fresh = SealBinder(key: SymmetricKey(size: .bits256))
+    binder = fresh
+    return fresh
+  }
+
+  func delete() -> Bool {
+    binder = nil
+    return true
+  }
+}
+
 final class PasskeyTests: XCTestCase {
   static let fixtureURL = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
@@ -94,7 +118,84 @@ final class PasskeyTests: XCTestCase {
 
   // ─── The inbox ─────────────────────────────────────────────────────────────
 
-  func testSealsTheInboxRecordToTheSameFileAndOpensIt() throws {
+  private static let boundURL = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("../../test/fixtures/passkeys/bound.json")
+    .standardizedFileURL
+
+  /// test/fixtures/passkeys/bound.json: seals an independent implementation made.
+  private func bound() throws -> [String: Any] {
+    try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.boundURL)) as? [String: Any])
+  }
+
+  private func boundCase(_ name: String) throws -> [String: Any] {
+    try XCTUnwrap((try bound()["cases"] as? [[String: Any]])?.first { $0["name"] as? String == name })
+  }
+
+  private func base64(_ item: [String: Any], _ key: String) throws -> Data {
+    try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(item[key] as? String)))
+  }
+
+  private func boundBinder() throws -> SealBinder { SealBinder(key: SymmetricKey(data: try base64(try bound(), "binderKey"))) }
+
+  func testMakesTheBinderAndItsIdAsTheOtherPlatformsDo() throws {
+    let binder = try boundBinder()
+    let epk = try inboxKeys().ephemeral.publicKey.x963Representation
+
+    XCTAssertEqual(binder.id, try base64(try bound(), "binderId"))
+    XCTAssertEqual(binder.bind(epk), try base64(try bound(), "binder"))
+  }
+
+  func testSealsEveryCaseToItsFixedFile() throws {
+    let (inboxKey, ephemeral) = try inboxKeys()
+    let cases = try XCTUnwrap(try bound()["cases"] as? [[String: Any]])
+    XCTAssertEqual(cases.count, 5)
+
+    for item in cases {
+      let name = item["name"] as? String ?? ""
+      let sealed = try BoundSeal.seal(
+        Data(try XCTUnwrap(item["plaintext"] as? String).utf8), to: inboxKey.publicKey.x963Representation,
+        purpose: Data(try XCTUnwrap(item["purpose"] as? String).utf8), version: try XCTUnwrap(item["version"] as? Int),
+        kind: ["login", "card", "identity"].contains(name) ? name : nil, binder: try boundBinder(), ephemeral: ephemeral,
+        nonce: try base64(item, "nonce"))
+
+      XCTAssertEqual(String(decoding: sealed, as: UTF8.self), item["file"] as? String, name)
+    }
+  }
+
+  /// The copy, opened as the extension opens it: ECDH by the Security framework, then the binder.
+  func testOpensTheFixedCopyWithItsKeyAndBinderAlone() throws {
+    let item = try boundCase("copy")
+    let file = Data(try XCTUnwrap(item["file"] as? String).utf8)
+    var error: Unmanaged<CFError>?
+    let attributes: [String: Any] = [
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+      kSecAttrKeySizeInBits as String: 256,
+    ]
+    let key = try XCTUnwrap(SecKeyCreateWithData(try inboxKeys().inbox.x963Representation as CFData, attributes as CFDictionary, &error))
+    let binder = try boundBinder()
+
+    XCTAssertEqual(try AutofillKey.open(file, with: key, binder: { binder }), Data(try XCTUnwrap(item["plaintext"] as? String).utf8))
+    XCTAssertThrowsError(try AutofillKey.open(file, with: key, binder: { nil })) { XCTAssertEqual($0 as? AutofillKeyError, .stale) }
+    let other = SealBinder(key: SymmetricKey(size: .bits256))
+    XCTAssertThrowsError(try AutofillKey.open(file, with: key, binder: { other })) { XCTAssertEqual($0 as? AutofillKeyError, .stale) }
+  }
+
+  func testAnInboxFileOpensOnlyWithTheBinderItWasSealedWith() throws {
+    let inboxKey = P256.KeyAgreement.PrivateKey()
+    let binder = SealBinder(key: SymmetricKey(size: .bits256))
+    let record = try Self.record(Data(repeating: 1, count: 16))
+    let file = try PasskeyInbox.seal(record, to: inboxKey.publicKey.x963Representation, binder: binder)
+
+    XCTAssertEqual(try PasskeyInbox.open(file, with: inboxKey, binder: binder), record)
+    for other in [nil, SealBinder(key: SymmetricKey(size: .bits256))] {
+      XCTAssertThrowsError(try PasskeyInbox.open(file, with: inboxKey, binder: other)) {
+        XCTAssertEqual($0 as? PasskeyInbox.Failure, .doesNotOpen)
+      }
+    }
+  }
+
+  func testSealsTheInboxRecordToTheFixedFileAndOpensTheEarlierOne() throws {
     let inbox = try part("inbox")
     let inboxKey = try P256.KeyAgreement.PrivateKey(derRepresentation: try bytes(try XCTUnwrap(inbox["key"] as? [String: Any]), "privateKey"))
     let ephemeral = try P256.KeyAgreement.PrivateKey(
@@ -109,8 +210,10 @@ final class PasskeyTests: XCTestCase {
     let fileKey = PasskeyInbox.fileKey(shared, epk: ephemeral.publicKey.x963Representation, recipient: recipient)
     XCTAssertEqual(fileKey.withUnsafeBytes { Data($0) }, try bytes(inbox, "fileKey"))
 
-    let file = try PasskeyInbox.seal(record, to: recipient, ephemeral: ephemeral, nonce: try bytes(inbox, "nonce"))
-    XCTAssertEqual(String(decoding: file, as: UTF8.self), inbox["file"] as? String)
+    let item = try boundCase("passkey")
+    let file = try PasskeyInbox.seal(record, to: recipient, binder: try boundBinder(), ephemeral: ephemeral, nonce: try base64(item, "nonce"))
+    XCTAssertEqual(String(decoding: file, as: UTF8.self), item["file"] as? String)
+    XCTAssertEqual(try PasskeyInbox.open(file, with: inboxKey, binder: try boundBinder()), record)
 
     let opened = try PasskeyInbox.open(Data(try XCTUnwrap(inbox["file"] as? String).utf8), with: inboxKey)
     XCTAssertEqual(opened, record)
@@ -131,12 +234,13 @@ final class PasskeyTests: XCTestCase {
     let inboxKey = P256.KeyAgreement.PrivateKey()
     let record = PasskeyRecord(credentialId: "AAE", rpId: "example.com", userHandle: "dQ", userName: "alice", privateKey: "AA==", createdAt: 1)
 
-    let first = try PasskeyInbox.seal(record, to: inboxKey.publicKey.x963Representation)
-    let second = try PasskeyInbox.seal(record, to: inboxKey.publicKey.x963Representation)
+    let binder = SealBinder(key: SymmetricKey(size: .bits256))
+    let first = try PasskeyInbox.seal(record, to: inboxKey.publicKey.x963Representation, binder: binder)
+    let second = try PasskeyInbox.seal(record, to: inboxKey.publicKey.x963Representation, binder: binder)
 
     XCTAssertNotEqual(first, second)
-    XCTAssertEqual(try PasskeyInbox.open(first, with: inboxKey), record)
-    XCTAssertThrowsError(try PasskeyInbox.open(first, with: P256.KeyAgreement.PrivateKey())) {
+    XCTAssertEqual(try PasskeyInbox.open(first, with: inboxKey, binder: binder), record)
+    XCTAssertThrowsError(try PasskeyInbox.open(first, with: P256.KeyAgreement.PrivateKey(), binder: binder)) {
       XCTAssertEqual($0 as? PasskeyInbox.Failure, .doesNotOpen)
     }
     XCTAssertThrowsError(try PasskeyInbox.open(Data("{}".utf8), with: inboxKey)) { XCTAssertEqual($0 as? PasskeyInbox.Failure, .notInboxFile) }
@@ -162,7 +266,7 @@ final class PasskeyTests: XCTestCase {
     )
   }
 
-  func testSealsEveryLoginRecordToTheFileDartWrote() throws {
+  func testOpensEveryEarlierLoginFileAndSealsTheFirstToItsFixedOne() throws {
     let (inboxKey, ephemeral) = try inboxKeys()
     let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.loginsURL)) as? [String: Any])
     let cases = try XCTUnwrap(root["cases"] as? [[String: Any]])
@@ -173,11 +277,13 @@ final class PasskeyTests: XCTestCase {
       let record = try LoginRecord(item: try XCTUnwrap(item["record"] as? [String: Any]))
       let file = try XCTUnwrap(item["file"] as? String)
 
-      let sealed = try LoginInbox.seal(record, to: inboxKey.publicKey.x963Representation, ephemeral: ephemeral, nonce: hex(try XCTUnwrap(item["nonce"] as? String)))
-
-      XCTAssertEqual(String(decoding: sealed, as: UTF8.self), file, name)
       XCTAssertEqual(try LoginInbox.open(Data(file.utf8), with: inboxKey), record, name)
     }
+    let first = try boundCase("login")
+    let sealed = try LoginInbox.seal(
+      try LoginRecord(item: try XCTUnwrap(cases[0]["record"] as? [String: Any])), to: inboxKey.publicKey.x963Representation,
+      binder: try boundBinder(), ephemeral: ephemeral, nonce: try base64(first, "nonce"))
+    XCTAssertEqual(String(decoding: sealed, as: UTF8.self), first["file"] as? String)
   }
 
   func testWritesLoginRecordsAsDartDoes() {
@@ -197,12 +303,13 @@ final class PasskeyTests: XCTestCase {
   func testALoginFileNeverOpensAsAPasskeyNorAPasskeyFileAsALogin() throws {
     let inboxKey = P256.KeyAgreement.PrivateKey()
     let recipient = inboxKey.publicKey.x963Representation
-    let login = try LoginInbox.seal(.generated(password: "x", site: nil, at: 1), to: recipient)
-    let passkey = try PasskeyInbox.seal(try Self.record(Data(repeating: 1, count: 16)), to: recipient)
+    let binder = SealBinder(key: SymmetricKey(size: .bits256))
+    let login = try LoginInbox.seal(.generated(password: "x", site: nil, at: 1), to: recipient, binder: binder)
+    let passkey = try PasskeyInbox.seal(try Self.record(Data(repeating: 1, count: 16)), to: recipient, binder: binder)
 
-    XCTAssertThrowsError(try PasskeyInbox.open(login, with: inboxKey))
-    XCTAssertThrowsError(try LoginInbox.open(passkey, with: inboxKey)) { XCTAssertEqual($0 as? PasskeyInbox.Failure, .notInboxFile) }
-    XCTAssertThrowsError(try LoginInbox.open(login, with: P256.KeyAgreement.PrivateKey())) {
+    XCTAssertThrowsError(try PasskeyInbox.open(login, with: inboxKey, binder: binder))
+    XCTAssertThrowsError(try LoginInbox.open(passkey, with: inboxKey, binder: binder)) { XCTAssertEqual($0 as? PasskeyInbox.Failure, .notInboxFile) }
+    XCTAssertThrowsError(try LoginInbox.open(login, with: P256.KeyAgreement.PrivateKey(), binder: binder)) {
       XCTAssertEqual($0 as? PasskeyInbox.Failure, .doesNotOpen)
     }
   }
@@ -223,7 +330,7 @@ final class PasskeyTests: XCTestCase {
     let waiting = store.inbox("main")
     XCTAssertEqual(waiting.count, 2)
     let file = try XCTUnwrap(waiting.first { $0.name == name })
-    XCTAssertEqual(try LoginInbox.open(Data(file.content.utf8), with: inboxKey), record)
+    XCTAssertEqual(try LoginInbox.open(Data(file.content.utf8), with: inboxKey, binder: try store.binders.existing()), record)
     // A vault without its inbox key saves nothing
     XCTAssertThrowsError(try store.saveLogin(record, in: PasskeyVault(vault: "main", inboxKey: nil, name: nil, writtenAt: 1, takes: VaultTakes(suggest: true))))
   }
@@ -292,7 +399,7 @@ final class PasskeyTests: XCTestCase {
 
   static func temporaryStore() -> (AutofillStore, URL) {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    return (AutofillStore(folder: base.appendingPathComponent("Autofill")), base)
+    return (AutofillStore(folder: base.appendingPathComponent("Autofill"), binders: MemoryBinders()), base)
   }
 
   static func testKey() throws -> SecKey {
@@ -309,7 +416,7 @@ final class PasskeyTests: XCTestCase {
 
   /// Writes [record] as the extension keeps a passkey it made for [vault].
   static func make(_ record: PasskeyRecord, vault: String, in store: AutofillStore, key: SecKey) throws {
-    let made = try MadePasskey(record: record, sealedTo: try XCTUnwrap(SecKeyCopyPublicKey(key)))
+    let made = try MadePasskey(record: record, sealedTo: try XCTUnwrap(SecKeyCopyPublicKey(key)), binder: try store.binders.made())
     try FileManager.default.createDirectory(at: store.madeFolder(vault), withIntermediateDirectories: true)
     try store.write(try made.json(), to: store.madeURL(vault, credentialId: made.names.credentialId))
   }
@@ -319,7 +426,9 @@ final class PasskeyTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: base) }
     let key = try Self.testKey()
     let inCopy = try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [try fixturePasskeyItem(withKey: true)]])
-    try store.write(try AutofillKey.encrypt(inCopy, to: key), to: store.copyURL("main"))
+    try store.write(
+      try AutofillKey.seal(inCopy, toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(key)), binder: try store.binders.made()),
+      to: store.copyURL("main"))
     try store.write(
       try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [try fixturePasskeyItem(withKey: false)]]), to: store.indexURL("main"))
     let made = try Self.record(Data(repeating: 7, count: 16))
@@ -342,14 +451,36 @@ final class PasskeyTests: XCTestCase {
   func testRefusesARecordWhoseSealedPartIsAnotherPasskeys() throws {
     let key = try Self.testKey()
     let publicKey = try XCTUnwrap(SecKeyCopyPublicKey(key))
-    let first = try MadePasskey(record: try Self.record(Data(repeating: 1, count: 16)), sealedTo: publicKey)
-    let second = try MadePasskey(record: try Self.record(Data(repeating: 2, count: 16)), sealedTo: publicKey)
+    let binder = SealBinder(key: SymmetricKey(size: .bits256))
+    let first = try MadePasskey(record: try Self.record(Data(repeating: 1, count: 16)), sealedTo: publicKey, binder: binder)
+    let second = try MadePasskey(record: try Self.record(Data(repeating: 2, count: 16)), sealedTo: publicKey, binder: binder)
     var mixed = try XCTUnwrap(JSONSerialization.jsonObject(with: try first.json()) as? [String: Any])
     mixed["sealed"] = second.sealed.base64EncodedString()
 
     XCTAssertEqual(try MadePasskey(json: try first.json()), first)
-    XCTAssertNoThrow(try first.open(with: key))
-    XCTAssertThrowsError(try MadePasskey(json: try json(mixed)).open(with: key))
+    XCTAssertNoThrow(try first.open(with: key, binder: { binder }))
+    XCTAssertThrowsError(try MadePasskey(json: try json(mixed)).open(with: key, binder: { binder }))
+    XCTAssertThrowsError(try first.open(with: key, binder: { nil }))
+  }
+
+  func testAMadePasskeyFromBeforeIsWrittenAgainWhenOpened() throws {
+    let (store, base) = Self.temporaryStore()
+    defer { try? FileManager.default.removeItem(at: base) }
+    let key = try Self.testKey()
+    let publicKey = try XCTUnwrap(SecKeyCopyPublicKey(key))
+    let record = try Self.record(Data(repeating: 7, count: 16))
+    var error: Unmanaged<CFError>?
+    let old = try XCTUnwrap(SecKeyCreateEncryptedData(publicKey, AutofillKey.algorithm, record.json() as CFData, &error)) as Data
+    let names = try AutofillPasskey(record: record).withoutKey
+    let url = store.madeURL("main", credentialId: names.credentialId)
+    try store.write(try json(["v": 1, "passkey": names.indexItem, "sealed": old.base64EncodedString()]), to: url)
+    let copy = Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8)
+    try store.write(try AutofillKey.seal(copy, toPublicKey: publicKey, binder: try store.binders.made()), to: store.copyURL("main"))
+
+    XCTAssertEqual(try store.openPasskeys(with: key).map(\.passkey.userName), ["alice"])
+
+    XCTAssertTrue(AutofillKey.isBound(try MadePasskey(json: try XCTUnwrap(store.read(url))).sealed))
+    XCTAssertEqual(try store.openPasskeys(with: key).map(\.passkey.userName), ["alice"])
   }
 
   // ─── Suggestions ───────────────────────────────────────────────────────────
@@ -463,9 +594,10 @@ final class PasskeyTests: XCTestCase {
     try store.save(made.record, in: vault, publicKey: SecKeyCopyPublicKey(key))
 
     let file = base.appendingPathComponent("inbox/main/\(made.credentialId.base64URL).json")
-    XCTAssertEqual(try PasskeyInbox.open(try Data(contentsOf: file), with: inboxKey), made.record)
+    XCTAssertEqual(try PasskeyInbox.open(try Data(contentsOf: file), with: inboxKey, binder: try store.binders.existing()), made.record)
     XCTAssertEqual(store.madePasskeys("main").count, 1)
-    XCTAssertEqual(try store.madePasskeys("main").first?.open(with: key), try AutofillPasskey(record: made.record))
+    XCTAssertEqual(
+      try store.madePasskeys("main").first?.open(with: key, binder: store.binders.existing), try AutofillPasskey(record: made.record))
     XCTAssertEqual(store.passkeyNames().map(\.passkey.userName), ["alice"])
   }
 

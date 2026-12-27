@@ -5,12 +5,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/ids.dart';
 import 'package:kemlock/features/generator/word_list.dart';
+import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
 import 'package:kemlock/features/sync/kemlock/km_failover.dart';
+import 'package:kemlock/features/sync/kemlock/km_fresh_proof.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -49,9 +51,16 @@ void main() {
         account: account,
         ownerCheck: (_) async => true,
       );
-      final pending = (await approvals.pending()).firstWhere((request) => request.request.id == flow.requestId);
-      expect(pending.phrase, phrase, reason: 'both phones compute the same words from the one-time key');
-      await approvals.approve(pending, reason: 'a test');
+      final pending = (await approvals.pending()).firstWhere((request) => request.id == flow.requestId);
+      expect(pending.serverPhraseAgrees, isTrue);
+      final words = phrase.split(' ');
+      final changes = KmAccountChanges(connection: connection, opaque: OpaqueKmOpaque());
+      final proof = await approvals.needsProof() == KmProofNeed.proof
+          ? KmFreshProof.password(
+              (await changes.proveCurrent(await changes.profile(), password, secretKey: KmHeldSecretKey(v2: secretKey))).body,
+            )
+          : null;
+      await approvals.approve(pending, reason: 'a test', words: words, proof: proof);
     });
 
     final result = await outcome.timeout(const Duration(minutes: 2));
@@ -86,7 +95,7 @@ void main() {
         account: account,
         ownerCheck: (_) async => true,
       );
-      final pending = (await approvals.pending()).firstWhere((request) => request.request.id == flow.requestId);
+      final pending = (await approvals.pending()).firstWhere((request) => request.id == flow.requestId);
       await approvals.deny(pending);
     });
 

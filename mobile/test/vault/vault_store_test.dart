@@ -446,7 +446,7 @@ void main() {
   });
 
   group('biometric unlock', () {
-    test('opens the vault from the entry the Capacitor app wrote', () async {
+    test('never opens the entry the Capacitor app wrote: it goes, and the password is asked for', () async {
       final session = await vault.setupVault('pw');
       final sealKey = randomBytes(32);
       final sealed = await aesGcmEncrypt(sealKey, session.secretKey);
@@ -456,7 +456,12 @@ void main() {
       );
 
       expect(vault.hasBiometricUnlock(), isTrue);
-      expect((await vault.unlockWithBiometrics('Unlock', _Prompt())).session!.secretKey, session.secretKey);
+      final prompt = _Prompt();
+      expect(await vault.unlockWithBiometrics('Unlock', prompt), (session: null, outcome: BiometricOutcome.passwordNeeded));
+      expect(prompt.prompts, isEmpty);
+      expect(store.getItem('backmycodes_native_bio'), isNull);
+      expect(vault.hasBiometricUnlock(), isFalse);
+      expect((await vault.unlockVault('pw')).secretKey, session.secretKey);
     });
 
     test('removes the old entry, and then opens nothing', () async {
@@ -472,12 +477,11 @@ void main() {
 
     test('keeps opening the vault after the master password changes', () async {
       final session = await vault.setupVault('old password');
-      await writeOldBiometricEntry(store, vaults, session);
+      await vault.enableBiometricUnlock(session, 'Turn it on');
 
       await vault.changePassword(session, 'new password');
 
       expect(vault.hasBiometricUnlock(), isTrue);
-      // The old entry moves over, then the new one opens it
       expect((await vault.unlockWithBiometrics('Unlock', _Prompt())).session!.secretKey, session.secretKey);
       await vault.changePassword(session, 'newer password');
       final again = await vault.unlockWithBiometrics('Unlock', _Prompt());
@@ -601,24 +605,21 @@ void main() {
       expect(prompt.prompts, isEmpty);
     });
 
-    test('moves the old entry over with the one prompt of the unlock, keeping it beside the new one', () async {
+    test('deletes an old entry alone unopened and asks for the password', () async {
       await writeOldBiometricEntry(store, vaults, session);
-      final before = oldEntry();
 
       final result = await unlock();
 
-      expect(result.outcome, BiometricOutcome.moved);
-      expect(result.session!.secretKey, session.secretKey);
-      expect(keys.calls, ['seal main']);
-      expect(keys.prompts, ['Unlock']);
+      expect(result, (session: null, outcome: BiometricOutcome.passwordNeeded));
+      expect((oldEntry(), newEntry()), (null, null));
+      expect(keys.calls, isEmpty);
       expect(prompt.prompts, isEmpty);
-      expect(oldEntry(), before);
-      expect(newEntry(), isNotNull);
+      expect((await vault.loadKeyInfo(session))!.exposed, isTrue);
     });
 
-    test('deletes the old entry once the new one has opened the vault', () async {
+    test('deletes an old entry beside the hardware one, which opens the vault', () async {
+      await vault.enableBiometricUnlock(session, 'Turn it on');
       await writeOldBiometricEntry(store, vaults, session);
-      await unlock();
 
       final result = await unlock();
 
@@ -627,41 +628,19 @@ void main() {
       expect(keys.calls, ['seal main', 'open main']);
       expect(oldEntry(), isNull);
       expect(newEntry(), isNotNull);
-      expect(vault.hasBiometricUnlock(), isTrue);
     });
 
-    test('falls back to the old entry when the new one fails, and writes the new one again next time', () async {
-      keys.android = true;
+    test('opens nothing when the hardware entry fails, old entry or not', () async {
+      await vault.enableBiometricUnlock(session, 'Turn it on');
       await writeOldBiometricEntry(store, vaults, session);
-      await unlock();
       keys.failNext('Keystore operation failed');
 
-      final result = await unlock();
+      await expectLater(unlock(), throwsA(isA<UnlockKeyFailed>()));
 
-      expect(result.outcome, BiometricOutcome.fellBack);
-      expect(result.session!.secretKey, session.secretKey);
-      expect(prompt.prompts, ['Unlock']);
-      expect(newEntry(), isNull);
-      expect(keys.keys, isEmpty);
-      expect(keys.calls, ['seal main', 'open main', 'delete main']);
+      expect(prompt.prompts, isEmpty);
+      // It stays for the password unlock, or the next start, to delete
       expect(oldEntry(), isNotNull);
-
-      expect((await unlock()).outcome, BiometricOutcome.moved);
       expect(newEntry(), isNotNull);
-    });
-
-    test('changes nothing when the fallback prompt is cancelled', () async {
-      await writeOldBiometricEntry(store, vaults, session);
-      await unlock();
-      final entries = (oldEntry(), newEntry());
-      keys.failNext();
-      prompt.passes = false;
-
-      final result = await unlock();
-
-      expect(result, (session: null, outcome: BiometricOutcome.cancelled));
-      expect((oldEntry(), newEntry()), entries);
-      expect(keys.keys, contains(mainVault));
     });
 
     test('shows a failure of the hardware entry when there is no old entry to fall back to', () async {
@@ -673,35 +652,23 @@ void main() {
       expect(newEntry(), isNotNull);
     });
 
-    // local_auth's prompt takes weaker biometrics than the hardware's: falling back after a lockout got round it
-    for (final withOld in [false, true]) {
-      test('shows a failed prompt, such as a lockout, and never falls back, ${withOld ? 'with' : 'without'} the old entry', () async {
-        if (withOld) {
-          await writeOldBiometricEntry(store, vaults, session);
-          await unlock();
-        } else {
-          await vault.enableBiometricUnlock(session, 'Turn it on');
-        }
-        final before = {for (final key in store.storedKeys()) key: store.getItem(key)};
-        final held = {...keys.keys};
-        keys.failPromptNext('Too many attempts');
+    test('shows a failed prompt, such as a lockout, as it is', () async {
+      await vault.enableBiometricUnlock(session, 'Turn it on');
+      final before = {for (final key in store.storedKeys()) key: store.getItem(key)};
+      final held = {...keys.keys};
+      keys.failPromptNext('Too many attempts');
 
-        await expectLater(unlock(), throwsA(isA<UnlockKeyPromptFailed>().having((e) => e.message, 'message', 'Too many attempts')));
+      await expectLater(unlock(), throwsA(isA<UnlockKeyPromptFailed>().having((e) => e.message, 'message', 'Too many attempts')));
 
-        expect(prompt.prompts, isEmpty);
-        expect({for (final key in store.storedKeys()) key: store.getItem(key)}, before);
-        expect(keys.keys, held);
-      });
-    }
+      expect(prompt.prompts, isEmpty);
+      expect({for (final key in store.storedKeys()) key: store.getItem(key)}, before);
+      expect(keys.keys, held);
+    });
 
     for (final withOld in [false, true]) {
-      test('deletes ${withOld ? 'both entries' : 'the entry'} and the key once biometrics changed, never falling back', () async {
-        if (withOld) {
-          await writeOldBiometricEntry(store, vaults, session);
-          await unlock();
-        } else {
-          await vault.enableBiometricUnlock(session, 'Turn it on');
-        }
+      test('deletes ${withOld ? 'both entries' : 'the entry'} and the key once biometrics changed', () async {
+        await vault.enableBiometricUnlock(session, 'Turn it on');
+        if (withOld) await writeOldBiometricEntry(store, vaults, session);
         keys.invalidate(mainVault);
 
         final result = await unlock();
@@ -715,23 +682,19 @@ void main() {
       });
     }
 
-    for (final entries in ['new', 'old', 'both']) {
-      test('changes nothing when the prompt is cancelled, with the $entries entry', () async {
-        if (entries != 'new') await writeOldBiometricEntry(store, vaults, session);
-        if (entries == 'new') await vault.enableBiometricUnlock(session, 'Turn it on');
-        if (entries == 'both') await unlock();
-        final before = {for (final key in store.storedKeys()) key: store.getItem(key)};
-        final held = {...keys.keys};
-        keys.cancelNext();
+    test('changes nothing when the prompt is cancelled', () async {
+      await vault.enableBiometricUnlock(session, 'Turn it on');
+      final before = {for (final key in store.storedKeys()) key: store.getItem(key)};
+      final held = {...keys.keys};
+      keys.cancelNext();
 
-        final result = await unlock();
+      final result = await unlock();
 
-        expect(result, (session: null, outcome: BiometricOutcome.cancelled));
-        expect({for (final key in store.storedKeys()) key: store.getItem(key)}, before);
-        expect(keys.keys, held);
-        expect(prompt.prompts, isEmpty);
-      });
-    }
+      expect(result, (session: null, outcome: BiometricOutcome.cancelled));
+      expect({for (final key in store.storedKeys()) key: store.getItem(key)}, before);
+      expect(keys.keys, held);
+      expect(prompt.prompts, isEmpty);
+    });
 
     test('deletes an old entry that can never move on a phone without strong biometrics', () async {
       await writeOldBiometricEntry(store, vaults, session);
@@ -759,8 +722,8 @@ void main() {
     });
 
     test('a password unlock deletes the old entry and keeps the hardware entry written beside it', () async {
+      await vault.enableBiometricUnlock(session, 'Turn it on');
       await writeOldBiometricEntry(store, vaults, session);
-      await unlock();
       final hardware = newEntry();
 
       await vault.unlockAnyVault('pw', mainVault);

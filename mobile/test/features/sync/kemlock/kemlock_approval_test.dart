@@ -1,7 +1,8 @@
-// The approving phone's sheet (add-kemlock-server-sync, task 9.2): the five
-// words it computes from the request's one-time key, Approve sealing the root
-// key to that key after the owner check, Deny sending none, and the warning
-// when the words can't be trusted.
+// The approving phone's sheet (add-kemlock-server-sync, task 9.2): all five words
+// of the request's one-time key typed from the new device, never shown here,
+// Approve sealing the root key to that key after the owner check and with the
+// proof the server asks for, Deny sending none, and the warning when the words
+// can't be trusted.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,7 +22,9 @@ import 'package:kemlock/features/sync/kemlock_approval.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/vault/owner_check.dart';
+import 'package:material_ui/material_ui.dart' show TextField, TextSelection, ValueKey;
 
+import '../../../flows/flow_kit.dart' show tapOn;
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'fake_kemlock_accounts.dart';
@@ -59,6 +62,7 @@ class _Holder extends KemlockHostHolder {
 }
 
 late KmTestAccount _test;
+var _requests = 0;
 
 Uint8List _key(int value) => Uint8List.fromList(List.filled(1600, value));
 
@@ -69,16 +73,22 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server, List<String> asked})
   String? serverPhrase,
   bool owner = true,
   bool hideKey = false,
+  List<Map<String, Object?>> twoStep = const [],
+  bool approvalProof = false,
+  String deviceName = 'Firefox on Linux',
 }) async {
+  // An id of its own: the tries and the key of a request are remembered for as long as the app runs
+  final id = 'b0000000-0000-4000-8000-${(++_requests).toString().padLeft(12, '0')}';
   final server = FakeKemlockAccountServer(userId: _test.userId)
     ..approvalWords = _words
-    ..hidePublicKey = hideKey;
-  final id = 'b0000000-0000-4000-8000-000000000001';
+    ..hidePublicKey = hideKey
+    ..twoStepMethods = twoStep;
+  if (approvalProof) server.features = [...server.features, 'approval-proof'];
   server.approvals[id] = FakeApproval(
     id: id,
     publicKey: publicKey,
     jkt: 'other-device',
-    deviceName: 'Firefox on Linux',
+    deviceName: deviceName,
     createdAt: DateTime.now(),
     phrase: serverPhrase ?? approvalPhrase(publicKey, _words),
   );
@@ -133,6 +143,18 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server, List<String> asked})
   return (kit: kit, server: server, asked: asked);
 }
 
+final _wordsField = find.byKey(const ValueKey('approval-words'));
+
+/// Types [text] in the words' field.
+Future<void> _type(WidgetTester tester, String text) async {
+  await tester.ensureVisible(_wordsField);
+  await tester.enterText(_wordsField, text);
+  await tester.pumpAndSettle();
+}
+
+/// Types all five words as the new device shows them.
+Future<void> _typeWords(WidgetTester tester) => _type(tester, approvalPhrase(_key(1), _words));
+
 void main() {
   setUpAll(() async {
     _test = await KmTestAccount.create('00000000-0000-4000-8000-000000000001');
@@ -146,22 +168,205 @@ void main() {
     }
   });
 
-  testWidgets('shows who asks, from where, and the five words computed here from the request\'s key', (tester) async {
+  testWidgets('shows who asks and from where, asks for all five words, and shows none of them', (tester) async {
     await _open(tester, publicKey: _key(1));
 
-    expect(find.text(t('kemlock.approval.title', {'device': 'Firefox on Linux'})), findsOneWidget);
-    expect(find.text(t('kemlock.approval.words')), findsOneWidget);
-    // Each word on its own, to be compared one by one
+    // The kind of app heads it; the name the device gave itself is a line under it
+    expect(find.text(t('kemlock.approval.from.android')), findsOneWidget);
+    expect(find.text(t('kemlock.approval.calls', {'name': 'Firefox on Linux'})), findsOneWidget);
     for (final word in 'slurp series primary ruined afraid'.split(' ')) {
-      expect(find.text(word), findsOneWidget, reason: word);
+      expect(find.textContaining(word), findsNothing, reason: word);
     }
+    expect(find.byType(TextField), findsOneWidget);
+    final field = tester.widget<TextField>(_wordsField);
+    expect((field.autocorrect, field.enableSuggestions, field.enableIMEPersonalizedLearning), (false, false, false));
     expect(find.text(t('kemlock.approval.differ')), findsOneWidget);
+    expect(button(tester, t('kemlock.approval.approve')).onPressed, isNull, reason: 'no words typed');
+
+    await _type(tester, 'slurp series primary ruined');
+    expect(button(tester, t('kemlock.approval.approve')).onPressed, isNull, reason: 'four words');
+
+    await _typeWords(tester);
+
     expect(button(tester, t('kemlock.approval.approve')).onPressed, isNotNull);
+  });
+
+  testWidgets('a device with no name is still asked about, by its kind', (tester) async {
+    await _open(tester, publicKey: _key(1), deviceName: '');
+
+    expect(find.text(t('kemlock.approval.from.android')), findsOneWidget);
+    expect(find.textContaining(t('kemlock.approval.calls', {'name': ''}).split('“').first), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  test('a device name is kept to one line, and a missing one is none', () {
+    expect(kemlockDeviceName('Pixel\nType: slurp\u202e'), 'Pixel Type: slurp');
+    expect(kemlockDeviceName('  '), isNull);
+    expect(kemlockDeviceName(null), isNull);
+  });
+
+  testWidgets('a word is completed from the list once three letters are typed', (tester) async {
+    await _open(tester, publicKey: _key(1));
+
+    await _type(tester, 'sl');
+    expect(find.byKey(const ValueKey('approval-completion-slurp')), findsNothing);
+    await _type(tester, 'slu');
+    await tapOn(tester, find.byKey(const ValueKey('approval-completion-slurp')));
+
+    expect(tester.widget<TextField>(_wordsField).controller!.text, 'slurp ');
+    expect(find.text(t('kemlock.approval.count', {'count': 1})), findsOneWidget);
+  });
+
+  testWidgets('a pasted phrase is taken whatever its case and spacing', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+
+    await _type(tester, ' Slurp,  SERIES\nprimary ruined afraid ');
+    await tapButton(tester, t('kemlock.approval.approve'));
+
+    expect(opened.server.answers.single['decision'], 'approve');
+  });
+
+  testWidgets('three wrong answers deny the request, and it is never approved', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await _type(tester, 'slurp series primary ruined zebra');
+      await tapButton(tester, t('kemlock.approval.approve'));
+    }
+
+    expect(opened.server.answers.single, {'decision': 'deny'});
+    expect(find.text(t('kemlock.approval.problem.tooManyTries')), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('tries already used are still used when the sheet is closed and opened again', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await _type(tester, 'slurp series primary ruined zebra');
+      await tapButton(tester, t('kemlock.approval.approve'));
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await opened.kit.open(tester);
+    await _type(tester, 'slurp series primary ruined zebra');
+    await tapButton(tester, t('kemlock.approval.approve'));
+
+    expect(opened.server.answers.single, {'decision': 'deny'});
+    expect(find.text(t('kemlock.approval.problem.tooManyTries')), findsOneWidget);
+  });
+
+  testWidgets('a request that came back with another key while the sheet was open says so at Approve', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+    final first = opened.server.approvals.values.single;
+    opened.server.approvals[first.id] = FakeApproval(
+      id: first.id,
+      publicKey: _key(2),
+      jkt: first.jkt,
+      deviceName: first.deviceName,
+      createdAt: first.createdAt,
+      phrase: approvalPhrase(_key(2), _words),
+    );
+
+    // A later read of the list is what notices it and denies the request
+    await opened.kit.container.read(kemlockApprovalsProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+    await _typeWords(tester);
+    await tapButton(tester, t('kemlock.approval.approve'));
+
+    expect(find.text(t('kemlock.approval.problem.keyChanged')), findsOneWidget);
+    expect(find.text(t('kemlock.approval.problem.tooManyTries')), findsNothing);
+    expect(_wordsField, findsNothing);
+    expect(opened.server.answers.single, {'decision': 'deny'});
+  });
+
+  testWidgets('a completion is offered only with the caret after what was typed', (tester) async {
+    await _open(tester, publicKey: _key(1));
+    await _type(tester, 'slurp ser');
+    expect(find.byKey(const ValueKey('approval-completion-series')), findsOneWidget);
+
+    tester.widget<TextField>(_wordsField).controller!.selection = const TextSelection.collapsed(offset: 2);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('approval-completion-series')), findsNothing);
+  });
+
+  testWidgets('a phone whose clock is far from the server’s is told so', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+    expect(find.text(t('kemlock.approval.clock')), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    opened.kit.container.read(kemlockApprovalsProvider.notifier).clockWrong = true;
+
+    await opened.kit.open(tester);
+
+    expect(find.text(t('kemlock.approval.clock')), findsOneWidget);
+  });
+
+  testWidgets('a denial the server didn’t get is not called one, and Deny stays', (tester) async {
+    final opened = await _open(tester, publicKey: _key(1));
+    opened.server.failDeny = true;
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await _type(tester, 'slurp series primary ruined zebra');
+      await tapButton(tester, t('kemlock.approval.approve'));
+    }
+
+    expect(find.text(t('kemlock.approval.denyUnsent')), findsOneWidget);
+    expect(find.text(t('kemlock.approval.problem.tooManyTries')), findsNothing);
+    opened.server.failDeny = false;
+    await tapButton(tester, t('kemlock.approval.deny'));
+
+    expect(opened.server.answers.single, {'decision': 'deny'});
+  });
+
+  testWidgets('a server that asks for a proof only once Approve is pressed gets the field for it', (tester) async {
+    final opened = await _open(
+      tester,
+      publicKey: _key(1),
+      twoStep: const [
+        {'method': 'totp', 'enabled': true},
+      ],
+    );
+    expect(find.byKey(const ValueKey('account-proof')), findsNothing);
+    opened.server
+      ..features = [...opened.server.features, 'approval-proof']
+      ..wantsProof = true;
+
+    await _typeWords(tester);
+    await tapButton(tester, t('kemlock.approval.approve'));
+
+    expect(find.byKey(const ValueKey('account-proof')), findsOneWidget);
+    expect(opened.server.answers, isEmpty);
+  });
+
+  testWidgets('a server that asks for proof gets the code with the approval', (tester) async {
+    final opened = await _open(
+      tester,
+      publicKey: _key(1),
+      approvalProof: true,
+      twoStep: const [
+        {'method': 'totp', 'enabled': true},
+      ],
+    );
+
+    await _typeWords(tester);
+    expect(button(tester, t('kemlock.approval.approve')).onPressed, isNull, reason: 'no proof given');
+    final code = find.byKey(const ValueKey('account-proof'));
+    await tester.ensureVisible(code);
+    await tester.enterText(code, '123456');
+    await tester.pumpAndSettle();
+    await tapButton(tester, t('kemlock.approval.approve'));
+
+    final answer = opened.server.answers.single;
+    expect(answer['proof'], '123456');
+    expect(answer.keys.toSet(), {'decision', 'sealedKey', 'proof'});
   });
 
   testWidgets('Approve asks the owner, then sends only the root key sealed to the request\'s key', (tester) async {
     final opened = await _open(tester, publicKey: _key(1));
 
+    await _typeWords(tester);
     await tapButton(tester, t('kemlock.approval.approve'));
 
     expect(opened.asked, [t('kemlock.approval.reason')]);
@@ -177,6 +382,7 @@ void main() {
   testWidgets('Approve does nothing when the owner doesn\'t show it is them', (tester) async {
     final opened = await _open(tester, publicKey: _key(1), owner: false);
 
+    await _typeWords(tester);
     await tapButton(tester, t('kemlock.approval.approve'));
 
     expect(opened.server.answers, isEmpty);

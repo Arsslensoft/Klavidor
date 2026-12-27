@@ -55,8 +55,9 @@ private fun formRecordOf(o: JSONObject): FormRecord {
 
 /**
  * The card and identity files of test/fixtures/passkeys/forms.json, which an independent
- * implementation of the format sealed with the inbox key and ephemeral key of passkeys.json: Kotlin
- * seals each record to the same bytes, and opens each file to the same record, as Dart does.
+ * implementation of the earlier format sealed with the inbox key and ephemeral key of passkeys.json:
+ * Kotlin writes each record as those files hold it, and seals a card and an identity to the files of
+ * bound.json, which bind them to the phone as well.
  */
 class FormInboxFixtureTest {
     private val passkeys = JSONObject(fixture("passkeys/passkeys.json").readText()).getJSONObject("inbox")
@@ -69,7 +70,7 @@ class FormInboxFixtureTest {
         val o = JSONObject(file)
         val epk = B64.decode(o.getString("epk"))
         val shared = P256.sharedSecret(P256.privateKey(B64.decode(inboxKey.getString("privateKey"))), epk)
-        val key = Inbox.hkdf(shared, salt = epk + recipient, info = FormInbox.info(o.getString("kind")).toByteArray())
+        val key = Inbox.hkdf(shared, salt = epk + recipient, info = "kemlock-${o.getString("kind")}-inbox-v1".toByteArray())
         return Cipher.getInstance("AES/GCM/NoPadding").run {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, B64.decode(o.getString("nonce"))))
             String(doFinal(B64.decode(o.getString("ct"))))
@@ -77,13 +78,14 @@ class FormInboxFixtureTest {
     }
 
     @Test
-    fun sealsEveryRecordToTheFileTheFixtureHolds() {
+    fun sealsACardAndAnIdentityToTheFixedFiles() {
         val key = P256.privateKey(B64.decode(ephemeral.getString("privateKey"))) to B64.decode(ephemeral.getString("point"))
-        assertEquals(3, cases.length())
-        for (i in 0 until cases.length()) {
-            val case = cases.getJSONObject(i)
-            val sealed = FormInbox.seal(formRecordOf(case.getJSONObject("record")), recipient, key, formHex(case.getString("nonce")))
-            assertEquals(case.getString("name"), case.getString("file"), sealed)
+        for (kind in listOf("card", "identity")) {
+            val case = (0 until cases.length()).map { cases.getJSONObject(it) }.first { it.getJSONObject("record").getString("kind") == kind }
+
+            val sealed = FormInbox.seal(formRecordOf(case.getJSONObject("record")), recipient, SoftwareBinder(), key, Bound.nonce(kind))
+
+            assertEquals(kind, Bound.file(kind), sealed)
         }
     }
 

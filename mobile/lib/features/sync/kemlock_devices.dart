@@ -1,8 +1,10 @@
 /// The account's devices, adapted from the design canvas's Devices sheet
 /// (add-kemlock-server-sync, task 9.4): each device's name and its last use,
-/// or "never"; this phone marked; any other device signed out from the list,
-/// or all of them at once; and this phone's trust removed. Over them, the
-/// sign-in requests that wait, each opened again in the approval sheet.
+/// or "never"; this phone marked; the device that approved one, with both
+/// signed out at once; any other device signed out from the list, or all of
+/// them at once; and this phone's trust removed. Over them, the sign-in
+/// requests that wait, each opened again in the approval sheet, and the switch
+/// that turns such requests off.
 library;
 
 import 'dart:async';
@@ -11,16 +13,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
+import '../../platform/device_keys.dart';
+import '../../platform/security_keys.dart' show SecurityKeyCancelled;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import 'account/account_support.dart';
+import 'kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
 import 'kemlock/km_api.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_trust.dart';
+import 'kemlock/km_two_step_api.dart';
 import 'kemlock_approval.dart';
 import 'kemlock_flow.dart';
-import 'kemlock_setup.dart' show kemlockProblemText;
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
@@ -44,9 +50,25 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
   var _busy = false;
   var _opening = false;
 
+  /// Whether the account takes sign-in requests; null when the server doesn't say.
+  bool? _allowRequests;
+
+  /// What may prove the person turning sign-in requests on, while that is asked.
+  KmProofWays? _ways;
+  var _mode = ProofMode.password;
+  var _sent = false;
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+
+  /// Whether this phone's key still opens the copy the server keeps for it: the server alone can't say "Trusted".
+  var _keyWorks = false;
+
   @override
   void initState() {
     super.initState();
+    for (final controller in [_code, _password]) {
+      controller.addListener(() => setState(() {}));
+    }
     unawaited(_load());
     // One asked since the last sync is listed too
     unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
@@ -60,7 +82,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     try {
       await ref.read(kemlockApprovalsProvider.notifier).refresh();
       if (!mounted) return;
-      final pending = ref.read(kemlockApprovalsProvider).where((pending) => pending.request.id == id).firstOrNull;
+      final pending = ref.read(kemlockApprovalsProvider).where((pending) => pending.id == id).firstOrNull;
       if (pending == null) return;
       await showKemlockApproval(context, pending);
       // A device that was approved is in the list now
@@ -75,15 +97,16 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     spacing: 2,
     children: [
       Text(
-        context.t('kemlock.approval.title', {'device': pending.request.deviceName}),
+        kemlockRequestTitle(context, pending.deviceKind),
         style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w600),
       ),
+      KemlockCallsItself(name: pending.deviceName),
       SheetText(context.t('kemlock.approval.age', {'minutes': pending.age.inMinutes})),
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton(
-          key: ValueKey('request-${pending.request.id}'),
-          onPressed: _busy ? null : () => _openRequest(pending.request.id),
+          key: ValueKey('request-${pending.id}'),
+          onPressed: _busy ? null : () => _openRequest(pending.id),
           child: Text(context.t('kemlock.devices.request.open')),
         ),
       ),
@@ -112,7 +135,14 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
       // Read again whatever happened: the step may have gone through in part
       await host.withAccount(target, (connection, account) async {
         final devices = await connection.call((token) => KmAuthApi(connection.api).devices(connection.server, token));
-        if (mounted) setState(() => _devices = devices);
+        final trusted = devices.any((device) => device.current && device.trusted);
+        final works = trusted && await _trustKeyWorks(target);
+        if (mounted) {
+          setState(() {
+            _devices = devices;
+            _keyWorks = works;
+          });
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _error ??= e);
@@ -121,7 +151,87 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     }
   }
 
-  Future<void> _load() => _run((connection, auth) async {});
+  @override
+  void dispose() {
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() => _run((connection, auth) async {
+    try {
+      final allow = (await kemlockAccountChanges(ref, connection).profile()).allowDeviceRequests;
+      if (mounted) _allowRequests = allow;
+    } catch (_) {
+      // The switch isn't offered
+    }
+  });
+
+  TypedProof get _typed =>
+      switch (resolveProofMode(_mode, passwordAllowed: _ways?.password ?? false, passkeyAllowed: _ways?.passkey ?? false)) {
+        ProofMode.password => TypedProof(password: _password.text),
+        ProofMode.passkey => const TypedProof(passkey: true),
+        ProofMode.code => TypedProof(code: _code.text),
+      };
+
+  /// Turning sign-in requests off is free; turning them on takes a proof of the account.
+  Future<void> _setRequests(bool allow) async {
+    if (!allow) return _applyRequests(false);
+    KmProofWays? ways;
+    await _run((connection, auth) async => ways = mounted ? await KmProofWays.read(ref, connection) : null);
+    final found = ways;
+    if (found == null || !mounted) return;
+    if (found.none) return _applyRequests(true);
+    setState(() {
+      _ways = found;
+      _mode = found.mode;
+      _sent = false;
+      _code.clear();
+      _password.clear();
+    });
+  }
+
+  Future<void> _applyRequests(bool allow, {TypedProof? typed}) => _run((connection, auth) async {
+    try {
+      await kemlockAccountChanges(
+        ref,
+        connection,
+      ).setAllowDeviceRequests(allow, proof: typed != null && mounted ? freshProofOf(context, ref, connection, typed) : null);
+    } on SecurityKeyCancelled {
+      return;
+    } on KmAccountError catch (e) {
+      // A code or password that wasn't taken is typed again
+      if (e.issue == KmAccountIssue.proofRefused) {
+        _code.clear();
+        _password.clear();
+      }
+      rethrow;
+    }
+    if (mounted) {
+      _allowRequests = allow;
+      _ways = null;
+    }
+  });
+
+  Future<void> _mailProof() async {
+    var sent = false;
+    await _run((connection, auth) async {
+      await KmTwoStepApi(connection).mailProof();
+      sent = true;
+    });
+    if (sent && mounted) setState(() => _sent = true);
+  }
+
+  Future<bool> _trustKeyWorks(KemlockTarget target) async {
+    if (!mounted) return false;
+    final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, target.accountId);
+    try {
+      return await kmTrustKeyUsable(ref.read(deviceKeysProvider), tag);
+    } on DeviceKeyError {
+      // Not said to be trusted when the phone can't say
+      return false;
+    }
+  }
 
   /// Signs [id] out. A device that is already gone is signed out.
   static Future<void> _end(KmConnection connection, KmAuthApi auth, String id) async {
@@ -140,13 +250,35 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     cancelLabel: context.t('changePw.cancel'),
   );
 
+  /// The name [device] gave itself, on one line, or that it gave none.
+  String _name(KmDevice device) => kemlockDeviceName(device.name) ?? context.t('kemlock.devices.unnamed');
+
   Future<void> _signOut(KmDevice device) async {
     final sure = await _confirm(
-      context.t('kemlock.devices.confirm.one', {'name': device.name}),
+      context.t('kemlock.devices.confirm.one', {'name': _name(device)}),
       context.t('kemlock.devices.confirm.oneBody'),
     );
     if (!sure || !mounted) return;
     await _run((connection, auth) => _end(connection, auth, device.id));
+  }
+
+  Future<void> _signOutBoth(KmDevice device, KmDevice approver) async {
+    final sure = await _confirm(
+      context.t('kemlock.devices.confirm.both', {'name': _name(device), 'approver': _name(approver)}),
+      context.t('kemlock.devices.confirm.bothBody'),
+    );
+    if (!sure || !mounted) return;
+    await _run((connection, auth) async {
+      Object? failed;
+      for (final id in [device.id, approver.id]) {
+        try {
+          await _end(connection, auth, id);
+        } catch (e) {
+          failed ??= e;
+        }
+      }
+      if (failed != null) throw failed;
+    });
   }
 
   Future<void> _signOutOthers() async {
@@ -190,6 +322,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
 
   Widget _device(KmDevice device) {
     final p = context.palette;
+    final approver = _devices?.where((other) => other.id == device.approvedBy).firstOrNull;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Row(
@@ -203,11 +336,25 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
                 spacing: 2,
                 children: [
                   Text(
-                    device.name,
+                    _name(device),
                     style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
                   ),
                   SheetText(context.t('kemlock.devices.lastSeen', {'when': _when(device.lastSeen)})),
-                  if (device.trusted) Text(context.t('kemlock.devices.trusted'), style: AppType.caption.copyWith(color: p.textSecondary)),
+                  if (device.trusted && (!device.current || _keyWorks))
+                    Text(context.t('kemlock.devices.trusted'), style: AppType.caption.copyWith(color: p.textSecondary)),
+                  if (device.approvedBy != null)
+                    SheetText(switch (approver) {
+                      null => context.t('kemlock.devices.approvedByGone'),
+                      KmDevice(current: true) => context.t('kemlock.devices.approvedByThis'),
+                      final other => context.t('kemlock.devices.approvedBy', {'name': _name(other)}),
+                    }),
+                  if (approver != null && !approver.current && !device.current)
+                    TextButton(
+                      key: ValueKey('sign-out-both-${device.id}'),
+                      style: TextButton.styleFrom(foregroundColor: p.error, padding: EdgeInsets.zero),
+                      onPressed: _busy ? null : () => _signOutBoth(device, approver),
+                      child: Text(context.t('kemlock.devices.signOutBoth')),
+                    ),
                 ],
               ),
             ),
@@ -225,6 +372,14 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     );
   }
 
+  /// The words for what stopped a step here. The account's own words for these speak of adding a first passkey.
+  String _errorText(Object error) => switch (error) {
+    KmAccountError(issue: KmAccountIssue.signInAgain) => context.t('kemlock.devices.requests.signInAgain'),
+    KmAccountError(issue: KmAccountIssue.proofNeeded) => context.t('kemlock.devices.requests.proofNeeded'),
+    KmAccountError(issue: KmAccountIssue.proofRefused) => context.t('kemlock.approval.problem.proofRefused'),
+    _ => accountProblemText(context, error),
+  };
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -240,10 +395,42 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
         children: [
           SheetText(context.t('kemlock.devices.body')),
           for (final pending in ref.watch(kemlockApprovalsProvider)) _request(pending),
+          if (_allowRequests case final allow?)
+            CheckRow(
+              value: allow,
+              onChanged: _busy ? null : (value) => unawaited(_setRequests(value)),
+              title: context.t('kemlock.devices.requests.allow'),
+              hint: context.t('kemlock.devices.requests.hint'),
+            ),
+          if (_ways case final ways?) ...[
+            FreshProofFields(
+              code: _code,
+              password: _password,
+              mode: _mode,
+              onMode: (mode) => setState(() => _mode = mode),
+              passwordAllowed: ways.password,
+              passkeyAllowed: ways.passkey,
+              enabled: !_busy,
+              onSend: _mailProof,
+              sent: _sent,
+              canSend: ways.mail,
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  key: const ValueKey('requests-allow-confirm'),
+                  onPressed: _busy || _typed.isEmpty ? null : () => unawaited(_applyRequests(true, typed: _typed)),
+                  child: Text(context.t('kemlock.devices.requests.confirm')),
+                ),
+                TextButton(onPressed: _busy ? null : () => setState(() => _ways = null), child: Text(context.t('changePw.cancel'))),
+              ],
+            ),
+          ],
           if (_error != null)
             AppAlert(
               severity: AlertSeverity.error,
-              child: Text(devices == null ? context.t('kemlock.devices.failed') : kemlockProblemText(context, _error!)),
+              child: Text(devices == null ? context.t('kemlock.devices.failed') : _errorText(_error!)),
             ),
           if (_notice case final notice?) AppAlert(severity: AlertSeverity.info, child: Text(notice)),
           if (_busy && devices == null) const LinearProgressIndicator(),
@@ -263,6 +450,8 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
                 child: Text(context.t('kemlock.devices.signOutOthers')),
               ),
             ),
+          if (mine != null && mine.trusted && !_keyWorks && !_busy)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.devices.trustDead'))),
           if (mine != null && mine.trusted)
             Align(
               alignment: AlignmentDirectional.centerStart,

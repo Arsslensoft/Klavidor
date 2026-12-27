@@ -16,9 +16,13 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/kem1.dart';
 import 'package:kemlock/crypto/account/kx1.dart';
+import 'package:kemlock/crypto/account/manifest.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/crypto/account/send.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
 import 'package:kemlock/crypto/attachment_format.dart';
@@ -29,17 +33,21 @@ import 'package:kemlock/features/spaces/space_members.dart';
 import 'package:kemlock/features/spaces/space_pending.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
+import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_dedup_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
+import 'package:kemlock/features/sync/kemlock/km_rotation.dart';
 import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_signed_writes.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_rotation_api.dart';
 
 import '../../../helpers/core_sources.dart';
 import '../../spaces/chain_kit.dart';
@@ -48,6 +56,7 @@ import '../../spaces/server_spaces_test.dart' show KmSpacePhone;
 import 'fake_dedup_server.dart';
 import 'fake_kemlock_accounts.dart';
 import 'fake_kemlock_server.dart';
+import 'km_phone_kit.dart' show KmMemoryValues;
 import 'km_sync_kit.dart';
 import 'openapi_checker.dart';
 
@@ -89,6 +98,24 @@ void _expectClean(OpenApiChecker checker, List<String> routes) {
   );
   return (signIn: signIn, api: api);
 }
+
+/// A server that answers each route of [answers] (`METHOD /path` under `/kem/v1`, from the JSON body) with what it
+/// gives, JSON or an [http.Response], and checks each exchange against the spec.
+http.Client _canned(Map<String, Object? Function(Map<String, Object?> body)> answers) => MockClient((request) async {
+  final route = '${request.method} ${request.url.path.replaceFirst('/kem/v1', '')}';
+  final answer = answers[route];
+  final body = request.body.isEmpty ? const <String, Object?>{} : jsonDecode(request.body) as Map<String, Object?>;
+  final out = answer == null
+      ? http.Response(
+          jsonEncode({'type': 'urn:kemlock:problem:not-found', 'title': 'not-found', 'status': 404}),
+          404,
+          headers: {'content-type': 'application/problem+json'},
+        )
+      : answer(body);
+  final response = out is http.Response ? out : http.Response(jsonEncode(out), 200, headers: {'content-type': 'application/json'});
+  OpenApiChecker.active?.exchange(request, response);
+  return response;
+});
 
 /// A path on the server, for the made-up exchanges of the checker's own tests.
 Uri _at(String path) => Uri.parse('https://kem.example.com/kem/v1$path');
@@ -259,6 +286,7 @@ void main() {
         'revisedAt': 3,
         'sealedKey': 's',
         'file': null,
+        'format': 1,
       };
       expect(_found('GET', '/sends/${send['id']}', headers: _secured, answer: send), isEmpty);
       expect(
@@ -545,11 +573,234 @@ void main() {
     });
   });
 
+  group('the vault key replacement routes against the spec', () {
+    late KmTestAccount owner;
+    late Uint8List master;
+
+    setUpAll(() async {
+      owner = await KmTestAccount.create(_userId);
+      master = await deriveMasterKey(_password, fakeSalt, runner: cheapArgon2);
+    });
+
+    KmAccount openAccount() => KmAccount(
+      accountId: _userId,
+      keyVersion: 1,
+      rootKey: owner.root,
+      kx1PrivateKey: owner.kx1.privateKey,
+      sig1PrivateKey: owner.sig1.privateKey,
+      kx1PublicKey: owner.kx1.publicKey,
+      sig1PublicKey: owner.sig1.publicKey,
+      opaqueEnrolled: true,
+    );
+
+    KmConnection connectionOver(http.Client client) => KmConnection(
+      api: KmApi(client),
+      server: _server,
+      session: KmSession(
+        userId: _userId,
+        deviceId: FakeKemlockServer.deviceId,
+        tokens: KmTokens(access: 'access', refresh: 'refresh', accessExpiresAt: 1 << 50, refreshExpiresAt: 1 << 50),
+      ),
+      save: (_) async {},
+    );
+
+    Map<String, Object?> config(List<String> features) => {
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'serverId': '00000000-0000-4000-8000-0000000000f1',
+      'domain': 'kem.example.com',
+      'version': '1.0.0',
+      'license': 'AGPL-3.0-only',
+      'setup': 'done',
+      'signupsAllowed': false,
+      'sourceUrl': 'https://example.com/source',
+      'features': features,
+      'vaults': <Object?>[],
+    };
+
+    const profile = {
+      'userId': _userId,
+      'email': _email,
+      'allowDeviceRequests': true,
+      'allowWebVault': true,
+      'authProtocolVersion': 1,
+      'canSetFirstPassword': false,
+      'hasPassword': true,
+      'mail': true,
+      'opaqueEpoch': 1,
+      'secretKeyVersion': 0,
+      'sso': false,
+      'twoStep': false,
+    };
+
+    Map<String, Object?> keys() => {
+      ...owner.material(wrappedRoot: Uint8List(92)),
+      'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+    };
+
+    test('a replacement is given up once, then made, and the previous keys are deleted', () async {
+      final checker = _checkerOn(null)..requireProof = false;
+      final account = openAccount();
+      final session = account.openSession();
+      final crypto = account.itemCrypto(session);
+      final sealed = await crypto.sealItem(
+        itemId: _itemA,
+        revision: 1,
+        kind: 'login',
+        plaintext: Uint8List.fromList(utf8.encode('{"name":"a"}')),
+      );
+      final item = KmWireItem(
+        id: _itemA,
+        owner: crypto.owner.toWire(),
+        kind: 'login',
+        format: 'kem1',
+        revision: 1,
+        keyVersion: 1,
+        deleted: false,
+        ciphertext: sealed.ciphertext,
+        itemKey: sealed.itemKey,
+      ).toJson();
+      final signed = await crypto.signManifest(
+        Manifest(
+          owner: crypto.owner,
+          counter: 1,
+          entries: [ManifestEntry.forItem(itemId: uuidBytes(_itemA), revision: 1, ciphertext: sealed.ciphertext)],
+        ),
+      );
+      session.dispose();
+      final manifest = {
+        'counter': 1,
+        'manifest': b64urlEncode(signed.bytes),
+        'owner': 'user:$_userId',
+        'signature': b64urlEncode(signed.signature),
+        'signer': _userId,
+        'storedAt': '2026-01-01T00:00:00Z',
+      };
+
+      final client = _canned({
+        'GET /config': (_) => config(['rotation-2']),
+        'GET /account/rotation': (_) => {
+          'keyVersion': 1,
+          'hasPassword': true,
+          'publicBundle': b64urlEncode(account.publicBundle.bytes),
+          'kit': null,
+          'passkeys': <Object?>[],
+          'deviceCopies': <Object?>[],
+          'emergency': <Object?>[],
+          'asContact': <Object?>[],
+          'recovery': <Object?>[],
+          'sends': <Object?>[],
+          'items': {'count': 1},
+          'spaces': 0,
+          'unchainedSpaces': <Object?>[],
+          'conflicts': 0,
+          'replicas': <Object?>[],
+        },
+        'GET /account/profile': (_) => profile,
+        'GET /account/keys': (_) => keys(),
+        'GET /owners/user:$_userId/signed-writes': (_) => {'required': false},
+        'GET /sync': (_) => {
+          'items': [item],
+          'cursor': 'c1',
+          'more': false,
+          'siblings': <Object?>[],
+        },
+        'GET /sends': (_) => <Object?>[],
+        'GET /spaces': (_) => <Object?>[],
+        'GET /manifests/user:$_userId': (_) => manifest,
+        'PUT /manifests/user:$_userId': (_) => manifest,
+        'POST /auth/prelogin': (_) => {
+          'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+          'authProtocolVersion': 1,
+          'opaqueEpoch': 1,
+          'oprfSuite': 1,
+          'secretKeyVersion': 0,
+        },
+        'POST /auth/opaque/start': (_) => {
+          'response': b64urlEncode(FakeKmOpaque.response(FakeKmOpaque.record(master))),
+          'loginState': 'LS',
+        },
+        'PUT /account/rotation/items': (_) => {'staged': 1},
+        'DELETE /account/rotation': (_) => http.Response('', 204),
+        'POST /account/rotation': (_) => {
+          'keyVersion': 2,
+          'pendingReplicas': <Object?>[],
+          'tokens': {
+            'accessToken': 'new-access',
+            'refreshToken': 'new-refresh',
+            'tokenType': 'DPoP',
+            'expiresIn': 600,
+            'refreshExpiresIn': 86400,
+            'userId': _userId,
+            'deviceId': FakeKemlockServer.deviceId,
+            'admin': false,
+          },
+        },
+        'DELETE /account/rotation/previous-keys': (_) => http.Response('', 204),
+      });
+
+      final values = KmMemoryValues();
+      await values.save(keyKemlockAccount, account.toJson());
+      final connection = connectionOver(client);
+      final changes = KmAccountChanges(connection: connection, opaque: FakeKmOpaque(), argon2: cheapArgon2);
+      final rotation = KmRotation(
+        connection: connection,
+        values: values,
+        changes: changes,
+        spaceSync: (space, account) => throw StateError('the account has no space'),
+      );
+      var keepsTheKit = false;
+      KmRotationPrompts prompts() => KmRotationPrompts(proof: (_) async => null, confirmSaved: (_) async => keepsTheKit);
+
+      await expectLater(
+        rotation.rotate(const KmRotationRequest(password: _password), prompts()),
+        throwsA(isA<KmRotationError>().having((e) => e.issue, 'issue', KmRotationIssue.cancelled)),
+      );
+      keepsTheKit = true;
+      final result = await rotation.rotate(const KmRotationRequest(password: _password), prompts());
+      expect(result.stage, KmRotationStage.done);
+      await KmRotationApi(connection).deletePreviousKeys((await changes.proveCurrent(await changes.profile(), _password)).body);
+
+      _expectClean(checker, [
+        'GET /kem/v1/account/rotation',
+        'PUT /kem/v1/account/rotation/items',
+        'DELETE /kem/v1/account/rotation',
+        'POST /kem/v1/account/rotation',
+        'DELETE /kem/v1/account/rotation/previous-keys',
+      ]);
+    });
+
+    test('the copy of the Secret Key is stored, and signed writes are asked about and required', () async {
+      final checker = _checkerOn(null)..requireProof = false;
+      final client = _canned({
+        'GET /config': (_) => config(['secret-key']),
+        'GET /account/keys': (_) => keys(),
+        'PUT /account/secret-key': (_) => http.Response('', 204),
+        'GET /owners/user:$_userId/signed-writes': (_) => {'required': false},
+        'PUT /owners/user:$_userId/signed-writes': (_) => http.Response('', 204),
+      });
+      final connection = connectionOver(client);
+      final changes = KmAccountChanges(connection: connection, opaque: FakeKmOpaque(), argon2: cheapArgon2);
+
+      await changes.saveSecretKeyCopy(openAccount(), KmSecretKeyV2.generate());
+      expect(await kmReadSignedWrites(connection, _server, 'user:$_userId'), isFalse);
+      await kmRequireSignedWrites(connection, _server, 'user:$_userId');
+
+      _expectClean(checker, [
+        'PUT /kem/v1/account/secret-key',
+        'GET /kem/v1/owners/{owner}/signed-writes',
+        'PUT /kem/v1/owners/{owner}/signed-writes',
+      ]);
+    });
+  });
+
   group('the Send routes against the spec', () {
     test('a text Send is made, read, changed, opened and deleted, and a file Send is uploaded and downloaded', () async {
       final checker = _checkerOn(null)..requireProof = false;
       final now = DateTime.utc(2030, 1, 1);
       final server = FakeKemlockServer()..checkTokens = false;
+      // A server with `send-2` names each Send's format, as the spec requires
+      server.features = [...server.features, 'send-2'];
       server.sends.clock = () => now;
       final token = server.issueTokens('jkt')['accessToken']! as String;
       final sends = KmSendsApi(KmApi(server.client));
@@ -852,6 +1103,14 @@ void main() {
       ('POST', '/auth/passkey/verify', 'km_auth_api.dart, KmAuthApi.passkeyVerify'),
       ('GET', '/account/passkeys', 'km_auth_api.dart, KmAuthApi.accountPasskeys'),
       ('PUT', '/account/passkeys/{}/prf', 'km_auth_api.dart, KmAuthApi.setPasskeyPrf'),
+      ('PUT', '/account/secret-key', 'km_auth_api.dart, KmAuthApi.setSecretKeyCopy'),
+      ('GET', '/account/rotation', 'km_rotation_api.dart, KmRotationApi.plan'),
+      ('POST', '/account/rotation', 'km_rotation_api.dart, KmRotationApi.install'),
+      ('DELETE', '/account/rotation', 'km_rotation_api.dart, KmRotationApi.abandon'),
+      ('PUT', '/account/rotation/items', 'km_rotation_api.dart, KmRotationApi.stage'),
+      ('DELETE', '/account/rotation/previous-keys', 'km_rotation_api.dart, KmRotationApi.deletePreviousKeys'),
+      ('GET', '/owners/{}/signed-writes', 'km_signed_writes.dart, kmReadSignedWrites'),
+      ('PUT', '/owners/{}/signed-writes', 'km_signed_writes.dart, kmRequireSignedWrites'),
       ('POST', '/auth/sso/start', 'km_auth_api.dart, KmAuthApi.ssoStart'),
       ('POST', '/auth/sso/finish', 'km_auth_api.dart, KmAuthApi.ssoFinish'),
       ('POST', '/auth/device/request', 'km_auth_api.dart, KmAuthApi.approvalRequest'),

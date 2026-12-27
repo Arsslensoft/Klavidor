@@ -19,6 +19,8 @@ class SecretKeyEntryFields extends StatelessWidget {
     required this.onScanning,
     required this.onScan,
     this.onSubmit,
+    this.label,
+    this.helper,
   });
 
   final TextEditingController controller;
@@ -31,6 +33,10 @@ class SecretKeyEntryFields extends StatelessWidget {
   /// A QR the camera read.
   final ValueChanged<String> onScan;
   final VoidCallback? onSubmit;
+
+  /// What the field is called and what helps to fill it, when the usual words don't fit.
+  final String? label;
+  final String? helper;
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +63,11 @@ class SecretKeyEntryFields extends StatelessWidget {
           child: accountField(
             context,
             controller: controller,
-            label: context.t('kemlock.acct.secretKey.field'),
-            helper: context.t('kemlock.acct.secretKey.fieldHelper'),
+            label: label ?? context.t('kemlock.acct.secretKey.field'),
+            helper: helper ?? context.t('kemlock.acct.secretKey.fieldHelper'),
+            // The text of a whole Emergency Sheet may be pasted, whose lines a one-line field would run together
+            maxLines: 4,
+            keyboard: TextInputType.visiblePassword,
             enabled: enabled,
             mono: true,
             secret: true,

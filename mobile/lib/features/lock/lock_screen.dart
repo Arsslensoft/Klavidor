@@ -310,6 +310,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   /// zero, so a watcher sees what an open of the vault on screen does.
   void _open(VaultSession session, UnlockFailures failures) {
     if (!mounted) return;
+    ref.read(droppedBiometricsProvider).remove(_vaultId);
     setState(() => _phase = _Phase.open);
     final controller = ref.read(vaultControllerProvider.notifier);
     final phone = _vaultId == null;
@@ -318,19 +319,22 @@ class _LockScreenState extends ConsumerState<LockScreen> {
 
   /// The biometric prompt, then the vault it opens; null when nothing
   /// opened. When biometric unlock went away, because biometrics changed or
-  /// because the phone has none the hardware key can use and the old entry
-  /// was deleted, says why, once, and asks for the password.
+  /// because the entry an earlier version wrote was deleted, says why, once,
+  /// and asks for the password.
   Future<VaultSession?> _runQuick() async {
     final reason = context.t('unlock.passkey.useBiometric');
     final invalidated = context.t('unlock.biometric.invalidated');
     final unsupported = context.t('unlock.biometric.unsupported');
+    final passwordNeeded = context.t('unlock.biometric.passwordNeeded');
     final result = await _store.unlockWithBiometrics(reason, ref.read(biometricsProvider));
     switch (result.outcome) {
       case BiometricOutcome.invalidated:
         _biometricsGone(invalidated);
       case BiometricOutcome.unsupported:
         _biometricsGone(unsupported);
-      case BiometricOutcome.opened || BiometricOutcome.moved || BiometricOutcome.fellBack || BiometricOutcome.cancelled:
+      case BiometricOutcome.passwordNeeded:
+        _biometricsGone(passwordNeeded);
+      case BiometricOutcome.opened || BiometricOutcome.cancelled:
         break;
     }
     return result.session;
@@ -520,10 +524,15 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _Phase.idle || _Phase.key => null,
     };
 
+    final olderVaults = ref.read(olderVaultsProvider);
+    final dropped = ref.read(droppedBiometricsProvider);
+    final shownNotice = _notice ?? (dropped.contains(_vaultId) ? context.t('unlock.biometric.passwordNeeded') : null);
+
     // Whether something is said over the password field, which would push it down
     final noticed =
         _quickError != null ||
-        _notice != null ||
+        shownNotice != null ||
+        olderVaults.isNotEmpty ||
         ref.watch(mailFrontProvider) != null ||
         sharedItemWaits(ref) ||
         credentialExchangeWaits(ref) ||
@@ -591,10 +600,20 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       closeLabel: context.t('passkey.close'),
                       child: Text(quickError),
                     ),
-                  if (_notice case final notice?)
+                  if (olderVaults.isNotEmpty)
+                    AppAlert(
+                      severity: AlertSeverity.warning,
+                      onClose: () => setState(olderVaults.clear),
+                      closeLabel: context.t('passkey.close'),
+                      child: Text(context.t('lock.olderVaults')),
+                    ),
+                  if (shownNotice case final notice?)
                     AppAlert(
                       severity: AlertSeverity.info,
-                      onClose: () => setState(() => _notice = null),
+                      onClose: () => setState(() {
+                        dropped.remove(_vaultId);
+                        _notice = null;
+                      }),
                       closeLabel: context.t('passkey.close'),
                       child: Text(notice),
                     ),
