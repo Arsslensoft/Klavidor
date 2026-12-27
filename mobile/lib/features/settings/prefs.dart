@@ -66,6 +66,8 @@ class Prefs {
     this.keyReminders = false,
     this.keyRemindersOffered = false,
     this.askBeforeSecret = false,
+    this.callVerify = false,
+    this.callVerifyInstant = false,
     this.vaultSort = VaultSort.name,
     this.extra = const {},
   });
@@ -99,6 +101,8 @@ class Prefs {
     keyReminders: asBool(json['keyReminders']) ?? defaults.keyReminders,
     keyRemindersOffered: asBool(json['keyRemindersOffered']) ?? defaults.keyRemindersOffered,
     askBeforeSecret: asBool(json['askBeforeSecret']) ?? defaults.askBeforeSecret,
+    callVerify: asBool(json['callVerify']) ?? defaults.callVerify,
+    callVerifyInstant: asBool(json['callVerifyInstant']) ?? defaults.callVerifyInstant,
     extra: extraKeys(json, _known),
   );
 
@@ -142,6 +146,8 @@ class Prefs {
     'keyReminders',
     'keyRemindersOffered',
     'askBeforeSecret',
+    'callVerify',
+    'callVerifyInstant',
     'vaultSort',
   };
 
@@ -243,6 +249,14 @@ class Prefs {
   /// until the person turns it on; turning it off asks too.
   final bool askBeforeSecret;
 
+  /// Publish this vault's Safe Codes to the phone's Call Verify widget,
+  /// Control Center control and Quick Settings tile via an isolated sealed copy.
+  final bool callVerify;
+
+  /// Allow tapping the Call Verify widget to reveal codes in place while the
+  /// phone is unlocked (without an extra biometric prompt). Off by default.
+  final bool callVerifyInstant;
+
   /// How the Vault tab orders its items.
   final VaultSort vaultSort;
 
@@ -275,6 +289,8 @@ class Prefs {
     if (keyReminders) 'keyReminders': true,
     if (keyRemindersOffered) 'keyRemindersOffered': true,
     if (askBeforeSecret) 'askBeforeSecret': true,
+    if (callVerify) 'callVerify': true,
+    if (callVerifyInstant) 'callVerifyInstant': true,
     if (vaultSort != VaultSort.name) 'vaultSort': vaultSort.name,
     ...extra,
   };
@@ -303,6 +319,8 @@ class Prefs {
     bool? keyReminders,
     bool? keyRemindersOffered,
     bool? askBeforeSecret,
+    bool? callVerify,
+    bool? callVerifyInstant,
     VaultSort? vaultSort,
   }) => Prefs(
     clearClipboard: clearClipboard ?? this.clearClipboard,
@@ -327,6 +345,8 @@ class Prefs {
     keyReminders: keyReminders ?? this.keyReminders,
     keyRemindersOffered: keyRemindersOffered ?? this.keyRemindersOffered,
     askBeforeSecret: askBeforeSecret ?? this.askBeforeSecret,
+    callVerify: callVerify ?? this.callVerify,
+    callVerifyInstant: callVerifyInstant ?? this.callVerifyInstant,
     vaultSort: vaultSort ?? this.vaultSort,
     extra: extra,
   );
@@ -358,6 +378,8 @@ class Prefs {
     keyReminders,
     keyRemindersOffered,
     askBeforeSecret,
+    callVerify,
+    callVerifyInstant,
     vaultSort,
   ]);
 

@@ -26,6 +26,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
@@ -78,6 +79,7 @@ class ExportableVault {
     required this.cards,
     required this.identities,
     required this.files,
+    required this.safeCodes,
     required this.blocked,
     required this.unknown,
   });
@@ -113,6 +115,7 @@ class ExportableVault {
       cards: codesOnly ? const [] : keep<PaymentCard>(vault.cards, (item) => item.spaceId),
       identities: codesOnly ? const [] : keep<Identity>(vault.identities, (item) => item.spaceId),
       files: codesOnly ? const [] : keep<VaultFile>(vault.files, (item) => item.spaceId),
+      safeCodes: codesOnly ? const [] : keep<SafeCode>(vault.safeCodes, (item) => item.spaceId),
       blocked: blocked,
       unknown: unknown,
     );
@@ -127,6 +130,7 @@ class ExportableVault {
   final List<PaymentCard> cards;
   final List<Identity> identities;
   final List<VaultFile> files;
+  final List<SafeCode> safeCodes;
 
   /// How many items of each space whose policy forbids export were left out, by the space's name.
   final Map<String, int> blocked;

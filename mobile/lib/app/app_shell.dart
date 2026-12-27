@@ -12,15 +12,20 @@ import '../features/import/import_sheet.dart';
 import '../features/keys/key_reminders.dart';
 import '../features/lock/enable_biometric_sheet.dart';
 import '../features/lock/replace_key_sheet.dart';
+import '../features/safe_codes/safe_code_edit_sheet.dart';
+import '../features/safe_codes/safe_code_otp.dart';
+import '../features/safe_codes/safe_code_sheet.dart';
 import '../features/security/change_password_requests.dart';
 import '../features/security/list_hits.dart';
 import '../features/security/report_settings.dart';
 import '../features/security/security_report.dart';
 import '../features/sends/received_send_sheet.dart';
+import '../features/settings/prefs.dart';
 import '../features/share/share_flow.dart';
 import '../features/vault/add_to_vault_sheet.dart';
 import '../features/vault/shown_filter.dart';
 import '../i18n/messages.dart';
+import '../platform/call_verify.dart';
 import '../platform/credential_exchange.dart';
 import '../platform/network.dart';
 import '../platform/send_links.dart';
@@ -100,7 +105,27 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (link == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final pending = mounted ? ref.read(pendingSetupLinkProvider.notifier).take() : null;
-        if (pending != null) unawaited(showAddAccountSheet(context, link: pending));
+        if (pending == null) return;
+        if (parseSafeCodeUri(pending) case final safeCode?) {
+          unawaited(showSafeCodeEditSheet(context, imported: safeCode));
+        } else {
+          unawaited(showAddAccountSheet(context, link: pending));
+        }
+      });
+    }, fireImmediately: true);
+    // A Call Verify widget / Control Center / Quick Settings tap that opened the app.
+    ref.listenManual(pendingCallVerifyCodeProvider, (_, codeId) {
+      if (codeId == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final pending = mounted ? ref.read(pendingCallVerifyCodeProvider.notifier).take() : null;
+        if (pending == null) return;
+        final vaultState = ref.read(vaultControllerProvider);
+        if (vaultState.vault.hidden || !ref.read(prefsProvider).callVerify) return;
+        final codes = vaultState.safeCodes;
+        if (codes.isEmpty) return;
+        final match = pending == '__any__' ? codes.first : codes.where((c) => c.id == pending).firstOrNull;
+        if (match == null) return;
+        unawaited(showSafeCodeSheet(context, match));
       });
     }, fireImmediately: true);
     // A Send link another app shared: it opens the Send, with no account (plan add-sends, design 9).

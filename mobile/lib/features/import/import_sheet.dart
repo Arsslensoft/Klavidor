@@ -533,6 +533,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         cards: itemised ? planCards(preview, vault.allCards).adds : newCards(preview, vault.allCards),
         identities: newIdentities(preview, vault.allIdentities),
         files: newFiles(preview, vault.allFiles),
+        safeCodes: newSafeCodes(preview, vault.allSafeCodes),
       );
       if (mounted) navigator.pop();
     } catch (_) {
@@ -556,6 +557,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         ...preview.cards,
         ...preview.identities,
         ...preview.files,
+        ...preview.safeCodes,
       ])
         if (item.spaceId case final space? when space.isNotEmpty) space,
     ];
@@ -592,13 +594,16 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               newNotes(preview, vault.allNotes).length +
               newPasskeys(preview, vault.allPasskeys).length;
     // The logins, cards, identities and files the review counts together
-    final others = preview == null ? 0 : preview.logins.length + preview.cards.length + preview.identities.length + preview.files.length;
+    final others = preview == null
+        ? 0
+        : preview.logins.length + preview.cards.length + preview.identities.length + preview.files.length + preview.safeCodes.length;
     final addedOthers = preview == null
         ? 0
         : newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: mode, sites: sites).length +
               newCards(preview, vault.allCards).length +
               newIdentities(preview, vault.allIdentities).length +
-              newFiles(preview, vault.allFiles).length;
+              newFiles(preview, vault.allFiles).length +
+              newSafeCodes(preview, vault.allSafeCodes).length;
     final awayItems = preview == null ? 0 : _awayItems(preview);
     // What a file of contacts, on-key accounts or logins alone adds, which is reason enough to import it.
     final addedAll =

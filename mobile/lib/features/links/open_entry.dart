@@ -17,6 +17,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_entry.dart';
 import '../../models/vault_file.dart';
@@ -32,6 +33,7 @@ import '../identities/identity_sheet.dart';
 import '../keys/key_sheet.dart';
 import '../logins/login_sheet.dart';
 import '../passkeys/passkey_sheet.dart';
+import '../safe_codes/safe_code_sheet.dart';
 import 'link_view.dart';
 
 /// Opens [entry]: its sheet over the one this is called from, or its page after the sheets are closed.
@@ -43,6 +45,8 @@ Future<void> openLinkedEntry(BuildContext context, WidgetRef ref, VaultEntry<Obj
       await showCardSheet(context, card);
     case final Identity identity:
       await showIdentitySheet(context, identity);
+    case final SafeCode safeCode:
+      await showSafeCodeSheet(context, safeCode);
     case final Passkey passkey:
       await showPasskeySheet(context, passkey);
     case final VaultKey key:

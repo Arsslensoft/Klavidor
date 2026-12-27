@@ -14,6 +14,7 @@ import 'features/mail/request_route.dart';
 import 'features/settings/auto_lock.dart';
 import 'features/settings/prefs.dart';
 import 'i18n/messages.dart';
+import 'platform/call_verify.dart';
 import 'platform/setup_links.dart';
 import 'router.dart';
 import 'ui/ui.dart';
@@ -32,6 +33,8 @@ class KemlockApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Set-up links are caught from the start, even while the vault is locked; the shell shows them.
     ref.listen(pendingSetupLinkProvider, (_, _) {});
+    // Widget / Control Center / Quick Settings taps wait while the vault is locked; the shell opens the Safe Code.
+    ref.listen(pendingCallVerifyCodeProvider, (_, _) {});
     // So is another app's export on iOS 26: its token waits for a vault, and nothing of it is read before.
     ref.listen(pendingCredentialExchangeProvider, (_, _) {});
     // Android's export requests wait the same way, and Klavidor is listed as an export source once export is on.

@@ -29,6 +29,7 @@ Map<String, VaultItemMeta> vaultItemMeta(VaultState state) {
     for (final login in state.logins) login.id: of(login, login.tags),
     for (final card in state.cards) card.id: of(card, card.tags),
     for (final identity in state.identities) identity.id: of(identity, identity.tags),
+    for (final safeCode in state.safeCodes) safeCode.id: of(safeCode, safeCode.tags),
     for (final key in state.keys) key.id: of(key, key.tags),
     for (final note in state.notes) note.id: of(note, note.tags),
     for (final file in state.files) file.id: of(file, file.tags),

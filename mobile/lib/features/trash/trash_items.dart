@@ -17,6 +17,7 @@ IconData _iconOf(TrashKind kind) => switch (kind) {
   TrashKind.file => Icons.insert_drive_file_outlined,
   TrashKind.passkey => Icons.fingerprint_rounded,
   TrashKind.code => Icons.timer_outlined,
+  TrashKind.safeCode => Icons.verified_user_outlined,
 };
 
 /// One item in the Trash, as the page lists it.

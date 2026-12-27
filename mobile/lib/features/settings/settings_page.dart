@@ -38,6 +38,7 @@ import '../lock/unlock_attempts.dart';
 import '../lock/unlock_method_sheet.dart';
 import '../mail/mail_apps_group.dart';
 import '../recovery/recovery_kit_sheet.dart';
+import '../safe_codes/call_verify_settings_sheet.dart';
 import '../security/report_settings.dart';
 import '../security/security_page.dart';
 import '../security_keys/security_key_sheet.dart';
@@ -271,6 +272,13 @@ class SettingsPage extends ConsumerWidget {
                 !hidden && (prefs.autofill || prefs.passwords || prefs.passkeys || prefs.autofillCards || prefs.autofillIdentities),
               ),
               onTap: () => unawaited(showAutofillSheet(context)),
+            ),
+            GroupRow(
+              icon: const Icon(Icons.verified_user_outlined),
+              primary: context.t('settings.callVerify'),
+              secondary: context.t('settings.callVerify.hint'),
+              value: onOff(!hidden && prefs.callVerify),
+              onTap: () => unawaited(showCallVerifySettingsSheet(context)),
             ),
             _AutoLockRow(minutes: prefs.autoLockMinutes),
             GroupRow(

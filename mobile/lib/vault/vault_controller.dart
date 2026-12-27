@@ -62,12 +62,14 @@ import '../models/login.dart';
 import '../models/otp_account.dart';
 import '../models/passkey.dart';
 import '../models/payment_card.dart';
+import '../models/safe_code.dart';
 import '../models/secure_note.dart';
 import '../models/vault_entry.dart';
 import '../models/vault_file.dart';
 import '../models/vault_key.dart';
 import '../models/website_rule.dart';
 import '../platform/autofill.dart';
+import '../platform/call_verify.dart';
 import '../platform/credential_exchange.dart';
 import '../platform/device_keys.dart';
 import '../platform/push.dart';
@@ -147,6 +149,7 @@ class VaultState {
     List<PaymentCard> cards = const [],
     List<Identity> identities = const [],
     List<VaultFile> files = const [],
+    List<SafeCode> safeCodes = const [],
     this.reportSettings = const [],
     this.generated = const [],
     required this.vault,
@@ -165,7 +168,8 @@ class VaultState {
        allLogins = logins,
        allCards = cards,
        allIdentities = identities,
-       allFiles = files;
+       allFiles = files,
+       allSafeCodes = safeCodes;
 
   final VaultPhase phase;
 
@@ -206,6 +210,9 @@ class VaultState {
   /// Every File item, each holding one attached file, those in the Trash too.
   final List<VaultFile> allFiles;
 
+  /// Every Safe Code (shared rotating call-verification code), those in the Trash too.
+  final List<SafeCode> allSafeCodes;
+
   // What the screens read: the live items, the same list object as the one held while nothing is in the Trash.
 
   /// The vault's code accounts outside the Trash.
@@ -241,6 +248,9 @@ class VaultState {
   /// The vault's File items outside the Trash.
   List<VaultFile> get files => _live(allFiles);
 
+  /// The vault's Safe Codes outside the Trash.
+  List<SafeCode> get safeCodes => _live(allSafeCodes);
+
   /// The items in the Trash, and what can be done to them (`trash.dart` of Klavidor-core).
   TrashLists get trash => TrashLists(
     logins: allLogins,
@@ -250,6 +260,7 @@ class VaultState {
     keys: allKeys,
     passkeys: allPasskeys,
     files: allFiles,
+    safeCodes: allSafeCodes,
     accounts: allAccounts,
     backupServices: allBackupServices,
     contacts: allContacts,
@@ -304,6 +315,7 @@ class VaultState {
     cards: allCards,
     identities: allIdentities,
     files: allFiles,
+    safeCodes: allSafeCodes,
     settings: reportSettings,
   );
 
@@ -320,6 +332,7 @@ class VaultState {
     cards: cards,
     identities: identities,
     files: files,
+    safeCodes: safeCodes,
     settings: reportSettings,
   );
 
@@ -338,6 +351,7 @@ class VaultState {
     List<PaymentCard>? cards,
     List<Identity>? identities,
     List<VaultFile>? files,
+    List<SafeCode>? safeCodes,
     List<ReportSettings>? reportSettings,
     List<GeneratedPassword>? generated,
     VaultInfo? vault,
@@ -360,6 +374,7 @@ class VaultState {
     cards: cards ?? allCards,
     identities: identities ?? allIdentities,
     files: files ?? allFiles,
+    safeCodes: safeCodes ?? allSafeCodes,
     reportSettings: reportSettings ?? this.reportSettings,
     generated: generated ?? this.generated,
     vault: vault ?? this.vault,
@@ -414,6 +429,7 @@ class VaultController extends Notifier<VaultState> {
     if (!setUp && defaultTargetPlatform == TargetPlatform.iOS) {
       unawaited(ref.read(unlockKeysProvider).deleteAll().catchError((Object _) {}));
       unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
+      unawaited(ref.read(callVerifyPlatformProvider).removeAll().catchError((Object _) {}));
     }
     // Key reminders follow the keys, the cards and the identity documents: scheduled again whenever a vault opens and whenever
     // they change, by hand, by an import or by sync, since nothing can be read once it is locked
@@ -486,6 +502,7 @@ class VaultController extends Notifier<VaultState> {
       final cards = await _store.loadCards(session);
       final identities = await _store.loadIdentities(session);
       final files = await _store.loadFiles(session);
+      final safeCodes = await _store.loadSafeCodes(session);
       // A change of ids that was stopped before it reached every list, finished once the vault is open
       unfinished = await _store.loadEncryptedValue(keyPendingRenames, session).then<Object?>((value) => value, onError: (Object _) => null);
       // A vault written before the settings item has none: the defaults stand until a setting changes
@@ -516,6 +533,7 @@ class VaultController extends Notifier<VaultState> {
         cards: cards,
         identities: identities,
         files: files,
+        safeCodes: safeCodes,
         reportSettings: reportSettings,
         generated: generated,
         vault: vault,
@@ -737,6 +755,7 @@ class VaultController extends Notifier<VaultState> {
       _attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
       _attempt(() => ref.read(keyRemindersProvider).cancelAll()),
       _attempt(() => ref.read(autofillPlatformProvider).removeAll()),
+      _attempt(() => ref.read(callVerifyPlatformProvider).removeAll()),
       _attempt(() => ref.read(pushTokensProvider).stop()),
       _attempt(_clearExports),
       _attempt(() => ref.read(attachmentStoreProvider).deleteAll()),
@@ -882,6 +901,7 @@ class VaultController extends Notifier<VaultState> {
       attempt(() => ref.read(attachmentStoreProvider).deleteVault(id)),
       if (anyLeft) ...[
         attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
+        attempt(() => ref.read(callVerifyPlatformProvider).removeVault(id)),
         attemptKey(() => deviceKeys.delete(kmDeviceKeyTag(id))),
         if (accountId != null)
           // Core keeps the trusted-device key under one of two tags, and both go
@@ -889,6 +909,7 @@ class VaultController extends Notifier<VaultState> {
       ] else ...[
         attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
         attempt(() => ref.read(autofillPlatformProvider).removeAll()),
+        attempt(() => ref.read(callVerifyPlatformProvider).removeAll()),
         attemptKey(() => deviceKeys.deleteAll()),
         attempt(() => ref.read(pushTokensProvider).stop()),
         attempt(_clearExports),
@@ -1150,6 +1171,7 @@ class VaultController extends Notifier<VaultState> {
     List<PaymentCard> cards = const [],
     List<Identity> identities = const [],
     List<VaultFile> files = const [],
+    List<SafeCode> safeCodes = const [],
   }) async {
     final session = state.session;
     if (session == null) return;
@@ -1206,6 +1228,11 @@ class VaultController extends Notifier<VaultState> {
       await _addAll(_files, [
         for (final item in files)
           if (heldFiles.add(item.id)) item,
+      ], session);
+      final heldSafeCodes = {for (final code in liveItems(state.allSafeCodes)) code.id};
+      await _addAll(_safeCodes, [
+        for (final code in safeCodes)
+          if (heldSafeCodes.add(code.id)) code,
       ], session);
       // What the import put into another space than it was in changed owner
       await giveNewIds([
@@ -1577,6 +1604,41 @@ class VaultController extends Notifier<VaultState> {
 
   /// Removes an identity, with Undo in the toast for a few seconds.
   Future<void> deleteIdentity(Identity identity) => _trashItem(_identities, identity);
+
+  late final _safeCodes = _ItemList<SafeCode>(
+    read: (state) => state.allSafeCodes,
+    write: (state, safeCodes) => state.copyWith(safeCodes: safeCodes),
+    save: (safeCodes, session) => _store.saveSafeCodes(safeCodes, session),
+    name: (code) => code.name,
+    messages: const _ItemMessages(
+      added: 'vault.snack.safeCodeAdded',
+      addFailed: 'vault.snack.safeCodeAddFailed',
+      updateFailed: 'vault.snack.safeCodeUpdateFailed',
+      removed: 'vault.snack.safeCodeRemoved',
+      removeFailed: 'vault.snack.safeCodeRemoveFailed',
+    ),
+  );
+
+  /// Adds a new Safe Code, as of now; true once it is saved.
+  Future<bool> addSafeCode(SafeCode code, {CollectionPick? collection}) => _addItem(
+    _safeCodes,
+    code.copyWith(addedAt: _now, updatedAt: unset),
+    collection: collection,
+  );
+
+  /// Saves an edited Safe Code; on failure the list goes back as it was, and false.
+  Future<bool> updateSafeCode(SafeCode code, {SafeCode? from, SafeCode? opened, CollectionPick? collection}) =>
+      _updateItem(_safeCodes, code, from: from, opened: opened, collection: collection);
+
+  /// Replaces a Safe Code's shared secret immediately and records [SafeCode.rotatedAt].
+  Future<bool> rotateSafeCode(SafeCode code, String newSecret) => _updateItem(
+    _safeCodes,
+    code.copyWith(secret: newSecret, rotatedAt: _now),
+    from: code,
+  );
+
+  /// Moves a Safe Code to the Trash, with Undo in the toast for a few seconds.
+  Future<void> deleteSafeCode(SafeCode code) => _trashItem(_safeCodes, code);
 
   late final _settings = _ItemList<ReportSettings>(
     read: (state) => state.reportSettings,
@@ -2407,7 +2469,7 @@ class VaultController extends Notifier<VaultState> {
       _lostItem(lost) != null &&
       switch (lost) {
         OtpAccount() || BackupService() || KeyAccount() => true,
-        Login() || SecureNote() || PaymentCard() || Identity() || Contact() || VaultFile() || VaultKey() || Passkey() => true,
+        Login() || SecureNote() || PaymentCard() || Identity() || Contact() || VaultFile() || SafeCode() || VaultKey() || Passkey() => true,
         _ => false,
       };
 
@@ -2427,6 +2489,7 @@ class VaultController extends Notifier<VaultState> {
       final Identity identity => _updateItem(_identities, identity.inSpace(space)),
       final Contact contact => _updateItem(_contacts, contact.inSpace(space)),
       final VaultFile file => _updateItem(_files, file.inSpace(space)),
+      final SafeCode code => _updateItem(_safeCodes, code.inSpace(space)),
       final VaultKey key => _updateItem(_keys, key.inSpace(space)),
       final Passkey passkey => _updateItem(_passkeys, passkey.inSpace(space)),
       _ => Future.value(false),
@@ -2544,6 +2607,7 @@ class VaultController extends Notifier<VaultState> {
       ...lists.keys,
       ...lists.passkeys,
       ...lists.files,
+      ...lists.safeCodes,
       ...lists.accounts,
       ...lists.backupServices,
       ...lists.contacts,
@@ -3031,6 +3095,7 @@ class VaultController extends Notifier<VaultState> {
       cards: lists.cards,
       identities: lists.identities,
       files: [for (final item in lists.files) ids.contains(item.id) ? item.copyWith(file: own(item.id, item.file)) : item],
+      safeCodes: lists.safeCodes,
       settings: lists.settings,
     );
   }
@@ -3420,6 +3485,7 @@ class VaultController extends Notifier<VaultState> {
       PaymentCard() => _applyMerge(_cards, session, put: put.cast<PaymentCard>(), remove: remove.cast<PaymentCard>(), edits: edits, at: at),
       Identity() => _applyMerge(_identities, session, put: put.cast<Identity>(), remove: remove.cast<Identity>(), edits: edits, at: at),
       VaultFile() => _applyMerge(_files, session, put: put.cast<VaultFile>(), remove: remove.cast<VaultFile>(), edits: edits, at: at),
+      SafeCode() => _applyMerge(_safeCodes, session, put: put.cast<SafeCode>(), remove: remove.cast<SafeCode>(), edits: edits, at: at),
       ReportSettings() => _applyMerge(
         _settings,
         session,
@@ -3452,6 +3518,7 @@ class VaultController extends Notifier<VaultState> {
     final PaymentCard item => item.movedToTrash(_now),
     final Identity item => item.movedToTrash(_now),
     final VaultFile item => item.movedToTrash(_now),
+    final SafeCode item => item.movedToTrash(_now),
     _ => throw ArgumentError.value(item, 'item', 'is not an item a merge removes'),
   };
 
@@ -3749,6 +3816,7 @@ class VaultController extends Notifier<VaultState> {
       if (writes(merged.cards, opened.allCards, written?.cards)) await _store.saveCards(merged.cards, session);
       if (writes(merged.identities, opened.allIdentities, written?.identities)) await _store.saveIdentities(merged.identities, session);
       if (writes(merged.files, opened.allFiles, written?.files)) await _store.saveFiles(merged.files, session);
+      if (writes(merged.safeCodes, opened.allSafeCodes, written?.safeCodes)) await _store.saveSafeCodes(merged.safeCodes, session);
       if (writes(merged.settings, opened.reportSettings, written?.settings)) await _store.saveSettings(merged.settings, session);
       // Locked, or another vault, meanwhile: nothing of this goes into the state
       if (!identical(state.session, session)) return false;
@@ -3769,6 +3837,7 @@ class VaultController extends Notifier<VaultState> {
       cards: merged.cards,
       identities: merged.identities,
       files: merged.files,
+      safeCodes: merged.safeCodes,
       reportSettings: merged.settings,
     );
     return true;
@@ -3803,6 +3872,7 @@ class VaultController extends Notifier<VaultState> {
       cards: over(lists.cards, from.allCards, to.allCards),
       identities: over(lists.identities, from.allIdentities, to.allIdentities),
       files: over(lists.files, from.allFiles, to.allFiles),
+      safeCodes: over(lists.safeCodes, from.allSafeCodes, to.allSafeCodes),
       settings: over(lists.settings, from.reportSettings, to.reportSettings),
     );
   }

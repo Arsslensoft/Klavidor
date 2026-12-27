@@ -229,6 +229,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           cards: exportable.cards,
           identities: exportable.identities,
           files: exportable.files,
+          safeCodes: exportable.safeCodes,
           recoveryKey: recoveryKey,
           deriveKey: deriveKey,
           now: now,
@@ -246,6 +247,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           cards: exportable.cards,
           identities: exportable.identities,
           files: exportable.files,
+          safeCodes: exportable.safeCodes,
           now: now,
         );
       }

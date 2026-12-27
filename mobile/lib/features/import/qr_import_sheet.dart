@@ -13,6 +13,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_key.dart';
 import '../../platform/files.dart';
@@ -201,6 +202,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       keys: transfer.keys,
       passkeys: transfer.passkeys,
       contacts: transfer.contacts,
+      safeCodes: transfer.safeCodes,
     ).relinked(accountIds);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
     return _NewItems(
@@ -212,6 +214,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       keys: [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)],
       passkeys: newPasskeys(preview, vault.allPasskeys),
       contacts: newContacts(preview, vault.allContacts),
+      safeCodes: newSafeCodes(preview, vault.allSafeCodes),
     );
   }
 
@@ -270,6 +273,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       keys: added.keys,
       passkeys: added.passkeys,
       contacts: contacts,
+      safeCodes: added.safeCodes,
     );
   }
 
@@ -445,6 +449,7 @@ class _NewItems {
     required this.keys,
     required this.passkeys,
     required this.contacts,
+    required this.safeCodes,
   });
 
   final List<Login> logins;
@@ -454,8 +459,10 @@ class _NewItems {
   final List<VaultKey> keys;
   final List<Passkey> passkeys;
   final List<Contact> contacts;
+  final List<SafeCode> safeCodes;
 
-  int get count => logins.length + cards.length + identities.length + notes.length + keys.length + passkeys.length + contacts.length;
+  int get count =>
+      logins.length + cards.length + identities.length + notes.length + keys.length + passkeys.length + contacts.length + safeCodes.length;
 }
 
 /// Where the camera goes until it is started: dark, with the button that
