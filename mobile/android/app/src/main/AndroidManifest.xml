@@ -240,6 +240,59 @@
         <receiver
             android:name=".clipboard.ClipClearReceiver"
             android:exported="false" />
+        <!-- Call Verify Home Screen widgets (Small 2x2 and Medium 4x2), reveal sheet, config and Quick Settings tile. -->
+        <receiver
+            android:name=".callverify.CallVerifySmallWidgetProvider"
+            android:exported="true"
+            android:label="@string/call_verify_widget_small_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/call_verify_widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".callverify.CallVerifyMediumWidgetProvider"
+            android:exported="true"
+            android:label="@string/call_verify_widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/call_verify_widget_medium_info" />
+        </receiver>
+        <receiver
+            android:name=".callverify.CallVerifyActionReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".callverify.CallVerifyRevealActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/CallVerifyOverlayTheme" />
+        <activity
+            android:name=".callverify.CallVerifyConfigureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/Theme.AppCompat.DayNight">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".callverify.CallVerifyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_call_verify_tile"
+            android:label="@string/call_verify_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

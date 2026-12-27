@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_verify_widget_title">Code sûr Klavidor</string>
+    <string name="call_verify_widget_small_label">Code sûr (Petit)</string>
+    <string name="call_verify_widget_small_desc">Touchez pour vérifier un proche lors d’un appel</string>
+    <string name="call_verify_widget_medium_label">Code sûr (Moyen)</string>
+    <string name="call_verify_widget_medium_desc">Grande carte lisible ou jusqu’à 3 codes familiaux épinglés</string>
+    <string name="call_verify_widget_tap_to_verify">Touchez pour vérifier</string>
+    <string name="call_verify_widget_setup_hint">Activez Vérification d’appel dans Klavidor</string>
+    <string name="call_verify_widget_verify_row">Vérifier %1$s</string>
+    <string name="call_verify_tile_label">Vérifier l’appel</string>
+    <string name="call_verify_prompt_title">Vérifier l’appelant</string>
+    <string name="call_verify_prompt_subtitle">Déverrouillez pour afficher votre code sûr familial</string>
+    <string name="call_verify_prompt_ask">Demandez à votre interlocuteur de lire ces mots ou ces chiffres</string>
+    <string name="call_verify_renews_in">Change dans %1$s</string>
+    <string name="call_verify_previous_both">Précédent : %1$s (%2$s)</string>
+    <string name="call_verify_previous_digits">Précédent : %1$s</string>
+    <string name="call_verify_not_configured">Activez Vérification d’appel dans les réglages Klavidor et ajoutez un code sûr.</string>
+    <string name="call_verify_no_lock">Configurez un verrouillage d’écran ou activez l’affichage instantané dans Klavidor.</string>
+    <string name="call_verify_close">Fermer</string>
+    <string name="call_verify_use_pin">Utiliser le code PIN</string>
+    <string name="call_verify_configure_title">Configurer le widget Code sûr</string>
+    <string name="call_verify_layout_large">Grande carte lisible (1 code)</string>
+    <string name="call_verify_layout_multi">Plusieurs codes (jusqu’à 3)</string>
+    <string name="call_verify_configure_save">Enregistrer le widget</string>
+</resources>

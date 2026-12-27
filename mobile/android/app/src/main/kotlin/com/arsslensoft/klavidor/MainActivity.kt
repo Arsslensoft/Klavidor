@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import com.arsslensoft.klavidor.autofill.AutofillChannel
 import com.arsslensoft.klavidor.browserauth.BrowserAuthChannel
+import com.arsslensoft.klavidor.callverify.CallVerifyChannel
 import com.arsslensoft.klavidor.engine.KemlockEngine
 import com.arsslensoft.klavidor.engine.SharedEngineActivity
 import com.arsslensoft.klavidor.platformpasskey.PlatformPasskeyChannel
@@ -56,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         KemlockEngine.channels(this).deviceKeys.activity = this
         AutofillChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        CallVerifyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         UnlockKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         browserAuth = BrowserAuthChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         PlatformPasskeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_verify_widget_title">Klavidor Safe Code</string>
+    <string name="call_verify_widget_small_label">Safe Code (Small)</string>
+    <string name="call_verify_widget_small_desc">Tap to verify a family member or contact during a call</string>
+    <string name="call_verify_widget_medium_label">Safe Code (Medium)</string>
+    <string name="call_verify_widget_medium_desc">Large accessible card or up to 3 pinned family verification codes</string>
+    <string name="call_verify_widget_tap_to_verify">Tap to verify</string>
+    <string name="call_verify_widget_setup_hint">Enable Call Verify in Klavidor</string>
+    <string name="call_verify_widget_verify_row">Verify %1$s</string>
+    <string name="call_verify_tile_label">Verify call</string>
+    <string name="call_verify_prompt_title">Verify caller</string>
+    <string name="call_verify_prompt_subtitle">Unlock to show your family safe code</string>
+    <string name="call_verify_prompt_ask">Ask the caller to read these words or digits back</string>
+    <string name="call_verify_renews_in">Renews in %1$s</string>
+    <string name="call_verify_previous_both">Previous: %1$s (%2$s)</string>
+    <string name="call_verify_previous_digits">Previous: %1$s</string>
+    <string name="call_verify_not_configured">Enable Call Verify in Klavidor Settings and add a Safe Code first.</string>
+    <string name="call_verify_no_lock">Set a device screen lock or enable Instant reveal in Klavidor Settings.</string>
+    <string name="call_verify_close">Close</string>
+    <string name="call_verify_use_pin">Use device PIN</string>
+    <string name="call_verify_configure_title">Configure Safe Code widget</string>
+    <string name="call_verify_layout_large">Extra-large card (1 code)</string>
+    <string name="call_verify_layout_multi">Multiple codes (up to 3)</string>
+    <string name="call_verify_configure_save">Save widget</string>
+</resources>
