@@ -1,6 +1,8 @@
 package com.arsslensoft.klavidor.passkeys
 
+import com.arsslensoft.klavidor.autofill.BoundSeal
 import com.arsslensoft.klavidor.autofill.KeyInvalidatedException
+import com.arsslensoft.klavidor.autofill.SoftwareBinder
 import com.arsslensoft.klavidor.autofill.fixture
 import org.json.JSONObject
 import org.junit.After
@@ -13,9 +15,6 @@ import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 class PasskeyStoreTest {
     private val root: File = Files.createTempDirectory("passkeys").toFile()
@@ -41,23 +40,17 @@ class PasskeyStoreTest {
     }
 
     private val sealer = FakeSealer()
-    private val store = PasskeyStore(root, sealer)
+    private val binder = SoftwareBinder()
+    private val store = PasskeyStore(root, sealer, binder)
 
     @After
     fun cleanUp() {
         root.deleteRecursively()
     }
 
-    /** Opens an inbox file as the app does, with the inbox key's private half. */
-    private fun openInbox(file: String): String {
-        val o = JSONObject(file)
-        val epk = B64.decode(o.getString("epk"))
-        val shared = P256.sharedSecret(P256.privateKey(B64.decode(inboxKey.getString("privateKey"))), epk)
-        return Cipher.getInstance("AES/GCM/NoPadding").run {
-            init(Cipher.DECRYPT_MODE, SecretKeySpec(Inbox.fileKey(shared, epk, point), "AES"), GCMParameterSpec(128, B64.decode(o.getString("nonce"))))
-            String(doFinal(B64.decode(o.getString("ct"))))
-        }
-    }
+    /** Opens an inbox file as the app does, with the inbox key's private half and the phone's binder. */
+    private fun openInbox(file: String): String =
+        String(BoundSeal.open(P256.privateKey(B64.decode(inboxKey.getString("privateKey"))), point, file, Inbox.INFO, Inbox.VERSION, binder))
 
     @Test
     fun keepsAVaultsInboxKeyWhilePasskeysAreOn() {

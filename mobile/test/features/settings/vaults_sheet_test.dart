@@ -76,7 +76,7 @@ void main() {
     final phone = _Phone();
     await phone.open(tester);
 
-    await _fillNewVault(tester, 'Work', 'work password');
+    await _fillNewVault(tester, 'Work', 'work vault password');
     await _create(tester);
 
     expect(phone.vaults.listedVaultIds(), hasLength(2));
@@ -86,7 +86,7 @@ void main() {
     // Back on the list, with the new vault to switch to
     expect(find.text(t('vaults.title')), findsOneWidget);
     expect(find.text('Work'), findsOneWidget);
-    await tester.runAsync(() => phone.vaultStore.unlockAnyVault('work password', work));
+    await tester.runAsync(() => phone.vaultStore.unlockAnyVault('work vault password', work));
   });
 
   testWidgets('adds a hidden vault', (tester) async {
@@ -129,8 +129,8 @@ void main() {
       expect(find.text(t('vaults.error.passwordInUse')), findsOneWidget);
       expect(count(phone).count, 1);
 
-      await tester.enterText(_field(t('setup.field.password')), 'work password');
-      await tester.enterText(_field(t('setup.field.confirm')), 'work password');
+      await tester.enterText(_field(t('setup.field.password')), 'work vault password');
+      await tester.enterText(_field(t('setup.field.confirm')), 'work vault password');
       await tester.pump();
       await _create(tester);
 
@@ -184,7 +184,7 @@ void main() {
     final phone = _Phone();
     await phone.open(tester);
 
-    await _fillNewVault(tester, 'Work', 'work password', confirm: 'work passwrd');
+    await _fillNewVault(tester, 'Work', 'work vault password', confirm: 'work vault passwrd');
 
     expect(find.text(t('setup.field.mismatch')), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, t('vaults.new.create'))).onPressed, isNull);
@@ -194,7 +194,7 @@ void main() {
     final phone = _Phone();
     await phone.open(tester);
 
-    await _fillNewVault(tester, 'Work', 'work password');
+    await _fillNewVault(tester, 'Work', 'work vault password');
     await tester.tap(find.text(t('changePw.cancel')));
     await tester.pumpAndSettle();
 
@@ -269,7 +269,7 @@ void main() {
   testWidgets('switches to another listed vault by locking', (tester) async {
     final phone = _Phone();
     late String work;
-    await phone.open(tester, before: () async => work = await phone.vaultStore.createVault('Work', 'work password', listed: true));
+    await phone.open(tester, before: () async => work = await phone.vaultStore.createVault('Work', 'work vault password', listed: true));
 
     expect(find.text(t('vaults.switchHint')), findsOneWidget);
     await tester.tap(find.text('Work'));

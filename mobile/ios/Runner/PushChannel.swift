@@ -36,7 +36,12 @@ final class PushChannel {
   private let authorize: (@escaping (Bool) -> Void) -> Void
   private let registerRemote: () -> Void
   private let unregisterRemote: () -> Void
+  private let unlocked: () -> Bool
+  private let post: (String, String) -> Void
+  private let defaults: UserDefaults
   private var channel: FlutterMethodChannel?
+  /// Whether Dart has started in this process, and so raises its own notice for a nudge.
+  private var dartStarted = false
   private var token: String?
   private var waiting: [FlutterResult] = []
   /// Whether a token was asked for since the last `stop`: an answer that comes after it is not kept.
@@ -47,11 +52,35 @@ final class PushChannel {
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
     },
     registerRemote: @escaping () -> Void = { UIApplication.shared.registerForRemoteNotifications() },
-    unregisterRemote: @escaping () -> Void = { UIApplication.shared.unregisterForRemoteNotifications() }
+    unregisterRemote: @escaping () -> Void = { UIApplication.shared.unregisterForRemoteNotifications() },
+    unlocked: @escaping () -> Bool = { UIApplication.shared.isProtectedDataAvailable },
+    post: @escaping (String, String) -> Void = PushChannel.notify,
+    defaults: UserDefaults = .standard
   ) {
     self.authorize = authorize
     self.registerRemote = registerRemote
     self.unregisterRemote = unregisterRemote
+    self.unlocked = unlocked
+    self.post = post
+    self.defaults = defaults
+  }
+
+  private static let noticeKey = "com.kemlock.app.push.lockedNotice"
+
+  /// The notice of a sign-in request, under the id Dart's own has (`PluginApprovalNotice`), so Dart takes it back.
+  static func notify(_ title: String, _ body: String) {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "19201", content: content, trigger: nil))
+  }
+
+  /// Dart is up and gives the notice's words in the app's language. They are kept for a start on a locked phone, when
+  /// Dart waits for the unlock and can raise nothing.
+  func lockedNotice(title: String, body: String) {
+    dartStarted = true
+    defaults.set([title, body], forKey: Self.noticeKey)
   }
 
   private func attach(_ channel: FlutterMethodChannel) {
@@ -60,6 +89,11 @@ final class PushChannel {
       guard let self = self else { return result(nil) }
       switch call.method {
       case "token": self.requestToken(result)
+      case "lockedNotice":
+        let arguments = call.arguments as? [String: Any]
+        guard let title = arguments?["title"] as? String, let body = arguments?["body"] as? String else { return result(nil) }
+        self.lockedNotice(title: title, body: body)
+        result(nil)
       case "stop":
         self.stop()
         result(nil)
@@ -113,6 +147,9 @@ final class PushChannel {
   /// A remote notification arrived. It reaches Dart with its type only, and only a type this build knows.
   func received(_ userInfo: [AnyHashable: Any]) {
     guard let type = PushPayload.nudgeType(userInfo) else { return }
+    if type == "approval", !dartStarted, !unlocked(), let text = defaults.stringArray(forKey: Self.noticeKey), text.count == 2 {
+      post(text[0], text[1])
+    }
     channel?.invokeMethod("nudge", arguments: ["type": type])
   }
 }

@@ -75,7 +75,8 @@ class _AccountSecuritySheetState extends ConsumerState<AccountSecuritySheet> {
         if (_loaded && !_failed && bundle == null)
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('accountSecurity.missing'))),
         if (bundle != null) ...[
-          FingerprintView(fingerprint: bundle.fingerprint),
+          // Numbered, as whoever compares asks for some of the groups by number
+          FingerprintView(fingerprint: bundle.fingerprint, numbered: true),
           SheetText(context.t('accountSecurity.version', {'version': bundle.keyVersion})),
         ],
       ],

@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart' show KemlockServer;
 
 import '../kemlock/km_phone_kit.dart';
 
@@ -56,6 +57,50 @@ void main() {
     expect(await VaultKmSecretKeyStore(values).loadSecretKey(_server, _user), isNull);
   });
 
+  test('an address leads to the account, and a kept key is no longer aside', () async {
+    final store = VaultKmSecretKeyStore(KmMemoryValues());
+    final key = KmSecretKeyV2.generate();
+    final other = KmSecretKeyV2.generate();
+
+    await store.savePending(_server, 'Me@Example.com', key);
+    await store.savePending(_server, 'me@example.com', other);
+    await store.savePending(_server, 'me@example.com', key);
+    expect((await store.pending(_server, 'me@example.com')).map((k) => k.format()), [key.format(), other.format()]);
+    expect(await store.accountIdFor(_server, 'me@example.com'), isNull, reason: 'no sign-in said whose it is');
+
+    await store.keep(_server, userId: _user, email: 'me@example.com', v2: key, keyVersion: 3);
+    expect(await store.pending(_server, 'me@example.com'), isEmpty);
+    expect(await store.accountIdFor(_server, ' ME@example.com'), _user);
+    expect((await store.held(_server, _user)).v2!.format(), key.format());
+    expect(await store.secretKeyKeyVersion(_server, _user), 3);
+
+    await store.pinSecretKeyVersion(_server, 'me@example.com', 2);
+    await store.forget(_server, userId: _user, email: 'me@example.com');
+    expect(await store.accountIdFor(_server, 'me@example.com'), isNull);
+    expect(await store.loadSecretKeyV2(_server, _user), isNull);
+    expect(await store.removed(_server, _user), isTrue);
+    expect(await store.minSecretKeyVersion(_server, 'me@example.com'), 2);
+  });
+
+  test('a key kept without its account key version counts as older than any', () async {
+    final values = KmMemoryValues();
+    final store = VaultKmSecretKeyStore(values);
+    final key = KmSecretKeyV2.generate();
+    // As an earlier release stored it
+    await values.save(keyKemlockSecretKeys, {
+      'v2': {'${_server.origin}|$_user': key.format()},
+    });
+
+    expect((await store.held(_server, _user)).v2!.format(), key.format());
+    expect(await store.secretKeyKeyVersion(_server, _user), 0);
+    await store.saveSecretKeyKeyVersion(_server, _user, 2);
+    expect(await store.secretKeyKeyVersion(_server, _user), 2);
+    // Another key is of a version not known yet
+    await store.saveSecretKeyV2(_server, _user, KmSecretKeyV2.generate());
+    expect(await store.secretKeyKeyVersion(_server, _user), 0);
+    expect(await store.secretKeyKeyVersion(_server, '00000000-0000-4000-8000-000000000002'), isNull);
+  });
+
   test('pins only go up, and removing the keys leaves them', () async {
     final values = KmMemoryValues();
     final store = VaultKmSecretKeyStore(values);
@@ -71,5 +116,150 @@ void main() {
     expect(await store.minSecretKeyVersion(_server, 'ME@example.com'), 2);
     expect(await store.minAuthProtocolVersion(_server, 'me@example.com'), 2);
     expect(await store.loadSecretKeyV2(_server, _user), isNull);
+  });
+
+  test('the pins of an address change count while it waits, and only they are dropped with it', () async {
+    final store = VaultKmSecretKeyStore(KmMemoryValues());
+    await store.pinAuthProtocolVersion(_server, 'new@example.com', 2);
+    await store.pinAddressChange(_server, 'New@example.com', secretKeyVersion: 2, authProtocolVersion: 1);
+    expect(await store.minSecretKeyVersion(_server, 'new@example.com'), 2);
+    expect(await store.minAuthProtocolVersion(_server, 'new@example.com'), 2);
+
+    await store.dropAddressChangePins(_server, 'new@example.com');
+    expect(await store.minSecretKeyVersion(_server, 'new@example.com'), 0);
+    expect(await store.minAuthProtocolVersion(_server, 'new@example.com'), 2);
+  });
+
+  group('an account whose server moved', () {
+    final moved = Uri.parse('https://kem.example.net:8443');
+    const mail = 'me@example.com';
+
+    Future<({KmMemoryValues values, VaultKmSecretKeyStore store, KmSecretKeyV2 key})> kept() async {
+      final values = KmMemoryValues();
+      final store = VaultKmSecretKeyStore(values);
+      final key = KmSecretKeyV2.generate();
+      await store.keep(_server, userId: _user, email: mail, v2: key, keyVersion: 2);
+      await store.pinSecretKeyVersion(_server, mail, 2);
+      await store.pinAuthProtocolVersion(_server, mail, 2);
+      return (values: values, store: store, key: key);
+    }
+
+    test('has its key and pins found at the new address, and still at the old one', () async {
+      final (:values, :store, :key) = await kept();
+
+      await store.carry(moved, userId: _user, email: 'Me@Example.com');
+
+      for (final server in [moved, _server]) {
+        expect((await store.held(server, _user)).v2!.format(), key.format(), reason: '$server');
+        expect(await store.secretKeyKeyVersion(server, _user), 2);
+        expect(await store.accountIdFor(server, mail), _user);
+        expect(await store.minSecretKeyVersion(server, mail), 2);
+        expect(await store.minAuthProtocolVersion(server, mail), 2);
+      }
+      // Once: nothing is written the second time
+      final saved = values.values.toString();
+      await store.carry(moved, userId: _user, email: mail);
+      expect(values.values.toString(), saved);
+    });
+
+    test('takes the newer key over an older one the new address held, never the other way', () async {
+      final (values: _, :store, :key) = await kept();
+      final newer = KmSecretKeyV2.generate();
+      await store.keep(moved, userId: _user, email: mail, v2: newer, keyVersion: 3);
+
+      await store.carry(moved, userId: _user, email: mail);
+      expect((await store.held(moved, _user)).v2!.format(), newer.format());
+
+      await store.carry(_server, userId: _user, email: mail);
+      expect((await store.held(_server, _user)).v2!.format(), newer.format());
+      expect(key.format(), isNot(newer.format()));
+    });
+
+    test('brings the keys kept aside, and nothing of another account', () async {
+      final (values: _, :store, key: _) = await kept();
+      final aside = KmSecretKeyV2.generate();
+      await store.savePending(_server, mail, aside);
+
+      await store.carry(moved, userId: '00000000-0000-4000-8000-000000000002', email: 'other@example.com');
+      expect((await store.held(moved, _user)).v2, isNull);
+      expect(await store.minSecretKeyVersion(moved, mail), 0);
+
+      await store.carry(moved, userId: _user, email: mail);
+      expect((await store.pending(moved, mail)).map((k) => k.format()), [aside.format()]);
+      expect((await store.pending(_server, mail)).map((k) => k.format()), [aside.format()]);
+    });
+
+    test('removed from the phone, leaves no copy at an older address to come back', () async {
+      final (values: _, :store, key: _) = await kept();
+      await store.carry(moved, userId: _user, email: mail);
+
+      await store.forget(moved, userId: _user, email: mail);
+      await store.carry(moved, userId: _user, email: mail);
+
+      expect((await store.held(moved, _user)).v2, isNull);
+      expect((await store.held(_server, _user)).v2, isNull);
+      expect(await store.removed(moved, _user), isTrue);
+    });
+
+    test('brings what waits on an answer once: dropped at the new address, it stays dropped', () async {
+      final (values: _, :store, key: _) = await kept();
+      final aside = KmSecretKeyV2.generate();
+      await store.savePending(_server, mail, aside);
+      await store.pinAddressChange(_server, mail, secretKeyVersion: 2, authProtocolVersion: 2);
+      await store.carry(moved, userId: _user, email: mail);
+      expect((await store.pending(moved, mail)).map((k) => k.format()), [aside.format()]);
+
+      await store.forgetPending(moved, mail);
+      await store.dropAddressChangePins(moved, mail);
+      await store.carry(moved, userId: _user, email: mail);
+
+      expect(await store.pending(moved, mail), isEmpty);
+      expect((await store.pending(_server, mail)).map((k) => k.format()), [aside.format()]);
+
+      // One kept aside at the old address since is brought, the dropped one still not
+      final later = KmSecretKeyV2.generate();
+      await store.savePending(_server, mail, later);
+      await store.carry(moved, userId: _user, email: mail);
+      expect((await store.pending(moved, mail)).map((k) => k.format()), [later.format()]);
+    });
+
+    test('has the pins found under a listed address this phone keeps no key under', () async {
+      final values = KmMemoryValues();
+      final store = VaultKmSecretKeyStore(values);
+      await store.pinSecretKeyVersion(_server, mail, 2);
+      await store.pinAuthProtocolVersion(_server, mail, 2);
+
+      await store.carry(moved, userId: _user, email: mail);
+      expect(await store.minSecretKeyVersion(moved, mail), 0, reason: 'the address is not known to be the account’s');
+
+      await store.carry(
+        moved,
+        userId: _user,
+        email: mail,
+        listed: [KemlockServer(url: _server.toString())],
+      );
+
+      expect(await store.minSecretKeyVersion(moved, mail), 2);
+      expect(await store.minAuthProtocolVersion(moved, mail), 2);
+    });
+
+    test('keeps every one of the writes made at once', () async {
+      final store = VaultKmSecretKeyStore(KmMemoryValues());
+      final other = VaultKmSecretKeyStore(store.values);
+      final keys = [for (var i = 0; i < 3; i++) KmSecretKeyV2.generate()];
+
+      await Future.wait([
+        store.savePending(_server, mail, keys[0]),
+        other.savePending(_server, mail, keys[1]),
+        store.savePending(moved, mail, keys[2]),
+        store.pinSecretKeyVersion(_server, mail, 2),
+        other.pinAuthProtocolVersion(_server, mail, 2),
+      ]);
+
+      expect(await store.pending(_server, mail), hasLength(2));
+      expect(await store.pending(moved, mail), hasLength(1));
+      expect(await store.minSecretKeyVersion(_server, mail), 2);
+      expect(await store.minAuthProtocolVersion(_server, mail), 2);
+    });
   });
 }

@@ -69,7 +69,7 @@ String qrPrintMeta(QrPrintout printout) {
 String qrPrintHowTo(QrPrintout printout) {
   final total = printout.chunks.length;
   final password = printout.encrypted
-      ? ' You will need your export password to decrypt. Format: AES-256-GCM, with PBKDF2-SHA256 from the password.'
+      ? ' You will need your export password to decrypt. Format: BMC2, AES-256-GCM, with scrypt (N 131072, r 8, p 1) from the password.'
       : '';
   return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Settings → Scan transfer QR codes).$password';
 }

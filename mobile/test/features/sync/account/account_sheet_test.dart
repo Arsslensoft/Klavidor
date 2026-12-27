@@ -22,7 +22,7 @@ void main() {
     await openAccountPage(tester, routes, showKemlockAccount);
 
     expect(find.text(t('kemlock.acct.body', {'email': accountEmail})), findsOneWidget);
-    for (final key in ['password', 'email', 'two-step', 'passkeys', 'secret-key', 'emergency', 'breach', 'delete']) {
+    for (final key in ['password', 'email', 'two-step', 'passkeys', 'secret-key', 'rotation', 'emergency', 'breach', 'delete']) {
       expect(find.byKey(ValueKey('account-$key')), findsOneWidget, reason: key);
     }
     expect(find.text(t('kemlock.acct.twoStep.off')), findsOneWidget);

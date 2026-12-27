@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -13,12 +14,12 @@ enum AutofillKeyError: Error, Equatable {
   case failed(String)
 }
 
-/// The key the autofill copy is encrypted to (openspec: add-passwords, the code-autofill spec): a
+/// The key the autofill copy is sealed to (openspec: add-passwords, the code-autofill spec): a
 /// P-256 key in the Secure Enclave, in a Keychain access group the app and
-/// the extension share. Encrypting needs only its public half, so the app
-/// writes the copy without a prompt; decrypting needs Face ID or Touch ID,
+/// the extension share. Sealing needs only its public half, so the app
+/// writes the copy without a prompt; opening needs Face ID or Touch ID,
 /// with the biometrics enrolled when the key was made. It never leaves the
-/// phone.
+/// phone. A seal also takes the phone's binder key (`BoundSeal`).
 enum AutofillKey {
   static let tag = Data("com.kemlock.app.autofill.key".utf8)
   static let algorithm = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
@@ -107,29 +108,57 @@ enum AutofillKey {
     return [grouped, plain].allSatisfy { [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains($0) }
   }
 
-  /// [data] encrypted to [privateKey]'s public half; no prompt.
-  static func encrypt(_ data: Data, to privateKey: SecKey) throws -> Data {
+  /// [data] sealed to [publicKey] and to [binder]; no prompt.
+  static func seal(_ data: Data, toPublicKey publicKey: SecKey, binder: SealBinder) throws -> Data {
+    try BoundSeal.seal(data, to: try point(publicKey), purpose: BoundSeal.copyPurpose, version: BoundSeal.copyVersion, binder: binder)
+  }
+
+  /// [sealed] opened with [privateKey], which prompts unless its context was already evaluated, and
+  /// the binder key [binder] answers, nil when the phone has none. What an earlier version sealed to
+  /// the hardware key alone is opened as it was (`isBound` tells them apart).
+  static func open(_ sealed: Data, with privateKey: SecKey, binder: () throws -> SealBinder?) throws -> Data {
+    guard isBound(sealed) else { return try decrypt(sealed, with: privateKey) }
     guard let publicKey = SecKeyCopyPublicKey(privateKey) else { throw AutofillKeyError.failed("No public key") }
-    return try encrypt(data, toPublicKey: publicKey)
+    guard let held = try binder() else { throw AutofillKeyError.stale }
+    return try BoundSeal.open(
+      sealed, recipient: try point(publicKey), purpose: BoundSeal.copyPurpose, version: BoundSeal.copyVersion, binder: held,
+      agree: { try agree(privateKey, with: $0) })
   }
 
-  static func encrypt(_ data: Data, toPublicKey publicKey: SecKey) throws -> Data {
+  /// Whether [sealed] is of a form that takes the binder key: JSON, where the earlier form starts with a point.
+  static func isBound(_ sealed: Data) -> Bool { sealed.first == UInt8(ascii: "{") }
+
+  private static func point(_ publicKey: SecKey) throws -> Data {
     var error: Unmanaged<CFError>?
-    guard let sealed = SecKeyCreateEncryptedData(publicKey, algorithm, data as CFData, &error) else {
-      throw AutofillKeyError.failed(describe(error))
-    }
-    return sealed as Data
+    guard let point = SecKeyCopyExternalRepresentation(publicKey, &error) else { throw AutofillKeyError.failed(describe(error)) }
+    return point as Data
   }
 
-  /// [data] decrypted with [privateKey], which prompts unless its context was already evaluated.
-  static func decrypt(_ data: Data, with privateKey: SecKey) throws -> Data {
+  /// The ECDH secret of [privateKey], in the hardware, and the ephemeral [point].
+  private static func agree(_ privateKey: SecKey, with point: Data) throws -> Data {
     var error: Unmanaged<CFError>?
-    guard let plain = SecKeyCreateDecryptedData(privateKey, algorithm, data as CFData, &error) else {
-      let nsError = error?.takeRetainedValue() as Error? as NSError?
-      if nsError?.code == Int(errSecUserCanceled) || nsError?.code == LAError.userCancel.rawValue { throw AutofillKeyError.cancelled }
-      throw AutofillKeyError.failed(nsError?.localizedDescription ?? "Decryption failed")
-    }
+    let attributes: [String: Any] = [
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecAttrKeyClass as String: kSecAttrKeyClassPublic,
+      kSecAttrKeySizeInBits as String: 256,
+    ]
+    guard let ephemeral = SecKeyCreateWithData(point as CFData, attributes as CFDictionary, &error),
+      let shared = SecKeyCopyKeyExchangeResult(privateKey, .ecdhKeyExchangeStandard, ephemeral, [String: Any]() as CFDictionary, &error)
+    else { throw failure(error) }
+    return shared as Data
+  }
+
+  /// The earlier form: ECIES to the hardware key alone.
+  private static func decrypt(_ data: Data, with privateKey: SecKey) throws -> Data {
+    var error: Unmanaged<CFError>?
+    guard let plain = SecKeyCreateDecryptedData(privateKey, algorithm, data as CFData, &error) else { throw failure(error) }
     return plain as Data
+  }
+
+  private static func failure(_ error: Unmanaged<CFError>?) -> AutofillKeyError {
+    let nsError = error?.takeRetainedValue() as Error? as NSError?
+    if nsError?.code == Int(errSecUserCanceled) || nsError?.code == LAError.userCancel.rawValue { return .cancelled }
+    return .failed(nsError?.localizedDescription ?? "Decryption failed")
   }
 
   /// Whether the phone has Face ID or Touch ID set up.
@@ -158,7 +187,7 @@ enum AutofillKey {
     error?.domain == LAError.errorDomain && error?.code == LAError.biometryLockout.rawValue
   }
 
-  private static func withGroup(_ query: [String: Any]) -> [String: Any] {
+  fileprivate static func withGroup(_ query: [String: Any]) -> [String: Any] {
     guard let group = accessGroup else { return query }
     var grouped = query
     grouped[kSecAttrAccessGroup as String] = group
@@ -167,5 +196,149 @@ enum AutofillKey {
 
   private static func describe(_ error: Unmanaged<CFError>?) -> String {
     (error?.takeRetainedValue() as Error?)?.localizedDescription ?? "Keychain error"
+  }
+}
+
+/// The part of a seal only this phone can compute: HMAC-SHA-256 of the ephemeral point under a key
+/// that stays on it. It asks for nobody, so sealing stays silent and opening still asks what the
+/// private key asks.
+struct SealBinder {
+  let key: SymmetricKey
+
+  private static let bindLabel = Data("kemlock-seal-binder-v1".utf8)
+  private static let idLabel = Data("kemlock-seal-binder-id-v1".utf8)
+
+  /// Which binder key this is, in 8 bytes.
+  var id: Data { Data(Data(HMAC<SHA256>.authenticationCode(for: Self.idLabel, using: key)).prefix(8)) }
+
+  /// The binder of [ephemeral].
+  func bind(_ ephemeral: Data) -> Data { Data(HMAC<SHA256>.authenticationCode(for: Self.bindLabel + ephemeral, using: key)) }
+}
+
+/// Where the phone's binder key is kept.
+protocol SealBinders {
+  /// The binder, or nil when there is none. Throws when it can't be told, as while the phone is locked.
+  func existing() throws -> SealBinder?
+  /// The binder, its key made first when there is none.
+  func made() throws -> SealBinder
+  /// False when the key is still there.
+  @discardableResult func delete() -> Bool
+}
+
+/// The binder key: 32 random bytes in the Keychain, in the group the app and the extension share,
+/// never synchronised nor moved to another phone, and read only while the phone is unlocked. One
+/// serves the copy and the inboxes: what waits in an inbox outlives a change of biometrics, so it
+/// goes only with everything sealed under it.
+struct KeychainSealBinders: SealBinders {
+  private var query: [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.kemlock.app.autofill.binder",
+      kSecAttrAccount as String: "binder",
+    ]
+  }
+
+  func existing() throws -> SealBinder? {
+    var search = query
+    search[kSecReturnData as String] = true
+    var item: CFTypeRef?
+    var status = SecItemCopyMatching(AutofillKey.withGroup(search) as CFDictionary, &item)
+    // An unsigned or ad hoc build has no access group: the app's own Keychain then
+    if status == errSecMissingEntitlement { status = SecItemCopyMatching(search as CFDictionary, &item) }
+    if status == errSecItemNotFound { return nil }
+    guard status == errSecSuccess, let data = item as? Data, data.count == 32 else { throw AutofillKeyError.failed("Keychain status \(status)") }
+    return SealBinder(key: SymmetricKey(data: data))
+  }
+
+  func made() throws -> SealBinder {
+    if let binder = try existing() { return binder }
+    var attributes = query
+    attributes[kSecValueData as String] = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+    attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    attributes[kSecAttrSynchronizable as String] = false
+    var status = SecItemAdd(AutofillKey.withGroup(attributes) as CFDictionary, nil)
+    if status == errSecMissingEntitlement { status = SecItemAdd(attributes as CFDictionary, nil) }
+    // The app or the extension made one meanwhile: that one
+    guard status == errSecSuccess || status == errSecDuplicateItem, let binder = try existing() else {
+      throw AutofillKeyError.failed("Keychain status \(status)")
+    }
+    return binder
+  }
+
+  @discardableResult
+  func delete() -> Bool {
+    let grouped = SecItemDelete(AutofillKey.withGroup(query) as CFDictionary)
+    let plain = SecItemDelete(query as CFDictionary)
+    return [grouped, plain].allSatisfy { [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains($0) }
+  }
+}
+
+/// A seal to a P-256 key that also takes this phone's binder key, so that breaking P-256 alone
+/// opens nothing of it (as Kotlin's `BoundSeal` and lib/features/passkeys/passkey_inbox.dart):
+///
+/// ```text
+/// {"v": n, ("kind": k,) "bid": base64(8 bytes), "epk": base64(ephemeral point, 65 bytes),
+///  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
+/// binder = HMAC-SHA-256(binder key, "kemlock-seal-binder-v1" || epk)
+/// key    = HKDF-SHA-256(ikm = ECDH(ephemeral, recipient) (32 bytes) || binder (32 bytes),
+///                       salt = epk || recipient point, info = the purpose, 32 bytes)
+/// ```
+///
+/// test/fixtures/passkeys/bound.json pins it.
+enum BoundSeal {
+  static let copyPurpose = Data("kemlock-autofill-v3".utf8)
+  static let copyVersion = 3
+
+  /// The AES key; both inputs are 32 bytes, so where one ends and the other starts is fixed.
+  static func derive(shared: Data, binder: Data, epk: Data, recipient: Data, purpose: Data) throws -> SymmetricKey {
+    guard shared.count == 32, binder.count == 32 else { throw AutofillKeyError.failed("The secret and the binder are 32 bytes each") }
+    return HKDF<SHA256>.deriveKey(
+      inputKeyMaterial: SymmetricKey(data: shared + binder), salt: epk + recipient, info: purpose, outputByteCount: 32)
+  }
+
+  /// [plain] sealed to [recipient] (X9.63) and [binder]; the ephemeral key and the nonce are fresh unless given.
+  static func seal(
+    _ plain: Data, to recipient: Data, purpose: Data, version: Int, kind: String? = nil, binder: SealBinder,
+    ephemeral: P256.KeyAgreement.PrivateKey = .init(), nonce: Data? = nil
+  ) throws -> Data {
+    let recipientKey = try P256.KeyAgreement.PublicKey(x963Representation: recipient)
+    let epk = ephemeral.publicKey.x963Representation
+    let shared = try ephemeral.sharedSecretFromKeyAgreement(with: recipientKey).withUnsafeBytes { Data($0) }
+    let key = try derive(shared: shared, binder: binder.bind(epk), epk: epk, recipient: recipient, purpose: purpose)
+    let box = try AES.GCM.seal(plain, using: key, nonce: try nonce.map(AES.GCM.Nonce.init(data:)) ?? AES.GCM.Nonce())
+    var pairs: [(String, JSONValue)] = [("v", .integer(Int64(version)))]
+    if let kind { pairs.append(("kind", .string(kind))) }
+    pairs += [
+      ("bid", .string(binder.id.base64EncodedString())),
+      ("epk", .string(epk.base64EncodedString())),
+      ("nonce", .string(Data(box.nonce).base64EncodedString())),
+      ("ct", .string((box.ciphertext + box.tag).base64EncodedString())),
+    ]
+    return JSONValue.object(pairs)
+  }
+
+  /// Opens [file], sealed to [recipient]; [agree] is ECDH with its private half. Throws
+  /// `PasskeyInbox.Failure.notInboxFile` for another form, and `AutofillKeyError.stale` when it
+  /// names a binder key this one isn't.
+  static func open(
+    _ file: Data, recipient: Data, purpose: Data, version: Int, kind: String? = nil, binder: SealBinder, agree: (Data) throws -> Data
+  ) throws -> Data {
+    guard let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any], root["v"] as? Int == version,
+      root["kind"] as? String == kind,
+      let named = binderId(file),
+      let epk = (root["epk"] as? String).flatMap({ Data(base64Encoded: $0) }),
+      let nonce = (root["nonce"] as? String).flatMap({ Data(base64Encoded: $0) }),
+      let sealed = (root["ct"] as? String).flatMap({ Data(base64Encoded: $0) }), sealed.count >= 16
+    else { throw PasskeyInbox.Failure.notInboxFile }
+    guard named == binder.id else { throw AutofillKeyError.stale }
+    let key = try derive(shared: try agree(epk), binder: binder.bind(epk), epk: epk, recipient: recipient, purpose: purpose)
+    let box = try AES.GCM.SealedBox(nonce: try AES.GCM.Nonce(data: nonce), ciphertext: sealed.dropLast(16), tag: sealed.suffix(16))
+    return try AES.GCM.open(box, using: key)
+  }
+
+  /// The binder key [file] names, or nil for one that names none, as one from before.
+  static func binderId(_ file: Data) -> Data? {
+    guard let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any], let text = root["bid"] as? String else { return nil }
+    return Data(base64Encoded: text)
   }
 }

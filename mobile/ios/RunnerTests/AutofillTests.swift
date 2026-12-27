@@ -197,12 +197,13 @@ final class AutofillTests: XCTestCase {
   func testSealedPicksSayANewIdOnceAndAPickForTheOldOneMadeLaterIsItsOwn() throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: base) }
-    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
-    var error: Unmanaged<CFError>?
-    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
-    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true), binders: MemoryBinders())
+    let key = try PasskeyTests.testKey()
     func line(_ host: String, _ account: String) throws -> String {
-      try AutofillKey.encrypt(try AutofillPick.web(host, account: account).lineJSON(), to: key).base64EncodedString() + "\n"
+      try AutofillKey.seal(
+        try AutofillPick.web(host, account: account).lineJSON(), toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(key)),
+        binder: try store.binders.made()
+      ).base64EncodedString() + "\n"
     }
     try store.write(Data(try line("acme.test", "l1").utf8), to: store.picksURL("main"))
 
@@ -214,6 +215,26 @@ final class AutofillTests: XCTestCase {
     let held = try XCTUnwrap(store.read(store.picksURL("main")))
     try store.write(held + Data(try line("other.test", "l1").utf8), to: store.picksURL("main"))
     XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l3"), .web("other.test", account: "l1")])
+  }
+
+  func testAPickThePhoneCannotOpenNowStaysInTheFile() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let binders = MemoryBinders()
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true), binders: binders)
+    let key = try PasskeyTests.testKey()
+    let line = try AutofillKey.seal(
+      try AutofillPick.web("acme.test", account: "l1").lineJSON(), toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(key)),
+      binder: try binders.made()
+    ).base64EncodedString() + "\n"
+    try store.write(Data((line + line).utf8), to: store.picksURL("main"))
+
+    binders.unreadable = true
+    XCTAssertEqual(store.openPicks("main", with: key), [])
+    XCTAssertEqual(store.read(store.picksURL("main")), Data((line + line).utf8))
+
+    binders.unreadable = false
+    XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l1")])
   }
 
   // ─── Backups ───────────────────────────────────────────────────────────────
@@ -275,16 +296,70 @@ final class AutofillTests: XCTestCase {
 
   // ─── Encryption ────────────────────────────────────────────────────────────
 
-  func testOpensWhatItEncryptsToAKey() throws {
+  /// [plain] as an earlier version encrypted it, to the key alone.
+  private func earlier(_ plain: Data, to key: SecKey) throws -> Data {
     var error: Unmanaged<CFError>?
-    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
-    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let sealed = try XCTUnwrap(
+      SecKeyCreateEncryptedData(try XCTUnwrap(SecKeyCopyPublicKey(key)), AutofillKey.algorithm, plain as CFData, &error))
+    return sealed as Data
+  }
+
+  func testOpensWhatItSealsToAKeyAndWhatAnEarlierVersionDid() throws {
+    let key = try PasskeyTests.testKey()
     let plain = Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8)
+    let binder = SealBinder(key: SymmetricKey(size: .bits256))
 
-    let sealed = try AutofillKey.encrypt(plain, to: key)
+    let sealed = try AutofillKey.seal(plain, toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(key)), binder: binder)
 
-    XCTAssertNotEqual(sealed, plain)
-    XCTAssertEqual(try AutofillKey.decrypt(sealed, with: key), plain)
+    XCTAssertTrue(AutofillKey.isBound(sealed))
+    XCTAssertEqual(try AutofillKey.open(sealed, with: key, binder: { binder }), plain)
+    let old = try earlier(plain, to: key)
+    XCTAssertFalse(AutofillKey.isBound(old))
+    XCTAssertEqual(try AutofillKey.open(old, with: key, binder: { nil }), plain)
+  }
+
+  func testAnEarlierCopyAndPicksAreOpenedOnceAndWrittenAgain() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let binders = MemoryBinders()
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true), binders: binders)
+    let key = try PasskeyTests.testKey()
+    let pick = AutofillPick.web("acme.test", account: "l1")
+    try store.write(try earlier(Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8), to: key), to: store.copyURL("main"))
+    try store.write(Data((try earlier(try pick.lineJSON(), to: key).base64EncodedString() + "\n").utf8), to: store.picksURL("main"))
+    XCTAssertFalse(store.binderLost())
+
+    XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
+    XCTAssertEqual(store.openPicks("main", with: key), [pick])
+
+    XCTAssertTrue(AutofillKey.isBound(try XCTUnwrap(store.read(store.copyURL("main")))))
+    let line = String(decoding: try XCTUnwrap(store.read(store.picksURL("main"))), as: UTF8.self).trimmingCharacters(in: .newlines)
+    XCTAssertTrue(AutofillKey.isBound(try XCTUnwrap(Data(base64Encoded: line))))
+    XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
+    XCTAssertEqual(store.openPicks("main", with: key), [pick])
+
+    // A restore to another phone, or a Keychain reset: the copy names a binder key that isn't here
+    binders.binder = nil
+    XCTAssertTrue(store.binderLost())
+    XCTAssertThrowsError(try store.openCopies(with: key))
+    binders.binder = SealBinder(key: SymmetricKey(size: .bits256))
+    XCTAssertTrue(store.binderLost())
+    // A Keychain that can't say now loses nothing
+    binders.unreadable = true
+    XCTAssertFalse(store.binderLost())
+  }
+
+  func testTheBinderKeyGoesOnlyWithEverythingItSealed() {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let binders = MemoryBinders()
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true), binders: binders)
+
+    // A change of biometrics: the inboxes stay, and what opens them
+    XCTAssertTrue(store.reset())
+    XCTAssertNotNil(binders.binder)
+    XCTAssertTrue(store.removeEverything())
+    XCTAssertNil(binders.binder)
   }
 
   /// iOS gives the app and the extension different fingerprints of the same faces and fingers, so
@@ -292,15 +367,16 @@ final class AutofillTests: XCTestCase {
   func testKeepsTheBiometricsTheExtensionSeesOnceTheKeyOpensACopy() throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: base) }
-    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
-    var error: Unmanaged<CFError>?
-    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
-    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
-    let older = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true), binders: MemoryBinders())
+    let key = try PasskeyTests.testKey()
+    let older = try PasskeyTests.testKey()
+    let binder = try store.binders.made()
     let appSees = Data([1])
     let extensionSees = Data([2])
     try store.write(appSees, to: store.stateURL)
-    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8), to: key), to: store.copyURL("main"))
+    try store.write(
+      try AutofillKey.seal(Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8), toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(key)), binder: binder),
+      to: store.copyURL("main"))
 
     // A key that opens nothing here is refused, and nothing is kept or removed
     XCTAssertFalse(store.confirmKey(with: older, state: extensionSees))
@@ -312,7 +388,10 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(store.read(store.stateURL), appSees)
 
     // One vault's copy that doesn't decrypt is left out, and says nothing of the key
-    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"0123456789ab","accounts":[]}"#.utf8), to: older), to: store.copyURL("0123456789ab"))
+    try store.write(
+      try AutofillKey.seal(
+        Data(#"{"v":1,"vault":"0123456789ab","accounts":[]}"#.utf8), toPublicKey: try XCTUnwrap(SecKeyCopyPublicKey(older)), binder: binder),
+      to: store.copyURL("0123456789ab"))
     store.remove(store.extensionStateURL)
     XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
     XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
@@ -631,7 +710,7 @@ final class AutofillTests: XCTestCase {
     let file = try XCTUnwrap(store.inbox("main").first)
     XCTAssertTrue(file.name.hasPrefix("login-"))
     XCTAssertEqual(
-      try LoginInbox.open(Data(file.content.utf8), with: inboxKey),
+      try LoginInbox.open(Data(file.content.utf8), with: inboxKey, binder: try store.binders.existing()),
       .login(id: "l9", name: "Larkspur", username: "ADA", password: "new", site: "larkspur.example", app: nil, generated: true, at: 5))
   }
 

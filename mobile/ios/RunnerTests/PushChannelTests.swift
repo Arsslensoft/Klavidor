@@ -63,6 +63,32 @@ final class PushChannelTests: XCTestCase {
     XCTAssertEqual(got as? String, "01")
   }
 
+  func testRaisesTheSignInNoticeItselfOnlyWhileALockedPhoneKeepsDartFromStarting() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+    var posted: [String] = []
+    var unlocked = true
+    func channel() -> PushChannel {
+      PushChannel(
+        authorize: { done in done(true) }, registerRemote: {}, unregisterRemote: {}, unlocked: { unlocked },
+        post: { posted.append("\($0): \($1)") }, defaults: defaults)
+    }
+    // An earlier run, where Dart gave the words
+    channel().lockedNotice(title: "Klavidor", body: "Sign-in request")
+    let cold = channel()
+    cold.received(["type": "approval"])
+    XCTAssertEqual(posted, [])
+
+    unlocked = false
+    cold.received(["type": "sync"])
+    cold.received(["type": "approval"])
+    XCTAssertEqual(posted, ["Klavidor: Sign-in request"])
+
+    // Once Dart is up it raises its own
+    cold.lockedNotice(title: "Klavidor", body: "Sign-in request")
+    cold.received(["type": "approval"])
+    XCTAssertEqual(posted.count, 1)
+  }
+
   func testStopDuringAuthorizationRegistersNothing() {
     var finishAuth: ((Bool) -> Void)?
     var registerCalls = 0

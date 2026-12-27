@@ -23,6 +23,12 @@ class FakeDeviceKeys implements DeviceKeys {
   /// The wrapping keys, by tag.
   final Map<String, Uint8List> wrapping = {};
 
+  /// Tags whose key the phone still names but no longer opens with, as after its screen lock was removed.
+  final Set<String> dead = {};
+
+  /// What the prompt said, each time a key that asks for the person was opened.
+  final List<String?> reasons = [];
+
   /// Every call, in order: `create <tag> <use>`, `sign <tag>`, `wrap <tag>`, `unwrap <tag>`, `delete <tag>`.
   final List<String> calls = [];
 
@@ -45,6 +51,7 @@ class FakeDeviceKeys implements DeviceKeys {
     if (!hasHardware) throw const DeviceKeyError(DeviceKeyProblem.unavailable);
     signing.remove(tag);
     wrapping.remove(tag);
+    dead.remove(tag);
     if (use == DeviceKeyUse.signing) {
       final pair = signing[tag] = newP256KeyPair();
       return DeviceKeyInfo(protection: protection, point: pair.point);
@@ -59,6 +66,12 @@ class FakeDeviceKeys implements DeviceKeys {
     final pair = signing[tag];
     if (pair != null) return DeviceKeyInfo(protection: protection, point: pair.point);
     return wrapping.containsKey(tag) ? DeviceKeyInfo(protection: protection) : null;
+  }
+
+  @override
+  Future<bool> usable(String tag) async {
+    _maybeFail();
+    return (signing.containsKey(tag) || wrapping.containsKey(tag)) && !dead.contains(tag);
   }
 
   @override
@@ -81,8 +94,9 @@ class FakeDeviceKeys implements DeviceKeys {
   }
 
   @override
-  Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {
+  Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) async {
     calls.add('unwrap $tag');
+    if (tag.startsWith('trust2.')) reasons.add(reason);
     _maybeFail();
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);

@@ -15,9 +15,10 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
-import 'package:material_ui/material_ui.dart' show TextButton;
+import 'package:material_ui/material_ui.dart' show TextButton, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
+import '../../../flows/flow_kit.dart' show tapOn;
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'fake_kemlock_accounts.dart';
@@ -72,15 +73,18 @@ Future<_Opened> _open(
   List<Map<String, Object?>> devices, {
   bool unreachable = false,
   List<FakeApproval> requests = const [],
+  bool? allowRequests,
+  FakeDeviceKeys? keys,
 }) async {
   final server = FakeKemlockAccountServer(userId: _test.userId)
+    ..allowDeviceRequests = allowRequests
     ..deviceList = devices
     ..approvalWords = _words;
   for (final request in requests) {
     server.approvals[request.id] = request;
   }
   final host = await signedInHost(server, _test);
-  final keys = FakeDeviceKeys();
+  final held = keys ?? FakeDeviceKeys();
   final kit = SyncSheetKit();
   await kit.pump(
     tester,
@@ -88,13 +92,14 @@ Future<_Opened> _open(
     overrides: [
       kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
       wordListProvider.overrideWith((ref) => _words),
-      kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'))),
+      deviceKeysProvider.overrideWithValue(held),
+      kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(held, protection: 'secure-enclave'))),
     ],
   );
   await kit.save(const SyncSettings(kemlock: _target));
   if (unreachable) server.respond = (request) async => throw StateError('no route to host');
   await kit.open(tester);
-  return (kit: kit, server: server, keys: keys);
+  return (kit: kit, server: server, keys: held);
 }
 
 String _when(WidgetTester tester, String iso) =>
@@ -117,10 +122,11 @@ void main() {
     );
     final opened = await _open(tester, [_phone], requests: [request]);
 
-    expect(find.text(t('kemlock.approval.title', {'device': 'Firefox on Linux'})), findsOneWidget);
+    expect(find.text(t('kemlock.approval.from.android')), findsOneWidget);
+    expect(find.text(t('kemlock.approval.calls', {'name': 'Firefox on Linux'})), findsOneWidget);
     await tapButton(tester, t('kemlock.devices.request.open'));
 
-    expect(find.text(t('kemlock.approval.words', {'words': approvalPhrase(publicKey, _words)})), findsOneWidget);
+    expect(find.byKey(const ValueKey('approval-words')), findsOneWidget);
     expect(opened.server.answers, isEmpty, reason: 'looking answers nothing');
   });
 
@@ -184,6 +190,79 @@ void main() {
     expect(opened.server.signedOut, ['dev-2', 'dev-3']);
   });
 
+  testWidgets('sign-in requests are turned off without a proof', (tester) async {
+    final opened = await _open(tester, [_phone], allowRequests: true);
+    // A server that has the setting says so
+    opened.server.features = [...opened.server.features, 'approval-proof'];
+
+    await tester.tap(find.text(t('kemlock.devices.requests.allow')));
+    await tester.pumpAndSettle();
+
+    expect(opened.server.profilePatches, [
+      {'allowDeviceRequests': false},
+    ]);
+    expect(find.byKey(const ValueKey('requests-allow-confirm')), findsNothing);
+  });
+
+  testWidgets('sign-in requests are turned on with a proof of the account', (tester) async {
+    final opened = await _open(tester, [_phone], allowRequests: false);
+    opened.server
+      ..features = [...opened.server.features, 'approval-proof']
+      ..twoStepMethods = const [
+        {'method': 'totp', 'enabled': true},
+      ];
+
+    await tapOn(tester, find.text(t('kemlock.devices.requests.allow')));
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tapOn(tester, find.byKey(const ValueKey('requests-allow-confirm')));
+
+    expect(opened.server.profilePatches, [
+      {'allowDeviceRequests': true, 'proof': '123456'},
+    ]);
+  });
+
+  testWidgets('turning them on with a sign-in too old says to sign in again, not to add a passkey', (tester) async {
+    final opened = await _open(tester, [_phone], allowRequests: false);
+    opened.server
+      ..features = [...opened.server.features, 'approval-proof']
+      ..twoStepMethods = const [
+        {'method': 'totp', 'enabled': true},
+      ]
+      ..profileRefusal = 'sign-in-again';
+
+    await tapOn(tester, find.text(t('kemlock.devices.requests.allow')));
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tapOn(tester, find.byKey(const ValueKey('requests-allow-confirm')));
+
+    expect(find.text(t('kemlock.devices.requests.signInAgain')), findsOneWidget);
+  });
+
+  testWidgets('a device names the one that approved it, and both can be signed out at once', (tester) async {
+    final opened = await _open(tester, [
+      _phone,
+      _extension,
+      {..._laptop, 'approvedBy': 'dev-2'},
+    ]);
+
+    expect(find.text(t('kemlock.devices.approvedBy', {'name': 'Klavidor extension'})), findsOneWidget);
+    await tapButton(tester, t('kemlock.devices.signOutBoth'));
+    await tapButton(tester, t('kemlock.devices.confirm'));
+
+    expect(opened.server.signedOut, ['dev-3', 'dev-2']);
+  });
+
+  testWidgets('a device this phone approved says so, with its own sign out only', (tester) async {
+    await _open(tester, [
+      _phone,
+      {..._extension, 'approvedBy': 'dev-1'},
+    ]);
+
+    expect(find.text(t('kemlock.devices.approvedByThis')), findsOneWidget);
+    expect(find.text(t('kemlock.devices.signOutBoth')), findsNothing);
+  });
+
   testWidgets('a device that is already signed out doesn’t keep the others signed in', (tester) async {
     final opened = await _open(tester, [_phone, _extension, _laptop]);
     opened.server.goneDevices.add('dev-2');
@@ -206,6 +285,30 @@ void main() {
     expect(opened.keys.calls, contains('delete $tag'));
     expect(opened.server.keyCopy, isNull);
     expect(find.text(t('kemlock.devices.trustRemoved')), findsOneWidget);
+  });
+
+  testWidgets('says trusted only while this phone’s key still works', (tester) async {
+    final keys = FakeDeviceKeys();
+    await keys.create('trust2.main.${_target.accountId}', DeviceKeyUse.wrapping);
+    await _open(tester, [
+      {..._phone, 'trusted': true},
+    ], keys: keys);
+
+    expect(find.text(t('kemlock.devices.trusted')), findsOneWidget);
+    expect(find.text(t('kemlock.devices.trustDead')), findsNothing);
+  });
+
+  testWidgets('a key that died with the screen lock is said, and the phone is not called trusted', (tester) async {
+    final keys = FakeDeviceKeys();
+    await keys.create('trust2.main.${_target.accountId}', DeviceKeyUse.wrapping);
+    keys.dead.add('trust2.main.${_target.accountId}');
+    await _open(tester, [
+      {..._phone, 'trusted': true},
+    ], keys: keys);
+
+    expect(find.text(t('kemlock.devices.trusted')), findsNothing);
+    expect(find.text(t('kemlock.devices.trustDead')), findsOneWidget);
+    expect(find.text(t('kemlock.devices.removeTrust')), findsOneWidget);
   });
 
   testWidgets('a phone that is not trusted has no trust to remove', (tester) async {

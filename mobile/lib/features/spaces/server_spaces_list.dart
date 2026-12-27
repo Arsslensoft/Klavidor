@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
-import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
+import '../sync/kemlock/km_api.dart' show KmError, KmLimit, KmProblem, kmLimitOf;
 import '../sync/kemlock_server_spaces.dart';
 import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet_frame.dart';
@@ -34,7 +34,10 @@ typedef ServerSpaceEntry = ({String id, String name, String status, SpaceInviter
 
 /// What [entry] is called. An invitee can't open the space's name yet, so an invitation says who it is from.
 String serverSpaceTitle(BuildContext context, ServerSpaceEntry entry) => switch (entry.inviter) {
-  final inviter? when entry.name == shortId(entry.id) => context.t('spaces.server.invitationFrom', {'person': inviter.email}),
+  final inviter? when entry.name == shortId(entry.id) =>
+    inviter.email.isEmpty
+        ? context.t('spaces.server.invitationFromElsewhere')
+        : context.t('spaces.server.invitationFrom', {'person': inviter.email}),
   _ => entry.name,
 };
 
@@ -200,10 +203,14 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     } on KmError catch (e) {
       if (mounted) {
         setState(
-          () => _makeFailure = switch (e.problem) {
-            KmProblem.network => 'spaces.make.offline',
-            KmProblem.rateLimited => 'spaces.make.tooMany',
-            _ => 'spaces.make.failed',
+          () => _makeFailure = switch (kmLimitOf(e)) {
+            KmLimit.spaces => 'spaces.make.limit',
+            KmLimit.serverStorage => 'spaces.make.serverStorage',
+            _ => switch (e.problem) {
+              KmProblem.network => 'spaces.make.offline',
+              KmProblem.rateLimited => 'spaces.make.tooMany',
+              _ => 'spaces.make.failed',
+            },
           },
         );
       }

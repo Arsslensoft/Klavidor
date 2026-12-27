@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/providers.dart';
+import '../../core/storage/preferences_backend.dart' show keyReadAgain;
 import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
@@ -34,6 +35,7 @@ import '../spaces/kept_space_names.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/space_scope.dart'
     show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
+import 'account/kemlock_marks.dart';
 import 'kemlock/km_cache.dart' show KmCache, KmCacheStore;
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
@@ -360,11 +362,15 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   Future<void> load(VaultSession session) async {
     final generation = ++_generation;
     final settings = await _vault.loadEncryptedValue(_keySettings, session);
+    await _forgetKnownAfterDamage(session);
     final states = await loadScopeStates(session);
     // A list that won't open leaves it unknown, which keeps every item of a space as it is
     final listed = await _vault.loadEncryptedValue(_keyListed, session).catchError((Object _) => null);
     // Names that won't open are read from the server again
     final names = await _vault.loadEncryptedValue(keySpaceNames, session).catchError((Object _) => null);
+    if (generation != _generation) return;
+    // Before anything is read from the server: it may not answer with older keys than the ones this phone holds
+    await kmKeepStoredMark(VaultKmValues(_vault, session)).catchError((Object _) {});
     if (generation != _generation) return;
     final held = settings == null ? noSync : SyncSettings.fromJson(settings);
     _keepCertificates(held);
@@ -381,8 +387,27 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     );
   }
 
+  /// After a damaged file was set aside ([keyReadAgain]), a list that was in it opens empty. What each scope knew of its
+  /// last sync goes, so no sync takes what is missing here for a deletion made here: the server's items come back.
+  Future<void> _forgetKnownAfterDamage(VaultSession session) async {
+    if (!ref.mounted) return;
+    final store = ref.read(keyValueStoreProvider);
+    final mark = ref.read(vaultRegistryProvider).vaultKey(keyReadAgain);
+    if (store.getItem(mark) == null) return;
+    await changeScopeStates(
+      (states) => {
+        for (final MapEntry(:key, value: held) in states.entries)
+          key: ScopeState(known: const [], lastSyncAt: held.lastSyncAt, extra: held.extra),
+      },
+      session,
+    );
+    store.removeItem(mark);
+  }
+
   /// Forgets everything when the vault locks.
   void unload() {
+    // A scheduler disposed in the middle of a run says no more about it
+    _wentIdle();
     _generation++;
     _removalChoice = null;
     _restartFiles.clear();
@@ -649,6 +674,38 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   void setRunning(bool running) {
     if (ref.mounted && state.running != running) _update(state._with(running: running));
+    if (!running) _wentIdle();
+  }
+
+  var _holds = 0;
+  final _idleWaiters = <Completer<void>>[];
+
+  /// Whether [holdSync] keeps the scheduler from starting a run.
+  bool get held => _holds > 0;
+
+  /// Keeps any new sync from starting and waits for one under way to end: a replacement of the vault key reads and writes
+  /// what a run would. The returned call lets go, and then one full sync runs, which covers every request made meanwhile
+  /// (a push, the live connection, a change, the timer).
+  Future<VoidCallback> holdSync() async {
+    _holds++;
+    if (snapshot.running) {
+      final waiter = Completer<void>();
+      _idleWaiters.add(waiter);
+      await waiter.future;
+    }
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (--_holds == 0) requestSync();
+    };
+  }
+
+  void _wentIdle() {
+    for (final waiter in _idleWaiters) {
+      waiter.complete();
+    }
+    _idleWaiters.clear();
   }
 
   /// What the user decided about a run that stopped before

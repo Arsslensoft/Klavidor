@@ -77,7 +77,11 @@ void main() {
   }
 
   /// Theo's first contact with the space on [source]: the digits matched, so the chain as verified is anchored as compared.
-  Future<void> compare(KmServerSpaces source) async => source.rememberAnchor(space, (await source.readContact(space)).anchor!);
+  Future<void> compare(KmServerSpaces source) async {
+    final contact = await source.readContact(space);
+    final bundle = contact.state.member(contact.records.first.entry.by)!.bundle!;
+    await source.rememberAnchor(space, contact, bundle: bundle, fingerprint: bundle.fingerprintDigits);
+  }
 
   test('a policy the server flipped on in its list is ignored: the chain says off', () async {
     final server = FakeSpaceServer(space, chainOf(sso: false))

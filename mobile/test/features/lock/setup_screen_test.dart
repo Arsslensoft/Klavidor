@@ -257,6 +257,19 @@ void main() {
     expect(isEnabled(tester, t('setup.button')), isFalse);
   });
 
+  testWidgets('refuses a password that passes the checks but is easy to guess, and says why', (tester) async {
+    await open(tester);
+
+    await fill(tester, 'Password1234', 'Password1234');
+
+    expect(isEnabled(tester, t('setup.button')), isFalse);
+    expect(find.text(t('setup.weak')), findsOneWidget);
+
+    await fill(tester, _strong, _strong);
+
+    expect(find.text(t('setup.weak')), findsNothing);
+  });
+
   testWidgets('refuses a password under twelve characters, whatever the estimator says, and never calls it strong', (tester) async {
     await open(tester);
 

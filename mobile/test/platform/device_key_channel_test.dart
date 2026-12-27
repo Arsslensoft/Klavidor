@@ -16,13 +16,16 @@ void main() {
     expect(handler, contains('if (call.method == "deleteAll") return background(result) { DeviceKeystore.deleteAll() }'));
     expect(handler, contains('"delete" -> background(result) { DeviceKeystore.delete(tag) }'));
     // And the one answer `background` sends goes through `reply`, which makes `Unit` null
-    final background = handler.substring(handler.indexOf('private fun background('));
+    final background = handler.substring(handler.indexOf('private fun background('), handler.indexOf('private class Once('));
     expect(background, contains('result.success(DeviceKeyFormat.reply(answer))'));
     expect(RegExp(r'result\.success\(').allMatches(background), hasLength(1));
   });
 
   test('the engine sets the channel up under the name the app calls', () {
-    expect(File('$_app/engine/KemlockEngine.kt').readAsStringSync(), contains('DeviceKeyChannel(engine.dartExecutor.binaryMessenger)'));
+    expect(
+      File('$_app/engine/KemlockEngine.kt').readAsStringSync(),
+      contains('DeviceKeyChannel(engine.dartExecutor.binaryMessenger, context)'),
+    );
     expect(handler, contains('MethodChannel(messenger, "$_name")'));
     expect(File('lib/platform/device_keys.dart').readAsStringSync(), contains("MethodChannel('$_name')"));
   });

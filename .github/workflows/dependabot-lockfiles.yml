@@ -23,7 +23,7 @@ name: Dependabot lockfiles
 #   LOCKFILE_APP_PRIVATE_KEY  a private key of the app
 #
 # and, as an Actions variable, LOCKFILE_APP_SLUG: the app's name as in its address,
-# github.com/apps/<slug>, by which renovate-approve.yml knows its commits.
+# github.com/apps/<slug>, by which dependabot-automerge.yml knows its commits.
 #
 # Without them the refresh still runs, and the push job fails with the diff it would have pushed.
 # The commit's message holds [dependabot skip], which lets Dependabot rebase over it; this workflow
@@ -60,7 +60,8 @@ permissions: {}
 jobs:
   refresh:
     name: Refresh the lockfiles
-    if: >-
+    # The actor only narrows it further: whose pull request it is, and from which repository, is what decides
+    if: >- # zizmor: ignore[bot-conditions]
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -204,7 +205,8 @@ jobs:
   push:
     name: Push the lockfiles
     needs: refresh
-    if: >-
+    # The actor only narrows it further: whose pull request it is, and from which repository, is what decides (refresh)
+    if: >- # zizmor: ignore[bot-conditions]
       github.actor == 'dependabot[bot]' &&
       needs.refresh.outputs.changed == 'true'
     runs-on: ubuntu-26.04

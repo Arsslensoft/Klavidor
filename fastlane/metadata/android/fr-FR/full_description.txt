@@ -23,7 +23,7 @@ Chaque version peut être recompilée depuis son étiquette en un fichier identi
 <b>Ce qui passe par le réseau, et vers qui</b>
 Seulement ce que demandent les fonctions utilisées :
 <ul>
-<li>Synchronisation, partage et Sends : vers le WebDAV ou le Klavidor Server que vous indiquez (et les copies qu’il liste), coffre chiffré. Un compte Klavidor Server contient votre e-mail et les noms de vos appareils.</li>
+<li>Synchronisation, partage et envois : vers le WebDAV ou le Klavidor Server que vous indiquez (et les copies qu’il liste), coffre chiffré. Un compte Klavidor Server contient votre e-mail et les noms de vos appareils.</li>
 <li>Notifications push d’un Klavidor Server : par l’application UnifiedPush installée, activées sauf si vous les coupez.</li>
 <li>Mots de passe exposés (désactivé par défaut) : cinq caractères d’une empreinte de chaque mot de passe (identifiants, nouveaux mots de passe principaux) vont à Have I Been Pwned, service au logiciel non libre.</li>
 <li>Listes du rapport de sécurité (désactivé par défaut) : de Have I Been Pwned et 2fa.directory.</li>
@@ -31,7 +31,7 @@ Seulement ce que demandent les fonctions utilisées :
 <li>Alias d’e-mail : le service reçoit votre clé d’API et, sauf DuckDuckGo, le domaine du site.</li>
 <li>Clé OpenPGP par adresse : son domaine, puis keys.openpgp.org après accord.</li>
 <li>Quand une application demande un identifiant ou une clé d’accès, Klavidor peut télécharger la liste des applications du site.</li>
-<li>Un lien Send interroge son serveur ; les liens ouverts vont au navigateur.</li>
+<li>Le lien d’un envoi interroge son serveur ; les liens ouverts vont au navigateur.</li>
 </ul>
 Ni publicité, ni statistiques, ni rapports de plantage.
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/reports/strength/strength.dart' show estimateStrength;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -14,6 +15,10 @@ import '../../platform/printer.dart';
 import '../../ui/ui.dart';
 import '../../vault/qr_transfer.dart';
 import '../../vault/vault_controller.dart';
+import '../generator/generator.dart' show PassphraseChoices, SecureByteSource, generatePassphrase;
+import '../generator/word_list.dart';
+import '../lock/master_password.dart';
+import '../lock/password_strength.dart';
 import '../settings/auto_lock.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/remembered_export_policies.dart';
@@ -40,11 +45,22 @@ const _qrCodeMinSize = 160.0;
 /// Screens lower than this have no room for a whole code between the sheet's heading and buttons.
 const _lowScreen = 600.0;
 
-/// The QR export sheet: encrypted by default (PBKDF2 and AES-GCM under an
-/// export password typed twice) or plain, then the codes one after another,
-/// each numbered, to scan on the other phone or print all at once. Before
-/// they are made the person shows it is them ([checkOwner]). An encrypted
-/// export counts as the vault's latest backup.
+/// How many words the password Klavidor makes for a transfer has.
+const _phraseWords = 6;
+
+/// The estimator's lowest score a password the person picks may have.
+const _minScore = 3;
+
+/// The key of the password Klavidor made for the codes, for tests.
+const qrPhraseKey = ValueKey('qr-phrase');
+
+/// The QR export sheet: encrypted by default or plain, then the codes one
+/// after another, each numbered, to scan on the other phone or print all at
+/// once. An encrypted export is opened by a password of six words Klavidor
+/// makes, or by one the person picks, which has to be long and hard to guess:
+/// the codes can be printed, and a printed page can be guessed at for years.
+/// Before they are made the person shows it is them ([checkOwner]). An
+/// encrypted export counts as the vault's latest backup.
 class QrExportSheet extends ConsumerStatefulWidget {
   const QrExportSheet({super.key});
 
@@ -56,6 +72,20 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
   ExportMode _mode = ExportMode.encrypted;
   String _password = '';
   String _confirm = '';
+
+  /// Whether the person types their own password, rather than using [_phrase].
+  bool _own = false;
+
+  final _source = SecureByteSource();
+
+  /// The password Klavidor made, once the word list is read.
+  String? _phrase;
+
+  /// The password the codes on screen were made with, when Klavidor made it.
+  String? _madeWith;
+
+  /// Whether [_madeWith] is on screen, in the codes' place: one picture of the screen never holds both.
+  bool _showPassword = false;
   bool _loading = false;
   String? _error;
 
@@ -74,21 +104,43 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
 
   bool get _encrypted => _mode == ExportMode.encrypted;
   bool get _mismatch => _confirm.isNotEmpty && _password != _confirm;
-  bool get _canGenerate => !_loading && (!_encrypted || (_password.isNotEmpty && _confirm.isNotEmpty && !_mismatch));
+  bool get _canGenerate =>
+      !_loading && (!_encrypted || (_own ? _password.isNotEmpty && _confirm.isNotEmpty && !_mismatch : _phrase != null));
+
+  /// Picks between the person's own password and the one Klavidor made.
+  void _useOwn(bool own) => setState(() {
+    _own = own;
+    _password = '';
+    _confirm = '';
+    _error = null;
+  });
+
+  /// What is wrong with the password the person typed, or null. A password is measured here, where it is set.
+  Future<String?> _ownProblem(String password, String confirm) async {
+    if (password != confirm) return 'export.error.mismatch';
+    if (!masterPasswordLongEnough(password)) return 'qrExport.error.weak';
+    try {
+      final data = await ref.read(strengthDataProvider.future);
+      return estimateStrength(password, data: data).score < _minScore ? 'qrExport.error.weak' : null;
+    } catch (_) {
+      // A password that can't be measured opens no codes
+      return 'qrExport.error.unchecked';
+    }
+  }
 
   Future<void> _generate() async {
     if (_loading) return;
     final encrypted = _encrypted;
-    final problem = !encrypted
-        ? null
-        : _password != _confirm
-        ? 'export.error.mismatch'
-        : _password.length < 8
-        ? 'export.error.tooShort'
-        : null;
-    if (problem != null) {
-      setState(() => _error = context.t(problem));
-      return;
+    final own = _own;
+    final password = !encrypted ? '' : (own ? _password : _phrase);
+    if (password == null) return;
+    if (encrypted && own) {
+      final problem = await _ownProblem(password, _confirm);
+      if (!mounted) return;
+      if (problem != null) {
+        setState(() => _error = context.t(problem));
+        return;
+      }
     }
     // Every code's secret leaves in them, encrypted or not: whoever holds the open vault shows it is them first
     setState(() => _error = null);
@@ -108,7 +160,7 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
     final now = ref.read(clockProvider)();
     try {
       final chunks = encrypted
-          ? await exportVaultQr(exportable.accounts, exportable.backupServices, _password, items: items)
+          ? await exportVaultQr(exportable.accounts, exportable.backupServices, password, items: items)
           : exportVaultQrPlaintext(exportable.accounts, exportable.backupServices, items: items);
       if (!mounted) return;
       setState(() {
@@ -123,8 +175,11 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         _codes = [for (final chunk in chunks) QrCode.fromData(data: chunk, errorCorrectLevel: QrErrorCorrectLevel.L)];
         _active = 0;
         _partial = partial;
+        _madeWith = encrypted && !own ? password : null;
+        _showPassword = _madeWith != null;
         _password = '';
         _confirm = '';
+        _phrase = null;
       });
     } on QrTransferTooLarge {
       // Nothing was made, so it is no backup either
@@ -169,9 +224,19 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
   @override
   Widget build(BuildContext context) {
     final made = _made;
+    // Read before the buttons are built, as Generate waits for the words
+    final words = ref.watch(wordListProvider);
+    ref.watch(strengthDataProvider);
+    if (made == null) {
+      if (words.value case final list?) {
+        _phrase ??= generatePassphrase(_source, list, const PassphraseChoices(words: _phraseWords));
+      }
+      // Without the word list the person can only pick a password
+      if (words.hasError) _own = true;
+    }
     return TransferSheet(
       // With the codes on screen, the heading and the buttons of a phone held sideways leave them too little
-      scrollsWhole: made != null && MediaQuery.sizeOf(context).height < _lowScreen,
+      scrollsWhole: made != null && !_showPassword && MediaQuery.sizeOf(context).height < _lowScreen,
       icon: Icons.qr_code_2_rounded,
       title: context.t('qrExport.title'),
       actions: [
@@ -181,7 +246,14 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
           FilledButton.icon(
             onPressed: _canGenerate ? _generate : null,
             icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-            label: Text(context.t('qrExport.generate')),
+            // Deriving the key from the password takes a few seconds
+            label: Text(_loading ? '\u{2026}' : context.t('qrExport.generate')),
+          )
+        else if (_showPassword)
+          FilledButton.icon(
+            onPressed: () => setState(() => _showPassword = false),
+            icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+            label: Text(context.t('qrExport.phrase.toCodes')),
           )
         else
           FilledButton.icon(
@@ -190,7 +262,11 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
             label: Text(context.t('qrExport.print')),
           ),
       ],
-      children: made == null ? _passwordStep(context) : _codesStep(context, made),
+      children: switch ((made, _madeWith)) {
+        (null, _) => _passwordStep(context),
+        (final made?, final phrase?) when _showPassword => _phraseStep(context, made, phrase),
+        (final made?, _) => _codesStep(context, made),
+      },
     );
   }
 
@@ -272,15 +348,37 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('qrExport.leftOut'))),
       if (_encrypted) Divider(height: 1, color: p.divider),
       if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
-      if (_encrypted) ...[
+      if (_encrypted && !_own) ...[
+        SectionLabel(context.t('qrExport.phrase.label')),
+        _Phrase(_phrase),
+        Text(context.t('qrExport.phrase.note'), style: AppType.body2.copyWith(color: p.textSecondary)),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              style: smallButtonStyle,
+              onPressed: _loading ? null : () => setState(() => _phrase = null),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(context.t('qrExport.phrase.new')),
+            ),
+            TextButton(
+              style: smallButtonStyle,
+              onPressed: _loading ? null : () => _useOwn(true),
+              child: Text(context.t('qrExport.phrase.own')),
+            ),
+          ],
+        ),
+      ],
+      if (_encrypted && _own) ...[
         PasswordField(
           label: context.t('export.field.password'),
-          helperText: context.t('export.field.passwordHelper'),
+          helperText: context.t('qrExport.password.rule'),
           enabled: !_loading,
           autofocus: true,
           textInputAction: TextInputAction.next,
           onChanged: (value) => setState(() => _password = value),
         ),
+        PasswordStrengthBar(password: _password, master: true),
         PasswordField(
           label: context.t('export.field.confirm'),
           errorText: _mismatch ? context.t('export.field.mismatch') : null,
@@ -291,10 +389,33 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
             if (!_loading && _password.isNotEmpty && !_mismatch) unawaited(_generate());
           },
         ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            style: smallButtonStyle,
+            onPressed: _loading ? null : () => _useOwn(false),
+            child: Text(context.t('qrExport.phrase.use')),
+          ),
+        ),
       ],
       if (_loading) WorkingNote(caption: context.t('qrExport.generating')),
     ]);
   }
+
+  /// The password Klavidor made, with no code beside it.
+  List<Widget> _phraseStep(BuildContext context, QrPrintout made, String phrase) => [
+    AppAlert(severity: AlertSeverity.success, child: Text(context.t('qrExport.ready', {'total': made.chunks.length}))),
+    const SizedBox(height: 16),
+    SectionLabel(context.t('qrExport.phrase.label')),
+    const SizedBox(height: 8),
+    _Phrase(phrase),
+    const SizedBox(height: 8),
+    Text(context.t('qrExport.phrase.keep'), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
+    if (_partial) ...[
+      const SizedBox(height: 16),
+      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.space.partial'))),
+    ],
+  ];
 
   List<Widget> _codesStep(BuildContext context, QrPrintout made) {
     final total = made.chunks.length;
@@ -302,6 +423,15 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
     final label = context.t('qrExport.chunkLabel', {'index': _active + 1, 'total': total});
     return [
       AppAlert(severity: AlertSeverity.success, child: Text(context.t('qrExport.ready', {'total': total}))),
+      if (_madeWith != null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            style: smallButtonStyle,
+            onPressed: () => setState(() => _showPassword = true),
+            child: Text(context.t('qrExport.phrase.show')),
+          ),
+        ),
       if (_partial) ...[
         const SizedBox(height: 16),
         AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.space.partial'))),
@@ -400,6 +530,34 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         child: Text(total == 1 ? context.t('qrExport.hint.one') : context.t('qrExport.hint', {'total': total}), style: AppType.caption),
       ),
     ];
+  }
+}
+
+/// The password Klavidor made, to write down; a placeholder while the word list is read.
+class _Phrase extends StatelessWidget {
+  const _Phrase(this.phrase);
+
+  final String? phrase;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.paper,
+        borderRadius: BorderRadius.circular(appRadius),
+        border: Border.all(color: p.divider),
+      ),
+      // Left to right in every language: the words are English
+      child: Text(
+        phrase ?? '…',
+        key: qrPhraseKey,
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+        style: AppType.mono(fontSize: 16, fontWeight: FontWeight.w500, color: p.text),
+      ),
+    );
   }
 }
 

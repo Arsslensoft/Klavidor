@@ -81,6 +81,7 @@ void main() {
         actions.confirm(
           member: carol.accountId,
           bundle: await bundleOf(carol),
+          fingerprint: (await bundleOf(carol)).fingerprintDigits,
           bundleSignature: await signBundle(await bundleOf(carol), carol.sig1PrivateKey),
           confirmerSig1PrivateKey: sam.sig1PrivateKey,
         ),

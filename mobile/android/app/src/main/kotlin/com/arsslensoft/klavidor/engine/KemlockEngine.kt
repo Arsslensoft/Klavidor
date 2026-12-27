@@ -44,8 +44,11 @@ object KemlockEngine {
          */
         val clipboard = ClipboardChannel(context, engine.dartExecutor.binaryMessenger)
 
-        /** Hardware device keys need no activity and live with the engine across activity handoffs. */
-        val deviceKeys = DeviceKeyChannel(engine.dartExecutor.binaryMessenger)
+        /**
+         * Hardware device keys live with the engine across activity handoffs; the one use that asks for the person
+         * takes the screen the main activity gives it.
+         */
+        val deviceKeys = DeviceKeyChannel(engine.dartExecutor.binaryMessenger, context)
         private val lifecycle = MethodChannel(engine.dartExecutor.binaryMessenger, "com.kemlock.app/lifecycle")
 
         /**

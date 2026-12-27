@@ -2,16 +2,9 @@ package com.arsslensoft.klavidor.autofill
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import com.arsslensoft.klavidor.passkeys.B64
-import com.arsslensoft.klavidor.passkeys.Inbox
 import com.arsslensoft.klavidor.passkeys.Json
-import com.arsslensoft.klavidor.passkeys.P256
 import java.security.PrivateKey
-import java.security.SecureRandom
 import java.util.UUID
-import javax.crypto.Cipher
-import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * What waits in a vault's inbox for the app (lib/features/autofill/form_inbox.dart's
@@ -110,10 +103,8 @@ sealed class FormRecord {
  * the same inbox key with an HKDF info of their own, so no two kinds share a key:
  *
  * ```text
- * {"v": 1, "kind": "card" | "identity", "epk": base64(ephemeral public point, 65 bytes),
- *  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
- * key = HKDF-SHA-256(ikm = ECDH(ephemeral, inbox key), salt = epk || inbox public point,
- *                    info = "kemlock-card-inbox-v1" | "kemlock-identity-inbox-v1", 32 bytes)
+ * {"v": 2, "kind": "card" | "identity", "bid": …, "epk": …, "nonce": …, "ct": …}
+ * info = "kemlock-card-inbox-v2" | "kemlock-identity-inbox-v2"
  * plaintext = the record's JSON, see [FormRecord]
  * ```
  *
@@ -124,11 +115,9 @@ sealed class FormRecord {
 object FormInbox {
     const val CARD = FormRecord.CARD
     const val IDENTITY = FormRecord.IDENTITY
-    const val CARD_INFO = "kemlock-card-inbox-v1"
-    const val IDENTITY_INFO = "kemlock-identity-inbox-v1"
-    private const val VERSION = 1
-
-    private val random = SecureRandom()
+    const val CARD_INFO = "kemlock-card-inbox-v2"
+    const val IDENTITY_INFO = "kemlock-identity-inbox-v2"
+    private const val VERSION = 2
 
     fun info(kind: String): String = when (kind) {
         CARD -> CARD_INFO
@@ -139,22 +128,18 @@ object FormInbox {
     /** A new file's name, `card-<uuid>.json` or `identity-<uuid>.json`. */
     fun fileName(kind: String): String = "$kind-${UUID.randomUUID()}.json"
 
-    /** [record] sealed to the inbox key whose public point is [recipient]; the ephemeral key and the nonce are fresh unless given. */
-    fun seal(record: FormRecord, recipient: ByteArray, ephemeral: Pair<PrivateKey, ByteArray>? = null, nonce: ByteArray? = null): String {
-        val (ephemeralKey, epk) = ephemeral ?: P256.newKeyPair().let { it.private to P256.point(it.public) }
-        val iv = nonce ?: ByteArray(12).also(random::nextBytes)
-        require(iv.size == 12) { "The nonce is 12 bytes" }
-        val key = Inbox.hkdf(P256.sharedSecret(ephemeralKey, recipient), salt = epk + recipient, info = info(record.kind).toByteArray(Charsets.UTF_8))
-        val ct = try {
-            Cipher.getInstance("AES/GCM/NoPadding").run {
-                init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
-                doFinal(record.toJson().toByteArray(Charsets.UTF_8))
-            }
-        } finally {
-            key.fill(0)
-        }
-        return Json.write(linkedMapOf("v" to VERSION, "kind" to record.kind, "epk" to B64.encode(epk), "nonce" to B64.encode(iv), "ct" to B64.encode(ct)))
-    }
+    /**
+     * [record] sealed to the inbox key whose public point is [recipient] and to [binder] ([BoundSeal]);
+     * the ephemeral key and the nonce are fresh unless given.
+     */
+    fun seal(
+        record: FormRecord,
+        recipient: ByteArray,
+        binder: SealBinder,
+        ephemeral: Pair<PrivateKey, ByteArray>? = null,
+        nonce: ByteArray? = null,
+    ): String =
+        BoundSeal.seal(record.toJson().toByteArray(Charsets.UTF_8), recipient, info(record.kind), VERSION, binder, record.kind, ephemeral, nonce)
 }
 
 /**

@@ -106,8 +106,9 @@ List<ListedSpace> parseSpaceList(Object? raw) {
         keyVersion: asInt(space['keyVersion']) ?? 0,
         state: state is String ? state : '',
         hasAcceptedAt: member['acceptedAt'] != null,
-        inviter: invitedBy is String && email is String && email.isNotEmpty && email.length <= _emailLimit
-            ? (account: invitedBy, email: email)
+        // Empty when the inviter is of another server, whose address is unknown here
+        inviter: invitedBy is String && email is String && email.length <= _emailLimit
+            ? (account: invitedBy, email: kmKnownEmail(email))
             : null,
         head: head is Map<String, Object?> ? '${head['seq']} ${head['link']} ${item['manifestCounter']}' : null,
       ),

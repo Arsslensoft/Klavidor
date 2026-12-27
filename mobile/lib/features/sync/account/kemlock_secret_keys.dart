@@ -3,19 +3,30 @@
 /// vault. The server never has the Secret Key, so a phone that signs in again needs it, and the Emergency Sheet is how a
 /// person keeps a copy of their own.
 ///
+/// A key is kept once, by the account's id, with the account key version it belongs to. A new sign-in knows only the
+/// address, which names the id. A key made for an account or a change the server has not answered yet is kept apart as
+/// pending, by address, and every such key stays until a sign-in shows which one the account has: none takes another's
+/// place. An account whose server moves to another address takes its keys and pins along ([VaultKmSecretKeyStore.carry]).
+///
 /// "Turn off" removes the keys ([keyKemlockSecretKeys]) but leaves the downgrade pins ([keyKemlockPins]), so a server that
 /// later answers with a weaker protocol than this phone saw for the account is still refused. The pins include the `sig2`
 /// identity key of the server's `opaque2` handshake, which the first verified sign-in leaves ([pinOpaque2ServerKey]): a server
 /// that later advertises another identity is refused as a downgrade, in a sign-in and in a password change alike.
 library;
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../crypto/account/encoding.dart';
 import '../../../crypto/account/secret_key.dart';
+import '../../../crypto/account/sig2.dart';
 import '../kemlock/km_account_changes.dart' show KmHeldSecretKey;
 import '../kemlock/km_host.dart' show KmVaultValues;
+import '../kemlock/km_models.dart' show KemlockServer;
 import '../kemlock/km_secret_key_store.dart';
+import 'kemlock_marks.dart' show kmInTurn;
 
 /// Where the Secret Keys are kept.
 const keyKemlockSecretKeys = 'backmycodes_kemlock_secret_keys';
@@ -42,22 +53,31 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
     return section is Map<String, Object?> ? Map<String, Object?>.of(section) : <String, Object?>{};
   }
 
+  /// Reads [key]'s record, lets [edit] change it and writes it back when it says so, after the writes begun before it.
+  Future<void> _change(String key, bool Function(Map<String, Object?> record) edit) => kmInTurn(() async {
+    final record = await _read(key);
+    if (edit(record)) await values.save(key, record);
+  });
+
   Future<String?> _loadText(String section, Uri server, String userId) async {
     final value = _section(await _read(keyKemlockSecretKeys), section)[_slot(server, userId)];
     return value is String ? value : null;
   }
 
-  Future<void> _saveText(String section, Uri server, String userId, String text) async {
-    final record = await _read(keyKemlockSecretKeys);
-    record[section] = {..._section(record, section), _slot(server, userId): text};
-    await values.save(keyKemlockSecretKeys, record);
-  }
-
-  Future<void> _deleteText(String section, Uri server, String userId) async {
-    final record = await _read(keyKemlockSecretKeys);
+  Future<void> _deleteText(String section, Uri server, String userId) => _change(keyKemlockSecretKeys, (record) {
     record[section] = _section(record, section)..remove(_slot(server, userId));
-    await values.save(keyKemlockSecretKeys, record);
-  }
+    return true;
+  });
+
+  /// Writes [text] as the account's key of [section]. The key version kept with the account describes the key that was
+  /// there: another one takes its place with no version, until [saveSecretKeyKeyVersion] names it.
+  Future<void> _saveKey(String section, Uri server, String userId, String text) => _change(keyKemlockSecretKeys, (record) {
+    final slot = _slot(server, userId);
+    final keys = _section(record, section);
+    if (keys[slot] != text) record['version'] = _section(record, 'version')..remove(slot);
+    record[section] = keys..[slot] = text;
+    return true;
+  });
 
   @override
   Future<KmSecretKey?> loadSecretKey(Uri server, String userId) async {
@@ -71,7 +91,7 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   }
 
   @override
-  Future<void> saveSecretKey(Uri server, String userId, KmSecretKey key) => _saveText('v1', server, userId, key.format());
+  Future<void> saveSecretKey(Uri server, String userId, KmSecretKey key) => _saveKey('v1', server, userId, key.format());
 
   @override
   Future<void> deleteSecretKey(Uri server, String userId) => _deleteText('v1', server, userId);
@@ -88,10 +108,27 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   }
 
   @override
-  Future<void> saveSecretKeyV2(Uri server, String userId, KmSecretKeyV2 key) => _saveText('v2', server, userId, key.format());
+  Future<void> saveSecretKeyV2(Uri server, String userId, KmSecretKeyV2 key) => _saveKey('v2', server, userId, key.format());
 
   @override
   Future<void> deleteSecretKeyV2(Uri server, String userId) => _deleteText('v2', server, userId);
+
+  /// The account key version kept with the account's `KL2-` key; 0, older than any, for a key kept without one (by an
+  /// earlier version of the app, or between the two writes of a replacement), and null when no key is kept.
+  @override
+  Future<int?> secretKeyKeyVersion(Uri server, String userId) async {
+    final record = await _read(keyKemlockSecretKeys);
+    final slot = _slot(server, userId);
+    final version = _section(record, 'version')[slot];
+    if (version is int) return version;
+    return _section(record, 'v2')[slot] == null ? null : 0;
+  }
+
+  @override
+  Future<void> saveSecretKeyKeyVersion(Uri server, String userId, int keyVersion) => _change(keyKemlockSecretKeys, (record) {
+    record['version'] = _section(record, 'version')..[_slot(server, userId)] = keyVersion;
+    return true;
+  });
 
   Future<int> _pin(String section, Uri server, String email, int fallback) async =>
       switch (_section(await _read(keyKemlockPins), section)[_pinSlot(server, email)]) {
@@ -99,30 +136,49 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
         _ => fallback,
       };
 
-  Future<void> _setPin(String section, Uri server, String email, int version, int fallback) async {
-    final record = await _read(keyKemlockPins);
+  Future<void> _setPin(String section, Uri server, String email, int version, int fallback) => _change(keyKemlockPins, (record) {
     final pins = _section(record, section);
     final current = switch (pins[_pinSlot(server, email)]) {
       final int known => known,
       _ => fallback,
     };
-    if (version <= current) return;
+    if (version <= current) return false;
     pins[_pinSlot(server, email)] = version;
     record[section] = pins;
-    await values.save(keyKemlockPins, record);
-  }
+    return true;
+  });
 
+  /// The higher of the address's own pin and the one an address change waits on.
   @override
-  Future<int> minSecretKeyVersion(Uri server, String email) => _pin('secretKey', server, email, 0);
+  Future<int> minSecretKeyVersion(Uri server, String email) async =>
+      math.max(await _pin('secretKey', server, email, 0), await _pin('secretKeyChange', server, email, 0));
 
   @override
   Future<void> pinSecretKeyVersion(Uri server, String email, int version) => _setPin('secretKey', server, email, version, 0);
 
   @override
-  Future<int> minAuthProtocolVersion(Uri server, String email) => _pin('auth', server, email, 1);
+  Future<int> minAuthProtocolVersion(Uri server, String email) async =>
+      math.max(await _pin('auth', server, email, 1), await _pin('authChange', server, email, 1));
 
   @override
   Future<void> pinAuthProtocolVersion(Uri server, String email, int version) => _setPin('auth', server, email, version, 1);
+
+  @override
+  Future<void> pinAddressChange(Uri server, String email, {required int secretKeyVersion, required int authProtocolVersion}) =>
+      _change(keyKemlockPins, (record) {
+        final slot = _pinSlot(server, email);
+        record['secretKeyChange'] = _section(record, 'secretKeyChange')..[slot] = secretKeyVersion;
+        record['authChange'] = _section(record, 'authChange')..[slot] = authProtocolVersion;
+        return true;
+      });
+
+  @override
+  Future<void> dropAddressChangePins(Uri server, String email) => _change(keyKemlockPins, (record) {
+    final slot = _pinSlot(server, email);
+    record['secretKeyChange'] = _section(record, 'secretKeyChange')..remove(slot);
+    record['authChange'] = _section(record, 'authChange')..remove(slot);
+    return true;
+  });
 
   /// The server's `opaque2` identity key (2,624 bytes) the first verified sign-in saw, or null when none was seen.
   Future<Uint8List?> opaque2ServerKey(Uri server) async {
@@ -137,19 +193,274 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
 
   /// Keeps [key] as the server's `opaque2` identity key. The first one stays: another is a changed identity, which a sign-in
   /// refuses, never a key to replace the pin with.
-  Future<void> pinOpaque2ServerKey(Uri server, Uint8List key) async {
-    final record = await _read(keyKemlockPins);
+  Future<void> pinOpaque2ServerKey(Uri server, Uint8List key) => _change(keyKemlockPins, (record) {
     final keys = _section(record, 'opaque2Key');
-    if (keys.containsKey(server.origin)) return;
+    if (keys.containsKey(server.origin)) return false;
     keys[server.origin] = b64urlEncode(key);
     record['opaque2Key'] = keys;
-    await values.save(keyKemlockPins, record);
+    return true;
+  });
+
+  /// The `sig2` identity key the vault's list of servers keeps for [server], which vouches for its `opaque2` key as the pin
+  /// does, or null.
+  static Uint8List? listedIdentityKey(Iterable<KemlockServer> servers, Uri server) {
+    for (final listed in servers) {
+      final text = listed.identityKey;
+      if (text == null || Uri.tryParse(listed.url)?.origin != server.origin) continue;
+      try {
+        final key = b64urlDecode(text);
+        if (key.length == Sig2.publicKeyLength) return key;
+      } on FormatException {
+        continue;
+      }
+    }
+    return null;
   }
 
   /// Both versions of the key held for the account, for the work that needs it (a password proof, the Emergency Sheet).
   Future<KmHeldSecretKey> held(Uri server, String userId) async =>
       KmHeldSecretKey(v1: await loadSecretKey(server, userId), v2: await loadSecretKeyV2(server, userId));
 
+  KmSecretKeyV2? _v2(Object? text) {
+    if (text is! String) return null;
+    try {
+      return KmSecretKeyV2.parse(text);
+    } on Sk2Exception {
+      return null;
+    }
+  }
+
+  /// The id of the account that signs in with [email] here, or null when this phone keeps no key of it.
+  Future<String?> accountIdFor(Uri server, String email) async =>
+      switch (_section(await _read(keyKemlockSecretKeys), 'ids')[_pinSlot(server, email)]) {
+        final String id => id,
+        _ => null,
+      };
+
+  Future<List<String>> _pendingTexts(Uri server, String email) async {
+    final texts = _section(await _read(keyKemlockSecretKeys), 'pending')[_pinSlot(server, email)];
+    return texts is List ? texts.whereType<String>().toList() : const [];
+  }
+
+  /// The keys made for [email] that the server may or may not have taken, oldest first. A sign-in tries them.
+  Future<List<KmSecretKeyV2>> pending(Uri server, String email) async => [
+    for (final text in await _pendingTexts(server, email)) ?_v2(text),
+  ];
+
+  Future<void> _setByAddress(String section, Uri server, String email, Object? value) => _change(keyKemlockSecretKeys, (record) {
+    final slot = _pinSlot(server, email);
+    final entries = _section(record, section)..remove(slot);
+    if (value != null) entries[slot] = value;
+    record[section] = entries;
+    return true;
+  });
+
+  /// Changes the keys kept aside for [email] as [edit] makes them.
+  Future<void> _changePending(Uri server, String email, List<String> Function(List<String> texts) edit) =>
+      _change(keyKemlockSecretKeys, (record) {
+        final slot = _pinSlot(server, email);
+        final entries = _section(record, 'pending');
+        final texts = entries[slot];
+        final left = edit(texts is List ? texts.whereType<String>().toList() : const []);
+        entries.remove(slot);
+        if (left.isNotEmpty) entries[slot] = left;
+        record['pending'] = entries;
+        return true;
+      });
+
+  /// Keeps [key] aside, beside any made before for this address.
+  Future<void> savePending(Uri server, String email, KmSecretKeyV2 key) {
+    final text = key.format();
+    return _changePending(server, email, (texts) => texts.contains(text) ? texts : [...texts, text]);
+  }
+
+  /// Forgets the keys kept aside for [email], or [only] that one.
+  Future<void> forgetPending(Uri server, String email, {KmSecretKeyV2? only}) {
+    final text = only?.format();
+    return _changePending(server, email, (texts) => text == null ? const [] : [...texts.where((kept) => kept != text)]);
+  }
+
+  /// Notes that [email] signs in to the account [userId] here, and keeps the keys given, the `KL2-` one with the account
+  /// key version it belongs to. [keyVersion] is null when nothing showed it: a key that was there keeps its own. A
+  /// [confirmed] `KL2-` key is the account's, so none is pending any more; one the person only typed confirms nothing.
+  Future<void> keep(
+    Uri server, {
+    required String userId,
+    required String email,
+    KmSecretKey? v1,
+    KmSecretKeyV2? v2,
+    int? keyVersion,
+    bool confirmed = true,
+  }) async {
+    await _setByAddress('ids', server, email, userId);
+    if (v1 != null) await saveSecretKey(server, userId, v1);
+    if (v2 != null) await saveSecretKeyV2(server, userId, v2);
+    if (v1 == null && v2 == null) return;
+    if (v2 != null && keyVersion != null) await saveSecretKeyKeyVersion(server, userId, keyVersion);
+    await _setRemoved(server, userId, false);
+    if (v2 != null && confirmed) await forgetPending(server, email);
+  }
+
+  /// Whether the person removed the account's key from this phone, which then doesn't take the server's copy by itself.
+  Future<bool> removed(Uri server, String userId) async =>
+      _section(await _read(keyKemlockSecretKeys), 'removed')[_slot(server, userId)] == true;
+
+  Future<void> _setRemoved(Uri server, String userId, bool removed) => _change(keyKemlockSecretKeys, (record) {
+    final slot = _slot(server, userId);
+    final entries = _section(record, 'removed')..remove(slot);
+    if (removed) entries[slot] = true;
+    record['removed'] = entries;
+    return true;
+  });
+
+  /// [email] is no longer the address of an account here (it moved to another one).
+  Future<void> forgetAddress(Uri server, String email) async {
+    await _setByAddress('ids', server, email, null);
+    await forgetPending(server, email);
+  }
+
+  /// The account [userId] signs in with [to] now: the address names it, and what was kept aside for [from] goes along.
+  Future<void> moveAddress(Uri server, {required String userId, required String from, required String to}) async {
+    final aside = await pending(server, from);
+    await forgetAddress(server, from);
+    await _setByAddress('ids', server, to, userId);
+    for (final key in aside) {
+      await savePending(server, to, key);
+      key.wipeKey();
+    }
+  }
+
+  /// Forgets the account's keys on this phone, those still kept under an address it had before too; the pins stay.
+  Future<void> forget(Uri server, {required String userId, required String email}) async {
+    await _change(keyKemlockSecretKeys, (record) {
+      for (final name in const ['v1', 'v2', 'version']) {
+        record[name] = _section(record, name)..removeWhere((slot, _) => slot.endsWith('|$userId'));
+      }
+      // What was noted as brought from an older address holds keys of the account too
+      record['carried'] = _section(record, 'carried')..removeWhere((note, _) => note.contains('|$userId|'));
+      return true;
+    });
+    await _setRemoved(server, userId, true);
+    await forgetAddress(server, email);
+  }
+
+  /// Brings under [server] what this phone keeps of the account under an address it had before, for an account whose server
+  /// moved: the key with its version, the keys kept aside, and the pins of [email], which only go up. Nothing is taken from
+  /// the old address, so what was there stays readable until the new one is. What waits on an answer, the keys kept aside and
+  /// the pins of an address change, is brought once and noted: dropped at [server] since, it doesn't come back. Only for an
+  /// address the person agreed to: the vault's own list of servers, [listed], names it. A listed address this phone keeps no
+  /// key under, but pins of [email], has its pins brought along.
+  Future<void> carry(Uri server, {required String userId, required String email, Iterable<KemlockServer> listed = const []}) async {
+    final mail = email.trim().toLowerCase();
+    final slot = _slot(server, userId);
+    final address = _pinSlot(server, email);
+    final origins = <String>{};
+    await _change(keyKemlockSecretKeys, (record) {
+      final keys = {
+        for (final name in const ['v1', 'v2', 'version', 'removed', 'ids', 'pending', 'carried']) name: _section(record, name),
+      };
+      origins.addAll({
+        for (final name in const ['v1', 'v2', 'removed'])
+          for (final slot in keys[name]!.keys)
+            if (slot.endsWith('|$userId')) slot.substring(0, slot.lastIndexOf('|')),
+        for (final MapEntry(:key, :value) in keys['ids']!.entries)
+          if (value == userId && key.endsWith('|$mail')) key.substring(0, key.lastIndexOf('|')),
+      });
+      origins.remove(server.origin);
+      if (origins.isEmpty) return false;
+
+      var changed = false;
+      void put(String name, String slot, Object value) {
+        if (jsonEncode(keys[name]![slot]) == jsonEncode(value)) return;
+        keys[name]![slot] = value;
+        changed = true;
+      }
+
+      if (keys['removed']![slot] != true) {
+        // The newest of the account's keys wins; a key kept without a version counts as older than any
+        int versionAt(String at) => switch (keys['version']!['$at|$userId']) {
+          final int version => version,
+          _ => 0,
+        };
+        var newest = keys['v2']![slot] == null ? -1 : versionAt(server.origin);
+        String? from;
+        for (final origin in origins) {
+          if (keys['v2']!['$origin|$userId'] != null && versionAt(origin) > newest) {
+            newest = versionAt(origin);
+            from = origin;
+          }
+        }
+        if (from != null) {
+          put('v2', slot, keys['v2']!['$from|$userId']!);
+          if (keys['version']!['$from|$userId'] case final Object version) {
+            put('version', slot, version);
+          } else if (keys['version']!.remove(slot) != null) {
+            changed = true;
+          }
+        }
+        for (final origin in origins) {
+          if (keys['v1']![slot] == null) {
+            if (keys['v1']!['$origin|$userId'] case final Object key) put('v1', slot, key);
+          }
+          final note = '$slot|$origin';
+          if (keys['pending']!['$origin|$mail'] case final List<Object?> aside) {
+            final taken = keys['carried']![note];
+            final fresh = [
+              for (final text in aside)
+                if (taken is! List || !taken.contains(text)) text,
+            ];
+            if (fresh.isNotEmpty) {
+              final here = keys['pending']![address];
+              put('pending', address, <Object?>{if (here is List<Object?>) ...here, ...fresh}.toList());
+            }
+            put('carried', note, aside);
+          } else if (keys['carried']!.remove(note) != null) {
+            changed = true;
+          }
+        }
+        // Removed from the phone under the old address: the server's copy isn't taken back by itself at the new one either
+        if (keys['v1']![slot] == null && keys['v2']![slot] == null && origins.any((at) => keys['removed']!['$at|$userId'] == true)) {
+          put('removed', slot, true);
+        }
+      }
+      // The address names the account here only where it did before
+      if (keys['ids']![address] == null && origins.any((at) => keys['ids']!['$at|$mail'] == userId)) put('ids', address, userId);
+      if (changed) record.addAll(keys);
+      return changed;
+    });
+
+    final pinned = {...origins, for (final other in listed) ?Uri.tryParse(other.url)?.origin}..remove(server.origin);
+    if (pinned.isEmpty) return;
+    await _change(keyKemlockPins, (pins) {
+      var changed = false;
+      final carried = _section(pins, 'carried');
+      for (final name in const ['secretKey', 'auth', 'secretKeyChange', 'authChange']) {
+        final section = _section(pins, name);
+        for (final origin in pinned) {
+          final old = section['$origin|$mail'];
+          if (name.endsWith('Change')) {
+            final note = '$slot|$origin|$name';
+            if (old == null) {
+              if (carried.remove(note) != null) changed = true;
+              continue;
+            }
+            if (carried[note] == old) continue;
+            carried[note] = old;
+            changed = true;
+          }
+          final here = section[address];
+          if (old is int && (here is! int || old > here)) {
+            section[address] = old;
+            changed = true;
+          }
+        }
+        pins[name] = section;
+      }
+      pins['carried'] = carried;
+      return changed;
+    });
+  }
+
   /// Forgets every Secret Key, as "Turn off" does; the pins stay.
-  void clearKeys() => values.remove(keyKemlockSecretKeys);
+  void clearKeys() => unawaited(kmInTurn(() async => values.remove(keyKemlockSecretKeys)));
 }

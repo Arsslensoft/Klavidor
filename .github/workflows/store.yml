@@ -12,18 +12,32 @@ name: Store builds
 # Both builds take the version name from mobile/pubspec.yaml and a build number made
 # from the run's number, so every run gets a new, higher one in both stores.
 #
+# Each platform is two jobs, on two runners:
+#
+#   build  runs Flutter, Gradle, CocoaPods and Xcode, and so whatever the dependencies
+#          run. It has no environment and no secret. It hands over one unsigned file (the
+#          app bundle, or the Xcode archive made without signing) and its SHA-256.
+#   sign   in the store environment, which asks for a reviewer. It installs no dependency
+#          and runs no build: it checks the SHA-256, signs with the JDK's jarsigner or
+#          exports with Xcode, and uploads. Of the repository it checks out only the
+#          scripts that do that (mobile/tool/release), and the iOS entitlements.
+#
 # The keys are in the store environment, which only main and v* tags can use:
 #   PLAY_UPLOAD_KEYSTORE           Play upload key, a PKCS12 keystore in base64, alias upload
+#                                  (RSA, as Play requires of an upload key)
 #   PLAY_UPLOAD_KEYSTORE_PASSWORD  its password (the store's and the key's)
 #   PLAY_SERVICE_ACCOUNT_JSON      a Google Cloud service account's key, with release
 #                                  permissions for the app in Play Console
 #   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Admin, so Xcode can make the
 #   ASC_KEY_P8                     distribution certificate and profiles itself) and its .p8
-# and the variable APPLE_TEAM_ID names the team that signs the iOS app.
+# and the variable APPLE_TEAM_ID names the team that signs the iOS app. APPLE_APP_ID_PREFIX
+# is needed only if the app ids' prefix is not the team id.
 #
-# Neither job restores a cache. A cache is written by any job on main, one that runs a
-# dependency's code included, and these jobs hold the signing keys: the Flutter SDK, the
-# packages and Gradle are downloaded, and checked against the lockfiles and checksums, every run.
+# No job restores a cache. A cache is written by any job on main, one that runs a
+# dependency's code included: the Flutter SDK, the packages and Gradle are downloaded, and
+# checked against the pinned commit, lockfiles and checksums, every run.
+#
+# A tag whose commit is not on main is refused.
 #
 # The free build, for F-Droid and the releases page, is release.yml's.
 
@@ -58,13 +72,15 @@ env:
   BUILD_NUMBER_BASE: "10000"
 
 jobs:
-  android:
-    name: Google Play
+  android-build:
+    name: Google Play build
     if: github.event_name == 'push' || inputs.android
     runs-on: ubuntu-26.04
-    environment: store
     permissions:
       contents: read
+    outputs:
+      build_number: ${{ steps.number.outputs.build_number }}
+      sha256: ${{ steps.bundle.outputs.sha256 }}
     defaults:
       run:
         working-directory: mobile
@@ -72,60 +88,117 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, for the check that the commit is on main
+          fetch-depth: 0
+
+      - name: The commit is on main
+        working-directory: .
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not a commit of main: nothing is built from it"; exit 1; }
 
       - name: The tag is the pubspec's version
         working-directory: .
         run: tool/ci/check_release_version.sh
+
+      # Nothing is built from a package reported as malware or with a known advisory
+      - name: Dependency guard
+        working-directory: .
+        run: node .github/scripts/dependency-guard.mjs --release
 
       - uses: ./.github/actions/setup-flutter
         with:
           cache: "false"
 
       - name: Build number
-        run: echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+        id: number
+        run: echo "build_number=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
 
-      # android/key.properties is what build.gradle.kts signs a release with; it and the
-      # keystore live only for this job.
-      - name: Upload key
+      # There is no android/key.properties here, so build.gradle.kts leaves the bundle unsigned.
+      - name: Build the app bundle, unsigned
         env:
-          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
-          PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
-        run: |
-          umask 077
-          base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/upload.p12"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' \
-            "$RUNNER_TEMP/upload.p12" "$PASSWORD" "$PASSWORD" > android/key.properties
-
-      - name: Build the app bundle
+          BUILD_NUMBER: ${{ steps.number.outputs.build_number }}
         run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release --build-number "$BUILD_NUMBER"
 
-      - name: Forget the upload key
-        if: always()
-        run: rm -f android/key.properties "$RUNNER_TEMP/upload.p12"
+      - name: Checksum of the bundle
+        id: bundle
+        run: |
+          sum=$(sha256sum build/app/outputs/bundle/release/app-release.aab | cut -d' ' -f1)
+          echo "sha256=$sum" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kemlock-play-unsigned-${{ steps.number.outputs.build_number }}
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    name: Google Play
+    needs: android-build
+    runs-on: ubuntu-26.04
+    environment: store
+    permissions:
+      contents: read
+    env:
+      BUILD_NUMBER: ${{ needs.android-build.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The history, for the check that the commit is on main
+          fetch-depth: 0
+          sparse-checkout: mobile/tool/release
+
+      - name: The commit is on main
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not a commit of main: nothing is built from it"; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kemlock-play-unsigned-${{ needs.android-build.outputs.build_number }}
+          path: ${{ runner.temp }}/unsigned
+
+      - name: The bundle is the one the build handed over
+        env:
+          SHA256: ${{ needs.android-build.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/unsigned/app-release.aab" | sha256sum -c -
+
+      - name: Sign the bundle
+        env:
+          PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+        run: mobile/tool/release/sign_bundle.sh "$RUNNER_TEMP/unsigned/app-release.aab" "$RUNNER_TEMP/app-release.aab"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kemlock-play-${{ env.BUILD_NUMBER }}
-          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          path: ${{ runner.temp }}/app-release.aab
           if-no-files-found: error
           retention-days: 30
+          # Running this job again, after a failed upload, signs the same build again
+          overwrite: true
 
       - name: Upload to Google Play
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           TRACK: ${{ inputs.play_track || 'internal' }}
         run: |
-          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' mobile/pubspec.yaml)
           export RELEASE_NAME="$version ($BUILD_NUMBER)"
-          node tool/release/play_upload.mjs com.arsslensoft.klavidor build/app/outputs/bundle/release/app-release.aab "$TRACK"
+          export EXPECTED_VERSION_CODE="$BUILD_NUMBER"
+          node mobile/tool/release/play_upload.mjs com.arsslensoft.klavidor "$RUNNER_TEMP/app-release.aab" "$TRACK"
 
-  ios:
-    name: TestFlight
+  ios-build:
+    name: TestFlight build
     if: github.event_name == 'push' || inputs.ios
     runs-on: macos-26
-    environment: store
     permissions:
       contents: read
+    outputs:
+      build_number: ${{ steps.number.outputs.build_number }}
+      sha256: ${{ steps.archive.outputs.sha256 }}
     defaults:
       run:
         working-directory: mobile
@@ -133,10 +206,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: The commit is on main
+        working-directory: .
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not a commit of main: nothing is built from it"; exit 1; }
 
       - name: The tag is the pubspec's version
         working-directory: .
         run: tool/ci/check_release_version.sh
+
+      # Nothing is built from a package reported as malware or with a known advisory
+      - name: Dependency guard
+        working-directory: .
+        run: node .github/scripts/dependency-guard.mjs --release
 
       - uses: ./.github/actions/setup-flutter
         with:
@@ -151,45 +236,109 @@ jobs:
             { echo "::error::The AutoFill extension needs the iOS 26.2 SDK or later, and this Xcode has $sdk"; exit 1; }
 
       - name: Build number
-        run: echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+        id: number
+        run: echo "build_number=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
 
-      # ios/Signing.xcconfig names the team for the app and both extensions (Signing.example.xcconfig).
-      - name: Team and App Store Connect key
+      # With the commands of ci.yml's "Release archive". Nothing is signed: the entitlements and the
+      # Keychain access groups, which need the team's prefix, are put in by the signing job.
+      - name: Archive, unsigned
+        id: archive
+        env:
+          BUILD_NUMBER: ${{ steps.number.outputs.build_number }}
+        run: |
+          flutter build ios --release --no-codesign --config-only --build-number "$BUILD_NUMBER"
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO -quiet
+          # One file, so that the links and file modes of the archive survive the artifact
+          tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/Kemlock.xcarchive.tar" Kemlock.xcarchive
+          echo "sha256=$(shasum -a 256 "$RUNNER_TEMP/Kemlock.xcarchive.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kemlock-ios-unsigned-${{ steps.number.outputs.build_number }}
+          path: ${{ runner.temp }}/Kemlock.xcarchive.tar
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: TestFlight
+    needs: ios-build
+    runs-on: macos-26
+    environment: store
+    permissions:
+      contents: read
+    env:
+      BUILD_NUMBER: ${{ needs.ios-build.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The history, for the check that the commit is on main
+          fetch-depth: 0
+          sparse-checkout: |
+            mobile/tool/release
+            mobile/ios/Runner
+            mobile/ios/AutoFill
+            mobile/ios/Share
+
+      - name: The commit is on main
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main ||
+            { echo "::error::$GITHUB_REF_NAME is not a commit of main: nothing is built from it"; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kemlock-ios-unsigned-${{ needs.ios-build.outputs.build_number }}
+          path: ${{ runner.temp }}/unsigned
+
+      - name: The archive is the one the build handed over
+        env:
+          SHA256: ${{ needs.ios-build.outputs.sha256 }}
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/unsigned/Kemlock.xcarchive.tar" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/archive"
+          tar -C "$RUNNER_TEMP/archive" -xf "$RUNNER_TEMP/unsigned/Kemlock.xcarchive.tar"
+
+      # An archive made without signing has no entitlements, and export keeps only those it finds: the
+      # app would lose its app group, Keychain groups, AutoFill and passkey provider. ios_sign.py
+      # signs it ad hoc with the repository's entitlements first, and writes the Keychain groups,
+      # which are made from the team's prefix, into the built Info.plist files.
+      - name: Give the archive its entitlements
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
-          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
         run: |
           [ -n "$TEAM" ] || { echo "::error::The APPLE_TEAM_ID variable is not set"; exit 1; }
-          echo "DEVELOPMENT_TEAM = $TEAM" > ios/Signing.xcconfig
+          python3 -I mobile/tool/release/ios_sign.py prepare \
+            --archive "$RUNNER_TEMP/archive/Kemlock.xcarchive" --ios mobile/ios \
+            --team "$TEAM" --prefix "${APP_ID_PREFIX:-$TEAM}." --build-number "$BUILD_NUMBER"
+
+      - name: App Store Connect key
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
           umask 077
           printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/asc.p8"
 
-      # Xcode signs with the team's cloud-managed distribution certificate and makes the
-      # App Store profiles it needs (-allowProvisioningUpdates with the API key).
-      - name: Archive
-        env:
-          KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          flutter build ios --release --config-only --build-number "$BUILD_NUMBER"
-          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" -quiet
-
-      - name: Upload to TestFlight
+      # Xcode signs with the team's cloud-managed distribution certificate and makes the App Store
+      # profiles it needs (-allowProvisioningUpdates with the API key). The export is made once to a
+      # file and checked, and only then a second time, to App Store Connect.
+      - name: Sign, check and upload to TestFlight
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           TEAM: ${{ vars.APPLE_TEAM_ID }}
+          APP_ID_PREFIX: ${{ vars.APPLE_APP_ID_PREFIX }}
         run: |
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          export_to() {
+            cat > "$RUNNER_TEMP/ExportOptions-$1.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>$1</string>
             <key>teamID</key><string>$TEAM</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -197,10 +346,15 @@ jobs:
           </dict>
           </plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/archive/Kemlock.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-$1.plist" -exportPath "$RUNNER_TEMP/$1" \
+              -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
+              -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          }
+          export_to export
+          python3 -I mobile/tool/release/ios_sign.py check --ipa "$RUNNER_TEMP"/export/*.ipa --ios mobile/ios \
+            --team "$TEAM" --prefix "${APP_ID_PREFIX:-$TEAM}." --build-number "$BUILD_NUMBER"
+          export_to upload
 
       - name: Forget the App Store Connect key
         if: always()

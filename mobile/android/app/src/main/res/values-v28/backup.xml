@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Android 9 the rule files say what a backup takes. -->
+<resources>
+    <bool name="allow_backup">true</bool>
+</resources>

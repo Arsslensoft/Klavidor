@@ -8,9 +8,10 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/ui/ui.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
 import '../../../fakes/fake_push_tokens.dart';
+import '../../../helpers/fingerprint_check.dart';
 import '../../../helpers/test_app.dart';
 import '../kemlock/fake_kemlock_accounts.dart';
 import '../kemlock/km_phone_kit.dart';
@@ -53,11 +54,6 @@ Future<SyncSheetKit> _openNotice(WidgetTester tester, AccountRoutes routes) asyn
 
 void main() {
   setUpAll(makeAccountOwner);
-
-  test('the fingerprint is read in lines of four groups of five digits', () {
-    final digits = List.generate(12, (i) => '${10000 + i}').join();
-    expect(fingerprintLines(digits), ['10000 10001 10002 10003', '10004 10005 10006 10007', '10008 10009 10010 10011']);
-  });
 
   testWidgets('says so when nobody is named and nobody names the account', (tester) async {
     await openAccountWidget(tester, _routes(), () => const KemlockEmergencySheet());
@@ -187,6 +183,17 @@ void main() {
     expect(find.textContaining(t('kemlock.acct.emergency.state.waiting', {'days': 0})), findsNothing);
   });
 
+  testWidgets('a contact of another server, whose address is unknown, is said as that', (tester) async {
+    final routes = _routes(
+      trusted: [
+        _view({..._grant('g-1', 'accepted'), 'granteeEmail': ''}),
+      ],
+    );
+    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+
+    expect(find.text(t('kemlock.acct.emergency.unknownAddress')), findsOneWidget);
+  });
+
   testWidgets('a request in progress can be approved or refused by the grantor', (tester) async {
     final routes = _routes(
       trusted: [_view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String()))],
@@ -311,6 +318,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('emergency-confirm')), findsOneWidget);
     expect(review, findsNothing);
+
+    // Nothing is confirmed until the four hidden groups are typed as the contact reads them
+    final confirm = find.byKey(const ValueKey('emergency-confirm'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await typeAskedGroups(tester);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
 
     await tapButton(tester, t('changePw.cancel'));
     expect(find.byKey(const ValueKey('emergency-confirm')), findsNothing);

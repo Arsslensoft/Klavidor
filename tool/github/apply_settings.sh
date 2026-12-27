@@ -12,6 +12,8 @@
 #   --no-admin-bypass      the ruleset has no bypass: the owner's own pull requests need an approving
 #                          review from someone else too. With one maintainer they could never merge.
 #   --no-tag-ruleset       don't protect the v* release tags
+#   --store-reviewer login who approves a use of the store environment, when it has no reviewer yet
+#                          (default iarsslen)
 #
 # What it sets, and where each part is explained:
 #   - the repository: squash merge only (the pull request's title and description become the commit,
@@ -19,14 +21,19 @@
 #     adds a DCO sign-off, no wiki or projects, a description and topics;
 #   - private vulnerability reporting (.github/SECURITY.md), Dependabot alerts and security updates
 #     (.github/dependabot.yml), secret scanning and push protection (.github/workflows/secret-scan.yml);
-#   - GitHub Actions: the workflow token reads only by default, and Actions may approve pull requests
-#     (the Dependabot auto-merge workflow approves the security updates it merges);
+#   - GitHub Actions: the workflow token reads only by default, and Actions may not approve or open
+#     pull requests (the Dependabot auto-merge workflow approves with DEPENDABOT_APPROVE_TOKEN),
+#     except while the repository has no RELEASE_PLEASE_TOKEN secret: release-please.yml then opens
+#     its pull request with the workflow token;
 #   - a ruleset on main: a pull request with one approving review of a code owner (.github/CODEOWNERS)
 #     and the conversations resolved; a new commit dismisses the approval, and whoever pushed last
 #     can't be the approver (dependabot-automerge.yml and dependabot-lockfiles.yml count on all
 #     three); the required checks below passing on an up to date branch, linear history, squash only, no force
 #     push, no deletion;
-#   - a ruleset that stops the v* release tags from being moved or deleted.
+#   - a ruleset that lets only administrators create, move or delete a v* release tag, which
+#     starts the store and release builds;
+#   - the store environment, which holds the store builds' keys (.github/workflows/store.yml): only
+#     main and v* tags can use it, and a reviewer approves each use. Its secrets are set by hand.
 #
 # The required checks are the job names of the workflows, exactly (the check name is the job's `name:`):
 #   CI gate                .github/workflows/ci.yml          every Dart, Android, iOS and wasm job (see its header)
@@ -46,6 +53,7 @@ dry=0
 yes=0
 admin_bypass=1
 tag_ruleset=1
+store_reviewer="iarsslen"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -55,6 +63,8 @@ while [ $# -gt 0 ]; do
     --repo=*) repo="${1#--repo=}" ;;
     --no-admin-bypass) admin_bypass=0 ;;
     --no-tag-ruleset) tag_ruleset=0 ;;
+    --store-reviewer) store_reviewer="${2:?--store-reviewer needs a login}"; shift ;;
+    --store-reviewer=*) store_reviewer="${1#--store-reviewer=}" ;;
     -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -164,7 +174,7 @@ tag_rules=$(
   "enforcement": "active",
   "bypass_actors": [{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}],
   "conditions": { "ref_name": { "include": ["refs/tags/v*"], "exclude": [] } },
-  "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" }, { "type": "update" } ]
+  "rules": [ { "type": "creation" }, { "type": "deletion" }, { "type": "non_fast_forward" }, { "type": "update" } ]
 }
 JSON
 )
@@ -216,10 +226,26 @@ api PATCH "repos/$repo" '{
   }
 }'
 
-section "GitHub Actions: read-only token by default; Actions may approve pull requests"
+section "GitHub Actions: read-only token by default; Actions may not approve pull requests"
+# Opening and approving pull requests are one switch. release-please.yml needs it while it has no
+# token of its own; an approval made that way does not count on main, which asks for a code owner's.
+may_open=false
+if [ "$dry" = 0 ]; then
+  # The token may be the repository's secret or the organization's. Not knowing leaves the right off.
+  if secrets="$(gh secret list --repo "$repo" --json name --jq '.[].name' &&
+    gh api --paginate "repos/$repo/actions/organization-secrets" --jq '.secrets[].name')"; then
+    if ! grep -qx RELEASE_PLEASE_TOKEN <<<"$secrets"; then
+      may_open=true
+      echo "  RELEASE_PLEASE_TOKEN is not set: release-please.yml needs Actions to open pull requests"
+    fi
+  else
+    echo "  WARNING: the secrets could not be listed, so Actions may not open pull requests; without" >&2
+    echo "  RELEASE_PLEASE_TOKEN, release-please.yml then cannot open its release pull request" >&2
+  fi
+fi
 api PUT "repos/$repo/actions/permissions/workflow" '{
   "default_workflow_permissions": "read",
-  "can_approve_pull_request_reviews": true
+  "can_approve_pull_request_reviews": '"$may_open"'
 }'
 
 # A ruleset is created, or updated if one of that name exists: its rules, bypass list and branches are
@@ -245,6 +271,52 @@ apply_ruleset "Protect main" "$main_ruleset"
 if [ "$tag_ruleset" = 1 ]; then
   section "Ruleset on v* tags"
   apply_ruleset "Protect release tags" "$tag_rules"
+fi
+
+section "Environment store: a reviewer, and only main and v* tags"
+# The reviewers it has already are kept. prevent_self_review stays off: with one maintainer, who
+# pushes the tag approves the upload.
+reviewers=""
+policies=""
+if [ "$dry" = 0 ]; then
+  reviewers="$(gh api "repos/$repo/environments/store" \
+    --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[] | {type: .type, id: .reviewer.id}] | if length > 0 then tojson else empty end' 2>/dev/null)" || reviewers=""
+  if [ -z "$reviewers" ]; then
+    reviewer_id="$(gh api "users/$store_reviewer" --jq .id)" && reviewers="[{\"type\": \"User\", \"id\": $reviewer_id}]"
+  fi
+else
+  reviewers="[{\"type\": \"User\", \"id\": \"<id of $store_reviewer>\"}]"
+fi
+if [ -z "$reviewers" ]; then
+  echo "      FAILED: there is no user $store_reviewer to review the store environment" >&2
+  failures=$((failures + 1))
+else
+  api PUT "repos/$repo/environments/store" "$(
+    cat <<JSON
+{
+  "wait_timer": 0,
+  "prevent_self_review": false,
+  "reviewers": $reviewers,
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true }
+}
+JSON
+  )"
+  if [ "$dry" = 0 ]; then
+    policies="$(gh api "repos/$repo/environments/store/deployment-branch-policies" \
+      --jq '.branch_policies[] | "\(.type // "branch") \(.name)"' 2>/dev/null)" || policies=""
+  fi
+  for policy in 'branch main' 'tag v*'; do
+    printf '%s\n' "$policies" | grep -qxF -- "$policy" ||
+      api POST "repos/$repo/environments/store/deployment-branch-policies" \
+        "{\"name\": \"${policy#* }\", \"type\": \"${policy%% *}\"}"
+  done
+  # Any other policy lets one more ref use the environment's secrets: said, not removed
+  while IFS= read -r policy; do
+    case "$policy" in
+      '' | 'branch main' | 'tag v*') ;;
+      *) echo "      WARNING: the store environment can also be used by ${policy%% *} ${policy#* }: remove that policy in the repository's settings" >&2 ;;
+    esac
+  done <<<"$policies"
 fi
 
 echo

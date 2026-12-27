@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -5,7 +6,7 @@ import Security
 /// The files the app writes and the AutoFill extension reads, in `Autofill/`
 /// in the App Group container both share (openspec: add-passwords, the code-autofill spec):
 ///
-/// - `<vault>.copy`: the vault's autofill copy, encrypted to [AutofillKey];
+/// - `<vault>.copy`: the vault's autofill copy, sealed to [AutofillKey] and the phone's binder key (`BoundSeal`);
 /// - `<vault>.index.json`: its ids, issuers and domains, while suggestions may name the service,
 ///   and its logins' names, usernames and domains while its passwords are on;
 /// - `<vault>.picks`: accounts and logins chosen for a website, one encrypted line each, appended by the extension;
@@ -45,6 +46,9 @@ struct AutofillStore {
   }
 
   let folder: URL
+
+  /// The phone's binder key, which every seal here takes; another in the tests.
+  var binders: SealBinders = KeychainSealBinders()
 
   /// The store in the App Group container, or in Application Support for a build without the group.
   static func shared() -> AutofillStore {
@@ -92,9 +96,10 @@ struct AutofillStore {
 
   /// Keeps `Autofill/`, once made, out of the phone's backups, as the share hand-over files are
   /// (`SharedItemFile`): its indexes, picks and passkey names say in the clear what the vault
-  /// encrypts, and what is sealed there opens only with this phone's key. Said again at every
+  /// encrypts, and what is sealed there opens only with this phone's keys. Said again at every
   /// write, since the folder goes and comes back when biometrics change. The inbox, beside it,
-  /// stays in backups: it is sealed to the vault's key and holds passkeys the vault doesn't yet.
+  /// stays in backups: it holds passkeys the vault doesn't yet, and a restore to this phone brings
+  /// them back. On another phone its files open no more, and the app says so.
   private func keepFolderOutOfBackups() throws {
     var url = folder
     var values = URLResourceValues()
@@ -193,12 +198,14 @@ struct AutofillStore {
     // biometrics: both throw, and nothing is removed
     var key = try AutofillKey.existing()
     let made = try readIfPresent(stateURL)
-    if key == nil || made != state {
+    // A copy under a binder key that is gone opens no more, like one under a key biometrics changed since
+    if key == nil || made != state || binderLost() {
       removeAll()
       key = try AutofillKey.create()
       try write(state, to: stateURL)
     }
-    try write(try AutofillKey.encrypt(copy, to: key!), to: copyURL(vault))
+    guard let publicKey = SecKeyCopyPublicKey(key!) else { throw AutofillKeyError.failed("No public key") }
+    try write(try AutofillKey.seal(copy, toPublicKey: publicKey, binder: try binders.made()), to: copyURL(vault))
     if let index {
       try write(index, to: indexURL(vault))
       keepNamedPicks(vault, copy: copy, index: index)
@@ -252,7 +259,7 @@ struct AutofillStore {
   }
 
   /// Removes every vault's files and the key, which goes even when a file stays; false when one is
-  /// still there. The inboxes stay: see [removeEverything].
+  /// still there. The inboxes stay, and the binder key they were sealed with: see [removeEverything].
   @discardableResult
   func reset() -> Bool {
     let gone = removeAll()
@@ -264,7 +271,9 @@ struct AutofillStore {
   @discardableResult
   func removeEverything() -> Bool {
     let gone = reset()
-    return removed([inboxRoot]) && gone
+    guard removed([inboxRoot]) && gone else { return false }
+    // Nothing is left that it sealed
+    return binders.delete()
   }
 
   /// Keeps [domains], the breach list's, for the warning before a fill. Public data, so in the clear.
@@ -277,13 +286,26 @@ struct AutofillStore {
   /// The domains of the sites a breach took passwords from, as the app last wrote them; none before it did.
   func breachedSites() -> BreachedSites { BreachedSites.read(breachedURL) }
 
-  /// Whether the key still opens the copies, as far as can be told without using it: it exists, and
-  /// biometrics are as they were when it last opened one here. The app's `key.state` is no help: iOS
+  /// Whether a vault's copy names a binder key this phone no longer holds. A Keychain that can't say
+  /// now, as while the phone is locked, says nothing.
+  func binderLost() -> Bool {
+    let named = vaults().compactMap { vault in read(copyURL(vault)).flatMap(BoundSeal.binderId) }
+    guard !named.isEmpty else { return false }
+    do {
+      let held = try binders.existing()?.id
+      return named.contains { $0 != held }
+    } catch {
+      return false
+    }
+  }
+
+  /// Whether the key still opens the copies, as far as can be told without using it: it exists, the
+  /// binder key the copies name is here, and biometrics are as they were when it last opened one here. The app's `key.state` is no help: iOS
   /// gives each bundle id a fingerprint of its own for the same faces and fingers. A key the
   /// extension hasn't used yet is therefore tried ([confirmKey]), and the Keychain itself refuses
   /// one whose biometrics changed (`.biometryCurrentSet`).
   func keyIsCurrent(state: Data? = AutofillKey.biometricState()) -> Bool {
-    guard read(stateURL) != nil, AutofillKey.find() != nil, let state else { return false }
+    guard read(stateURL) != nil, AutofillKey.find() != nil, let state, !binderLost() else { return false }
     guard let seen = read(extensionStateURL) else { return true }
     return seen == state
   }
@@ -326,8 +348,9 @@ struct AutofillStore {
     for vault in vaults() {
       guard let sealed = read(copyURL(vault)) else { continue }
       do {
-        let plain = try AutofillKey.decrypt(sealed, with: key)
+        let plain = try AutofillKey.open(sealed, with: key, binder: binders.existing)
         decrypted = true
+        if !AutofillKey.isBound(sealed) { rewrite(plain, over: sealed, at: copyURL(vault), key: key) }
         if let copy = try? AutofillCopy(json: plain), copy.vault == vault { copies.append(copy) }
       } catch {
         // One vault's damaged copy, which mustn't be read as biometrics having changed for every vault
@@ -336,6 +359,15 @@ struct AutofillStore {
     }
     if !decrypted, let failure { throw failure }
     return copies
+  }
+
+  /// What an earlier version sealed to the hardware key alone, opened, is written again, bound to
+  /// this phone, unless something else wrote [url] meanwhile.
+  private func rewrite(_ plain: Data, over stored: Data, at url: URL, key: SecKey) {
+    guard let publicKey = SecKeyCopyPublicKey(key), let binder = try? binders.made(),
+      let sealed = try? AutofillKey.seal(plain, toPublicKey: publicKey, binder: binder), read(url) == stored
+    else { return }
+    try? write(sealed, to: url)
   }
 
   /// The picks remembered for [vault], decrypted with the key [context] unlocked; later lines win,
@@ -348,19 +380,31 @@ struct AutofillStore {
   func openPicks(_ vault: String, with key: SecKey) -> [AutofillPick] {
     guard let data = read(picksURL(vault)), let text = String(data: data, encoding: .utf8) else { return [] }
     let rawLines = text.split(separator: "\n").filter { !$0.isEmpty }
+    // A line that didn't open for a reason that may pass: the file stays as it is, which would otherwise drop it
+    var waiting = false
     let decoded: [AutofillPick] = rawLines.compactMap { line in
-      guard let sealed = Data(base64Encoded: String(line)), let plain = try? AutofillKey.decrypt(sealed, with: key) else { return nil }
-      return try? AutofillPick(lineJSON: plain)
+      guard let sealed = Data(base64Encoded: String(line)) else { return nil }
+      do {
+        // On a line of its own: a `try?` around it would take the error the catch below reads
+        let plain = try AutofillKey.open(sealed, with: key, binder: binders.existing)
+        return try? AutofillPick(lineJSON: plain)
+      } catch {
+        if !Self.isOfTheSeal(error) { waiting = true }
+        return nil
+      }
     }
     let renamed = renames(vault)
     let compacted = Self.compactPicks(decoded.map { AutofillPick(target: $0.target, account: renamed[$0.account] ?? $0.account) })
-    if !renamed.isEmpty || compacted.count < rawLines.count {
+    let old = rawLines.contains { line in Data(base64Encoded: String(line)).map { !AutofillKey.isBound($0) } ?? false }
+    if !waiting, !renamed.isEmpty || compacted.count < rawLines.count || old {
       let url = picksURL(vault)
       var written = false
       if compacted.isEmpty {
         remove(url)
         written = true
-      } else if let lines = try? compacted.map({ try AutofillKey.encrypt(try $0.lineJSON(), to: key).base64EncodedString() }) {
+      } else if let publicKey = SecKeyCopyPublicKey(key), let binder = try? binders.made(),
+        let lines = try? compacted.map({ try AutofillKey.seal(try $0.lineJSON(), toPublicKey: publicKey, binder: binder).base64EncodedString() })
+      {
         written = (try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)) != nil
       }
       // The picks say the new ids now. Kept, the ids would send a pick made later for an old one, which may be an item
@@ -370,14 +414,20 @@ struct AutofillStore {
     return compacted
   }
 
+  /// Whether [error] says a line itself opens no more, not that the phone couldn't open it now.
+  private static func isOfTheSeal(_ error: Error) -> Bool {
+    if let key = error as? AutofillKeyError { return key == .stale }
+    return error is PasskeyInbox.Failure || error is CryptoKitError
+  }
+
   /// Remembers [pick] for [vault]: an encrypted line, which needs only the
   /// public key, and the same in the clear while the vault's index names it
   /// in suggestions (see `AutofillPlainPicks.remembering`); [login] says it
   /// is a login's pick, not a code's. Bounds `.picks` to the most recent
   /// [maxPicks] lines so it cannot grow unbounded.
   func remember(_ pick: AutofillPick, vault: String, login: Bool = false) throws {
-    guard Self.isVaultId(vault), let key = AutofillKey.find() else { return }
-    let encoded = try AutofillKey.encrypt(try pick.lineJSON(), to: key).base64EncodedString()
+    guard Self.isVaultId(vault), let publicKey = AutofillKey.find().flatMap(SecKeyCopyPublicKey) else { return }
+    let encoded = try AutofillKey.seal(try pick.lineJSON(), toPublicKey: publicKey, binder: try binders.made()).base64EncodedString()
     let url = picksURL(vault)
     let existing = read(url).flatMap { String(data: $0, encoding: .utf8) }?.split(separator: "\n").map(String.init).filter { !$0.isEmpty } ?? []
     let kept = Array((existing + [encoded]).suffix(Self.maxPicks))
@@ -436,9 +486,10 @@ struct AutofillStore {
       throw AutofillFormatError.field("credentialId")
     }
     guard let inboxKey = vault.inboxKey else { throw AutofillFormatError.field("inboxKey") }
-    try write(try PasskeyInbox.seal(record, to: inboxKey), to: inboxURL(vault.vault, credentialId: credentialId))
+    let binder = try binders.made()
+    try write(try PasskeyInbox.seal(record, to: inboxKey, binder: binder), to: inboxURL(vault.vault, credentialId: credentialId))
     guard let publicKey else { return }
-    try? write(try MadePasskey(record: record, sealedTo: publicKey).json(), to: madeURL(vault.vault, credentialId: credentialId))
+    try? write(try MadePasskey(record: record, sealedTo: publicKey, binder: binder).json(), to: madeURL(vault.vault, credentialId: credentialId))
   }
 
   /// Keeps a login the extension saved, or a password it generated, for
@@ -449,7 +500,7 @@ struct AutofillStore {
   func saveLogin(_ record: LoginRecord, in vault: PasskeyVault) throws -> String {
     guard Self.isVaultId(vault.vault), let inboxKey = vault.inboxKey else { throw AutofillFormatError.field("inboxKey") }
     let name = LoginInbox.fileName()
-    try write(try LoginInbox.seal(record, to: inboxKey), to: inboxFolder(vault.vault).appendingPathComponent(name))
+    try write(try LoginInbox.seal(record, to: inboxKey, binder: try binders.made()), to: inboxFolder(vault.vault).appendingPathComponent(name))
     return name
   }
 
@@ -483,9 +534,26 @@ struct AutofillStore {
       passkeys += copy.passkeys.map { VaultPasskey(vault: copy.vault, passkey: $0) }
     }
     for vault in vaults() {
-      passkeys += madePasskeys(vault).compactMap { made in (try? made.open(with: key)).map { VaultPasskey(vault: vault, passkey: $0) } }
+      for made in madePasskeys(vault) {
+        guard let passkey = try? made.open(with: key, binder: binders.existing) else { continue }
+        rebind(made, of: vault, key: key)
+        passkeys.append(VaultPasskey(vault: vault, passkey: passkey))
+      }
     }
     return uniquePasskeys(passkeys)
+  }
+
+  /// A passkey an earlier version kept sealed to the hardware key alone is written again, unless the
+  /// app has taken it in meanwhile.
+  private func rebind(_ made: MadePasskey, of vault: String, key: SecKey) {
+    let url = madeURL(vault, credentialId: made.names.credentialId)
+    guard !AutofillKey.isBound(made.sealed), let publicKey = SecKeyCopyPublicKey(key), let binder = try? binders.made(),
+      let plain = try? AutofillKey.open(made.sealed, with: key, binder: binders.existing),
+      let record = try? PasskeyRecord(json: plain),
+      let again = try? MadePasskey(record: record, sealedTo: publicKey, binder: binder).json(),
+      FileManager.default.fileExists(atPath: url.path)
+    else { return }
+    try? write(again, to: url)
   }
 }
 
@@ -577,12 +645,12 @@ struct PasskeyVault: Equatable {
 struct MadePasskey: Equatable {
   /// The passkey without its key.
   let names: AutofillPasskey
-  /// The record's JSON, encrypted to the key.
+  /// The record's JSON, sealed to the key and the phone's binder key.
   let sealed: Data
 
-  init(record: PasskeyRecord, sealedTo publicKey: SecKey) throws {
+  init(record: PasskeyRecord, sealedTo publicKey: SecKey, binder: SealBinder) throws {
     names = try AutofillPasskey(record: record).withoutKey
-    sealed = try AutofillKey.encrypt(record.json(), toPublicKey: publicKey)
+    sealed = try AutofillKey.seal(record.json(), toPublicKey: publicKey, binder: binder)
   }
 
   init(json data: Data) throws {
@@ -600,8 +668,8 @@ struct MadePasskey: Equatable {
   }
 
   /// The passkey with its key, decrypted with [key], which prompts unless its context was already evaluated.
-  func open(with key: SecKey) throws -> AutofillPasskey {
-    let passkey = try AutofillPasskey(record: try PasskeyRecord(json: try AutofillKey.decrypt(sealed, with: key)))
+  func open(with key: SecKey, binder: () throws -> SealBinder?) throws -> AutofillPasskey {
+    let passkey = try AutofillPasskey(record: try PasskeyRecord(json: try AutofillKey.open(sealed, with: key, binder: binder)))
     guard passkey.credentialId == names.credentialId, passkey.rpId == names.rpId else { throw AutofillFormatError.field("sealed") }
     return passkey
   }

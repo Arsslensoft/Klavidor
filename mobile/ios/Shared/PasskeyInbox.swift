@@ -65,63 +65,72 @@ struct PasskeyRecord: Equatable {
 }
 
 /// The inbox a passkey made while the vault is locked waits in, until the
-/// app opens it with the vault's inbox key (lib/features/passkeys/passkey_inbox.dart):
+/// app opens it with the vault's inbox key (lib/features/passkeys/passkey_inbox.dart),
+/// sealed to that key and to the phone's binder key (`BoundSeal`):
 ///
 /// ```text
-/// {"v": 1, "epk": base64(ephemeral public point, 65 bytes),
-///  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
-/// key = HKDF-SHA-256(ikm = ECDH(ephemeral, inbox key),
-///                    salt = epk || inbox public point,
-///                    info = "kemlock-passkey-inbox-v1", 32 bytes)
+/// {"v": 2, "bid": …, "epk": …, "nonce": …, "ct": …}
+/// info = "kemlock-passkey-inbox-v2"
 /// ```
 ///
-/// The extension only seals; opening is for the tests.
+/// A file of version 1 took the inbox key alone, with the info
+/// "kemlock-passkey-inbox-v1". The extension only seals; opening is for the tests.
 enum PasskeyInbox {
-  static let info = Data("kemlock-passkey-inbox-v1".utf8)
-  static let version = 1
+  static let info = Data("kemlock-passkey-inbox-v2".utf8)
+  static let oldInfo = Data("kemlock-passkey-inbox-v1".utf8)
+  static let version = 2
+  static let oldVersion = 1
 
   enum Failure: Error, Equatable {
     case notInboxFile
     case doesNotOpen
   }
 
-  /// [record] sealed to the inbox key whose public point is [recipient] (X9.63,
-  /// 65 bytes). The [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
+  /// [record] sealed to the inbox key whose public point is [recipient] (X9.63, 65 bytes) and to
+  /// [binder]. The [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
   static func seal(
-    _ record: PasskeyRecord, to recipient: Data, ephemeral: P256.KeyAgreement.PrivateKey = .init(), nonce: Data? = nil
+    _ record: PasskeyRecord, to recipient: Data, binder: SealBinder, ephemeral: P256.KeyAgreement.PrivateKey = .init(), nonce: Data? = nil
   ) throws -> Data {
-    let recipientKey = try P256.KeyAgreement.PublicKey(x963Representation: recipient)
-    let epk = ephemeral.publicKey.x963Representation
-    let key = fileKey(try ephemeral.sharedSecretFromKeyAgreement(with: recipientKey), epk: epk, recipient: recipient)
-    let box = try AES.GCM.seal(record.json(), using: key, nonce: try nonce.map(AES.GCM.Nonce.init(data:)) ?? AES.GCM.Nonce())
-    return JSONValue.object([
-      ("v", .integer(Int64(version))),
-      ("epk", .string(epk.base64EncodedString())),
-      ("nonce", .string(Data(box.nonce).base64EncodedString())),
-      ("ct", .string((box.ciphertext + box.tag).base64EncodedString())),
-    ])
+    try BoundSeal.seal(record.json(), to: recipient, purpose: info, version: version, binder: binder, ephemeral: ephemeral, nonce: nonce)
   }
 
-  /// Opens an inbox [file] with the inbox [key].
-  static func open(_ file: Data, with key: P256.KeyAgreement.PrivateKey) throws -> PasskeyRecord {
-    guard let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any], root["v"] as? Int == version,
+  /// Opens an inbox [file] with the inbox [key], and [binder] for one that takes it.
+  static func open(_ file: Data, with key: P256.KeyAgreement.PrivateKey, binder: SealBinder? = nil) throws -> PasskeyRecord {
+    try PasskeyRecord(json: try openInbox(file, with: key, binder: binder, kind: nil, info: info, oldInfo: oldInfo))
+  }
+
+  /// The plaintext of an inbox [file] of [kind], a passkey's when nil, of either version.
+  static func openInbox(
+    _ file: Data, with key: P256.KeyAgreement.PrivateKey, binder: SealBinder?, kind: String?, info: Data, oldInfo: Data
+  ) throws -> Data {
+    guard let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any], let found = root["v"] as? Int,
+      found == version || found == oldVersion, found == oldVersion && kind == nil || root["kind"] as? String == kind,
       let epk = (root["epk"] as? String).flatMap({ Data(base64Encoded: $0) }),
       let nonce = (root["nonce"] as? String).flatMap({ Data(base64Encoded: $0) }),
       let sealed = (root["ct"] as? String).flatMap({ Data(base64Encoded: $0) }), sealed.count >= 16
     else { throw Failure.notInboxFile }
+    let recipient = key.publicKey.x963Representation
+    let agree: (Data) throws -> SharedSecret = {
+      try key.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(x963Representation: $0))
+    }
     do {
-      let shared = try key.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(x963Representation: epk))
-      let fileKey = fileKey(shared, epk: epk, recipient: key.publicKey.x963Representation)
+      if found == version {
+        guard let binder else { throw Failure.doesNotOpen }
+        return try BoundSeal.open(
+          file, recipient: recipient, purpose: info, version: version, kind: kind, binder: binder,
+          agree: { try agree($0).withUnsafeBytes { Data($0) } })
+      }
+      let oldKey = fileKey(try agree(epk), epk: epk, recipient: recipient, info: oldInfo)
       let box = try AES.GCM.SealedBox(nonce: try AES.GCM.Nonce(data: nonce), ciphertext: sealed.dropLast(16), tag: sealed.suffix(16))
-      return try PasskeyRecord(json: try AES.GCM.open(box, using: fileKey))
+      return try AES.GCM.open(box, using: oldKey)
     } catch {
       throw Failure.doesNotOpen
     }
   }
 
-  /// The AES key of an inbox file whose ephemeral point is [epk], for the inbox key at [recipient],
-  /// with the HKDF [info] of its kind: a passkey's unless given.
-  static func fileKey(_ shared: SharedSecret, epk: Data, recipient: Data, info: Data = PasskeyInbox.info) -> SymmetricKey {
+  /// The AES key of a version 1 inbox file whose ephemeral point is [epk], for the inbox key at
+  /// [recipient], with the HKDF [info] of its kind: a passkey's unless given.
+  static func fileKey(_ shared: SharedSecret, epk: Data, recipient: Data, info: Data = PasskeyInbox.oldInfo) -> SymmetricKey {
     shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: epk + recipient, sharedInfo: info, outputByteCount: 32)
   }
 }
@@ -195,58 +204,38 @@ enum LoginRecord: Equatable {
 
 /// The login files of a vault's inbox, beside its passkey files, sealed to
 /// the same inbox key with another HKDF info, so the two kinds never share a
-/// key (openspec: add-passwords, design decision 9):
+/// key (openspec: add-passwords, design decision 9), and to the phone's binder
+/// key (`BoundSeal`):
 ///
 /// ```text
-/// {"v": 1, "kind": "login", "epk": base64(ephemeral public point, 65 bytes),
-///  "nonce": base64(12 bytes), "ct": base64(AES-256-GCM ciphertext || tag)}
-/// key = HKDF-SHA-256(ikm = ECDH(ephemeral, inbox key),
-///                    salt = epk || inbox public point,
-///                    info = "kemlock-login-inbox-v1", 32 bytes)
+/// {"v": 2, "kind": "login", "bid": …, "epk": …, "nonce": …, "ct": …}
+/// info = "kemlock-login-inbox-v2"
 /// plaintext = the record's JSON, see `LoginRecord`
 /// ```
 ///
-/// The outer `kind` lets the app pick the info before opening a file. The
-/// extension only seals; opening is for the tests.
+/// The outer `kind` lets the app pick the info before opening a file. A file of
+/// version 1 has the info "kemlock-login-inbox-v1". The extension only seals;
+/// opening is for the tests.
 enum LoginInbox {
-  static let info = Data("kemlock-login-inbox-v1".utf8)
+  static let info = Data("kemlock-login-inbox-v2".utf8)
+  static let oldInfo = Data("kemlock-login-inbox-v1".utf8)
   static let kind = "login"
 
   /// A new file's name, `login-<uuid>.json`.
   static func fileName() -> String { "login-\(UUID().uuidString.lowercased()).json" }
 
-  /// [record] sealed to the inbox key whose public point is [recipient] (X9.63,
-  /// 65 bytes). The [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
-  static func seal(_ record: LoginRecord, to recipient: Data, ephemeral: P256.KeyAgreement.PrivateKey = .init(), nonce: Data? = nil) throws -> Data {
-    let recipientKey = try P256.KeyAgreement.PublicKey(x963Representation: recipient)
-    let epk = ephemeral.publicKey.x963Representation
-    let key = PasskeyInbox.fileKey(try ephemeral.sharedSecretFromKeyAgreement(with: recipientKey), epk: epk, recipient: recipient, info: info)
-    let box = try AES.GCM.seal(record.json(), using: key, nonce: try nonce.map(AES.GCM.Nonce.init(data:)) ?? AES.GCM.Nonce())
-    return JSONValue.object([
-      ("v", .integer(Int64(PasskeyInbox.version))),
-      ("kind", .string(kind)),
-      ("epk", .string(epk.base64EncodedString())),
-      ("nonce", .string(Data(box.nonce).base64EncodedString())),
-      ("ct", .string((box.ciphertext + box.tag).base64EncodedString())),
-    ])
+  /// [record] sealed to the inbox key whose public point is [recipient] (X9.63, 65 bytes) and to
+  /// [binder]. The [ephemeral] key and [nonce] are fresh unless given, as the fixtures do.
+  static func seal(
+    _ record: LoginRecord, to recipient: Data, binder: SealBinder, ephemeral: P256.KeyAgreement.PrivateKey = .init(), nonce: Data? = nil
+  ) throws -> Data {
+    try BoundSeal.seal(
+      record.json(), to: recipient, purpose: info, version: PasskeyInbox.version, kind: kind, binder: binder, ephemeral: ephemeral, nonce: nonce)
   }
 
-  /// Opens a login [file] with the inbox [key].
-  static func open(_ file: Data, with key: P256.KeyAgreement.PrivateKey) throws -> LoginRecord {
-    guard let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any], root["v"] as? Int == PasskeyInbox.version,
-      root["kind"] as? String == kind,
-      let epk = (root["epk"] as? String).flatMap({ Data(base64Encoded: $0) }),
-      let nonce = (root["nonce"] as? String).flatMap({ Data(base64Encoded: $0) }),
-      let sealed = (root["ct"] as? String).flatMap({ Data(base64Encoded: $0) }), sealed.count >= 16
-    else { throw PasskeyInbox.Failure.notInboxFile }
-    do {
-      let shared = try key.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(x963Representation: epk))
-      let fileKey = PasskeyInbox.fileKey(shared, epk: epk, recipient: key.publicKey.x963Representation, info: info)
-      let box = try AES.GCM.SealedBox(nonce: try AES.GCM.Nonce(data: nonce), ciphertext: sealed.dropLast(16), tag: sealed.suffix(16))
-      return try LoginRecord(json: try AES.GCM.open(box, using: fileKey))
-    } catch {
-      throw PasskeyInbox.Failure.doesNotOpen
-    }
+  /// Opens a login [file] with the inbox [key], and [binder] for one that takes it.
+  static func open(_ file: Data, with key: P256.KeyAgreement.PrivateKey, binder: SealBinder? = nil) throws -> LoginRecord {
+    try LoginRecord(json: try PasskeyInbox.openInbox(file, with: key, binder: binder, kind: kind, info: info, oldInfo: oldInfo))
   }
 }
 

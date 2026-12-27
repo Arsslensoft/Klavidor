@@ -19,6 +19,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../accounts/service_tile.dart';
+import '../autofill/lost_inbox.dart' show LostInboxNotice;
 import '../backup/backup_nudge.dart';
 import '../cards/card_sheet.dart';
 import '../contacts/contact_keys.dart';
@@ -50,6 +51,7 @@ import '../spaces/hidden_passwords.dart';
 import '../spaces/space_choices.dart';
 import '../spaces/space_policies_provider.dart';
 import '../sync/account/account_emergency_access.dart' show EmergencyRequestsNotice;
+import '../sync/account/account_rotation.dart' show KemlockRotationNotice;
 import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../trash/trash_page.dart' show TrashEntryRow;
@@ -459,6 +461,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             const EncryptedBar(),
             PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
             const SyncStoppedNotice(),
+            const KemlockRotationNotice(),
+            const LostInboxNotice(),
             const LeftSpacesNotice(),
             const EmergencyRequestsNotice(),
             if (items.total == 0) ...[

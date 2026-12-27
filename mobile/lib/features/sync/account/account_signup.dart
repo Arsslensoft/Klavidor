@@ -1,7 +1,8 @@
 /// Making a Klavidor Server account on the phone (`km_register.dart`), reached from the sync sheet's first step with the
 /// server's address the person typed. The crypto is the web vault's and the browser extension's: the master key from the
-/// password, OPAQUE's registration, a new root key wrapped under the password, the account's key pairs. The password goes
-/// nowhere but into the key derivation.
+/// password, OPAQUE's registration, a new root key wrapped under the password and a new Secret Key, the account's key
+/// pairs. The password goes nowhere but into the key derivation. The Secret Key is made on the phone and its Emergency
+/// Sheet is shown first: nothing is sent until the person typed its last group.
 ///
 /// The server decides who may register. With sign-ups closed, the sheet asks for the invitation: the link the server mails,
 /// or its token alone. A link also names the server, which is used only when the person typed no address; it is never sent
@@ -20,16 +21,20 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
+import '../../../crypto/account/secret_key.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../../lock/password_strength.dart';
 import '../certificate_trust.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_register.dart';
+import '../kemlock/km_secret_key_entry.dart';
 import '../kemlock_flow.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail, passwordProblem;
 import 'account_support.dart';
+import 'emergency_sheet_step.dart';
 
 /// What the invitation field holds: a bare token, or the link the server mails, `https://host/invite?token=…`, with
 /// [server] the address it is for. Null for a link with no usable token.
@@ -115,6 +120,16 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   /// The server last asked whether sign-ups are open.
   var _asked = '';
 
+  /// The new account's Secret Key, the server and address its Emergency Sheet names, and whether the person kept it.
+  KmSecretKeyV2? _key;
+  var _keyFor = '';
+  var _sheetKept = false;
+
+  /// The server and address that have an account this phone asked for before: the person signs in instead.
+  var _madeAlready = '';
+
+  bool get _signInInstead => _madeAlready == _sheetNames;
+
   ({String token, Uri? server})? get _invitation => parseKmInvitation(_token.text);
 
   /// The address typed on the first step, or else the one the invitation link names; empty while there is neither.
@@ -148,6 +163,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     for (final controller in [_email, _name, _password, _again, _token]) {
       controller.dispose();
     }
+    _key?.wipeKey();
     super.dispose();
   }
 
@@ -183,7 +199,15 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     if (open != null && mounted && server == _server) setState(() => _open = open);
   }
 
-  String get _passwordProblem => passwordProblem('', _password.text, _again.text) ?? '';
+  String get _passwordProblem => passwordProblem('', _password.text, _again.text, email: _email.text, words: [_name.text, _host]) ?? '';
+
+  String get _host {
+    try {
+      return _server.isEmpty ? '' : kmServerUrl(_server).host;
+    } on KmError {
+      return '';
+    }
+  }
 
   bool get _ready =>
       !_busy &&
@@ -194,24 +218,93 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       _otherServer == null &&
       (_open != false || _invitation!.token.isNotEmpty);
 
+  String get _sheetNames => '$_server|${_email.text.trim().toLowerCase()}';
+
+  /// Shows the Emergency Sheet of the account's Secret Key, or registers when the sheet for this server and address was
+  /// kept already. A key made for them before, whose account the server may have made, is used again: its sheet stays
+  /// good. A password the registration would refuse is said before there is a sheet to keep.
+  Future<void> _create() async {
+    final keys = kemlockSecretKeysOf(ref);
+    if (keys == null) return;
+    final Uri server;
+    try {
+      server = kmServerUrl(_server);
+      final strength = await kmPasswordStrength();
+      if (!mounted || !_ready) return;
+      final inputs = [_email.text.trim(), _name.text.trim(), server.host];
+      if (!kmNewPasswordAllowed(_password.text, strength: strength, userInputs: inputs)) {
+        throw const KmRegisterError(KmRegisterIssue.weakPassword);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+      return;
+    }
+    final names = _sheetNames;
+    if (_sheetKept && _keyFor == names) return _register();
+    final before = await keys.pending(server, _email.text.trim());
+    if (!mounted || names != _sheetNames) return;
+    setState(() {
+      _key?.wipeKey();
+      _key = before.isEmpty ? KmSecretKeyV2.generate() : before.removeLast();
+      _keyFor = names;
+      _sheetKept = false;
+      _error = null;
+    });
+    for (final key in before) {
+      key.wipeKey();
+    }
+  }
+
   Future<void> _register() async {
+    final shown = _key;
+    final keys = kemlockSecretKeysOf(ref);
+    if (shown == null || keys == null) return;
+    // A copy of its own: the sheet closing wipes the field's key while the registration may still be using it
+    final key = KmSecretKeyV2.fromBytes(shown.bytes);
     final parts = ref.read(kemlockSetupPartsProvider);
     final email = _email.text.trim();
     final token = _invitation!.token;
     final address = _server;
+    final names = _sheetNames;
+    setState(() => _madeAlready = '');
     final made = await _run((api, server) async {
       setState(() => _deriving = true);
-      return registerKmAccount(
-        api: api,
-        server: server,
-        email: email,
-        name: _name.text,
-        password: _password.text,
-        inviteToken: token.isEmpty ? null : token,
-        opaque: parts.opaque,
-        argon2: parts.argon2,
-      );
+      final before = await keys.pending(server, email);
+      final sentBefore = before.isNotEmpty;
+      for (final other in before) {
+        other.wipeKey();
+      }
+      // Kept aside before the server is asked, so a lost answer doesn't lose it
+      await keys.savePending(server, email, key);
+      final KmRegistered made;
+      try {
+        made = await registerKmAccount(
+          api: api,
+          server: server,
+          email: email,
+          name: _name.text,
+          password: _password.text,
+          secretKey: key,
+          strength: await kmPasswordStrength(),
+          inviteToken: token.isEmpty ? null : token,
+          opaque: parts.opaque,
+          argon2: parts.argon2,
+        );
+      } on KmRegisterError catch (e) {
+        // An address that has an account is likely the one an earlier request made, or this one's own first copy where
+        // it went out twice: its key is kept. Any other refusal of a first request means the server took nothing
+        if (e.issue == KmRegisterIssue.accountExists && (sentBefore || e.sent)) {
+          if (mounted) setState(() => _madeAlready = names);
+        } else if (!sentBefore) {
+          await keys.forgetPending(server, email, only: key);
+        }
+        rethrow;
+      }
+      await keys.keep(server, userId: made.userId, email: email, v2: key, keyVersion: 1);
+      await keys.pinSecretKeyVersion(server, email, 2);
+      return made;
     });
+    key.wipeKey();
     if (made != null && mounted) {
       if (widget.server.trim().isEmpty) widget.onServer?.call(address);
       setState(() {
@@ -243,6 +336,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   };
 
   Widget? get _alert {
+    if (_signInInstead) return AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.register.signInInstead')));
     if (_error case final problem?) return AppAlert(severity: AlertSeverity.error, child: Text(accountProblemText(context, problem)));
     if (_notice case final text?) return AppAlert(severity: AlertSeverity.info, child: Text(text));
     return null;
@@ -252,6 +346,26 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   Widget build(BuildContext context) {
     final made = _made;
     if (made != null) return _doneView(context, made);
+    // The button follows the estimator, whose data may still be on its way
+    ref.watch(strengthDataProvider);
+    if (_key case final key? when !_sheetKept) {
+      return EmergencySheetStep(
+        sheet: KmEmergencySheetText(
+          serverUrl: kmServerUrl(_server).toString(),
+          email: _email.text.trim(),
+          formattedSecretKey: key.format(),
+          createdAt: ref.read(clockProvider)(),
+        ),
+        onDone: () {
+          setState(() => _sheetKept = true);
+          unawaited(_register());
+        },
+        onCancel: () => setState(() {
+          _key?.wipeKey();
+          _key = null;
+        }),
+      );
+    }
     final problem = _password.text.isEmpty && _again.text.isEmpty ? null : _passwordProblem;
     return PopScope(
       canPop: !_busy,
@@ -267,7 +381,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
         actions: [
           FilledButton(
             key: const ValueKey('signup-create'),
-            onPressed: _ready ? _register : null,
+            onPressed: _ready ? _create : null,
             child: Text(context.t('kemlock.acct.register.create')),
           ),
         ],
@@ -278,6 +392,15 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
                 : context.t('kemlock.acct.register.body', {'host': kmHost(_server)}),
           ),
           ?_alert,
+          if (_signInInstead)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const ValueKey('signup-sign-in'),
+                onPressed: _busy ? null : () => widget.onDone(_email.text.trim()),
+                child: Text(context.t('kemlock.acct.register.toSignIn')),
+              ),
+            ),
           ?_certificate,
           if (_open == false) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.register.closed'))),
           // Also with no address typed, which the link gives
@@ -330,7 +453,9 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
             obscure: true,
             fieldKey: const ValueKey('signup-again'),
           ),
-          if (problem != null && problem.isNotEmpty)
+          if (problem == 'unchecked')
+            const StrengthUnavailable()
+          else if (problem != null && problem.isNotEmpty)
             Text(
               context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin}),
               key: const ValueKey('signup-problem'),

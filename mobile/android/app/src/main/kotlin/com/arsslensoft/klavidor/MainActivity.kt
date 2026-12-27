@@ -54,6 +54,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        KemlockEngine.channels(this).deviceKeys.activity = this
         AutofillChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         UnlockKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         browserAuth = BrowserAuthChannel(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -75,6 +76,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        val deviceKeys = KemlockEngine.channels(this).deviceKeys
+        if (deviceKeys.activity === this) deviceKeys.activity = null
         shared.released(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
     }

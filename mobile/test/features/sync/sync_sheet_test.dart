@@ -244,13 +244,19 @@ void main() {
     expect(kit.settings?.personal, isNotNull);
   });
 
-  testWidgets('asks for a passphrase of at least 8 characters', (tester) async {
+  testWidgets('a new passphrase has to be long and hard to guess, and nothing is written until it is', (tester) async {
     final kit = await _open(tester);
 
     await _turnOn(tester, kit, passphrase: 'seven77');
-
     expect(find.text(t('sync.error.shortPassphrase')), findsOneWidget);
-    expect(kit.server.requests, isEmpty);
+
+    await tester.enterText(field(t('sync.field.passphrase')), 'passwordpassword');
+    await tester.pump();
+    await tapButton(tester, t('sync.connect'));
+    expect(find.text(t('sync.error.weakPassphrase')), findsOneWidget);
+
+    // The folder was only read, to tell a new passphrase from the one of a file already there
+    expect(kit.server.requests.map((request) => request.method), everyElement('GET'));
     expect(kit.settings?.personal, isNull);
   });
 

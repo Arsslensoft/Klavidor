@@ -3,6 +3,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_secret_key.dart';
@@ -11,7 +13,8 @@ import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/platform/secret_selection.dart';
-import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
+import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
+import 'package:material_ui/material_ui.dart' show Text, TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../fakes/fake_clipboard.dart';
@@ -49,6 +52,114 @@ void main() {
 
     expect(find.text(t('kemlock.acct.secretKey.none')), findsOneWidget);
     expect(find.byKey(const ValueKey('secret-key-field')), findsNothing);
+  });
+
+  testWidgets('an account with no password adds a Secret Key once its last group is typed', (tester) async {
+    final routes = AccountRoutes()
+      ..on('GET /account/keys', {'keyVersion': 1})
+      ..on('GET /config', {
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'features': ['secret-key'],
+      })
+      ..on('PUT /account/secret-key', <String, Object?>{});
+    final kit = await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockSecretKeySheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false),
+      ),
+    );
+
+    await _tap(tester, 'secret-key-add');
+    await _tap(tester, 'secret-key-add-continue');
+    final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+    expect(routes.count('PUT /account/secret-key'), 0, reason: 'the sheet comes first');
+    await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+    await tester.pump();
+    await _tap(tester, 'emergency-sheet-done');
+
+    expect(routes.count('PUT /account/secret-key'), 1);
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key);
+    expect(find.text(t('kemlock.acct.secretKey.added')), findsOneWidget);
+  });
+
+  const noPassword = KemlockSecretKeySheet(
+    profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false),
+  );
+
+  /// Gives the account with no password a Secret Key, up to the request that sends its copy. Returns the key.
+  Future<String> addKey(WidgetTester tester) async {
+    await _tap(tester, 'secret-key-add');
+    await _tap(tester, 'secret-key-add-continue');
+    final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+    await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+    await tester.pump();
+    await _tap(tester, 'emergency-sheet-done');
+    return key;
+  }
+
+  AccountRoutes takingKeys() => AccountRoutes()
+    ..on('GET /account/keys', {'keyVersion': 1})
+    ..on('GET /config', {
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'features': ['secret-key'],
+    });
+
+  Future<List<String>> keptAside(SyncSheetKit kit) async => [
+    for (final key in await _store(kit).pending(_server, accountEmail)) key.format(),
+  ];
+
+  testWidgets('a key whose first try got no clear answer is kept when a second try is refused', (tester) async {
+    var tries = 0;
+    final routes = takingKeys()
+      ..on('PUT /account/secret-key', (_) => ++tries == 1 ? problemResponse(500, 'internal') : problemResponse(403, 'sign-in-again'));
+    final kit = await openAccountWidget(tester, routes, () => noPassword);
+    final key = await addKey(tester);
+
+    await _tap(tester, 'secret-key-add-continue');
+
+    expect(tries, 2);
+    expect(await keptAside(kit), [key]);
+  });
+
+  testWidgets('a key whose only try was refused is not kept aside', (tester) async {
+    final routes = takingKeys()..on('PUT /account/secret-key', problemResponse(403, 'sign-in-again'));
+    final kit = await openAccountWidget(tester, routes, () => noPassword);
+
+    await addKey(tester);
+
+    expect(await keptAside(kit), isEmpty);
+    expect(find.text(t('kemlock.acct.secretKey.added')), findsNothing);
+  });
+
+  testWidgets('a “the account moved on” answer is settled by reading the keys: the copy there is the key sent', (tester) async {
+    Object? sent;
+    final routes = takingKeys()
+      ..on('GET /account/keys', (_) => {'keyVersion': 1, 'sealedSecretKey': ?sent})
+      ..on('PUT /account/secret-key', (http.Request request) {
+        sent = (jsonDecode(request.body) as Map<String, Object?>)['sealedSecretKey'];
+        return problemResponse(409, 'rotation-stale-version');
+      });
+    final kit = await openAccountWidget(tester, routes, () => noPassword);
+
+    final key = await addKey(tester);
+
+    expect(find.text(t('kemlock.acct.secretKey.added')), findsOneWidget);
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key);
+  });
+
+  testWidgets('a server still writing another change is said to be, and nothing is given up', (tester) async {
+    final routes = takingKeys()..on('GET /account/keys', (_) => problemResponse(503, 'account-busy'));
+    await openAccountWidget(tester, routes, () => noPassword);
+
+    await _tap(tester, 'secret-key-add');
+    await _tap(tester, 'secret-key-add-continue');
+
+    expect(find.text(t('kemlock.problem.accountBusy')), findsOneWidget);
+    expect(find.byKey(const ValueKey('emergency-sheet-key')), findsNothing, reason: 'no sheet of a key that is not sent');
+    expect(routes.count('PUT /account/secret-key'), 0);
   });
 
   testWidgets('a phone without the key takes it typed, checks it and keeps it sealed in the vault', (tester) async {
@@ -155,7 +266,7 @@ void main() {
     expect(clipboard.copies.single.text, key.format());
   });
 
-  testWidgets('saving writes the sheet as text through the file service', (tester) async {
+  testWidgets('saving writes the sheet as a PDF through the file service', (tester) async {
     final key = KmSecretKey.generate();
     final files = FakeFiles();
     final ownerCheck = FakeOwnerCheck();
@@ -167,13 +278,22 @@ void main() {
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
-    await _tap(tester, 'secret-key-save');
+    await tester.ensureVisible(find.byKey(const ValueKey('secret-key-save')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('secret-key-save')));
+      // The fonts load from the asset bundle on the real event loop
+      for (var i = 0; i < 100 && files.saved.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
 
     expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.save.confirm')]);
     final saved = files.saved.single;
-    expect(saved.name, 'klavidor-emergency-sheet.txt');
-    final text = utf8.decode(saved.bytes);
-    expect(text, contains('Secret Key: ${key.format()}'));
+    expect(saved.name, 'klavidor-emergency-sheet.pdf');
+    final text = PdfText(saved.bytes).pages.single.text;
+    expect(text.replaceAll('\n', ''), contains(key.format()));
     expect(text, contains(accountEmail));
     expect(find.text(t('kemlock.acct.secretKey.saved')), findsOneWidget);
   });
@@ -272,5 +392,77 @@ void main() {
     final field = find.byKey(const ValueKey('secret-key-field'));
     expect(find.ancestor(of: field, matching: find.byType(SecretSelection)), findsOneWidget);
     expect(tester.widget<TextField>(field).contextMenuBuilder, secretTextMenu);
+  });
+
+  /// What `GET /account/keys` answers when the server keeps [copy] sealed for the account.
+  Future<Map<String, Object?>> materialWith(KmSecretKeyV2 copy) async => {
+    ...accountOwner.material(),
+    'sealedSecretKey': b64urlEncode(
+      await sealSecretKey(rootKey: accountOwner.root, accountId: uuidBytes(accountUserId), keyVersion: 1, secretKey: copy),
+    ),
+  };
+
+  const newProfile = KmProfile(userId: accountUserId, email: accountEmail, secretKeyVersion: 2);
+
+  Future<SyncSheetKit> typeKey(WidgetTester tester, {required KmSecretKeyV2 typed, required KmSecretKeyV2? served}) async {
+    final routes = AccountRoutes();
+    final kit = await openAccountWidget(tester, routes, () => const KemlockSecretKeySheet(profile: newProfile));
+    // The server answers only from now on: with a copy at the start, the sheet would keep that one
+    if (served != null) routes.on('GET /account/keys', await materialWith(served));
+    await tester.enterText(find.byKey(const ValueKey('secret-key-field')), typed.format());
+    await tester.pump();
+    await _tap(tester, 'secret-key-store');
+    return kit;
+  }
+
+  testWidgets('a typed key that is not the one the server keeps is refused', (tester) async {
+    final kit = await typeKey(tester, typed: KmSecretKeyV2.generate(), served: KmSecretKeyV2.generate());
+
+    expect(find.text(t('kemlock.acct.problem.otherSecretKey')), findsOneWidget);
+    expect(await _store(kit).loadSecretKeyV2(_server, accountUserId), isNull);
+  });
+
+  testWidgets('a typed key the server keeps too is kept with the key version', (tester) async {
+    final key = KmSecretKeyV2.generate();
+    final kit = await typeKey(tester, typed: key, served: key);
+
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key.format());
+    expect(await _store(kit).secretKeyKeyVersion(_server, accountUserId), 1);
+  });
+
+  testWidgets('a typed key nothing could check is kept as unproven', (tester) async {
+    final key = KmSecretKeyV2.generate();
+    final kit = await typeKey(tester, typed: key, served: null);
+
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key.format());
+    expect(await _store(kit).secretKeyKeyVersion(_server, accountUserId), 0);
+  });
+
+  testWidgets('another key on the server at the same version is said, and the held one stays', (tester) async {
+    final held = KmSecretKeyV2.generate();
+    final routes = AccountRoutes()..on('GET /account/keys', await materialWith(KmSecretKeyV2.generate()));
+    final kit = await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockSecretKeySheet(profile: newProfile),
+      before: (kit) => _store(kit).keep(_server, userId: accountUserId, email: accountEmail, v2: held, keyVersion: 1),
+    );
+
+    expect(find.text(t('kemlock.secretKeyNotice.copyDiffers')), findsOneWidget);
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), held.format());
+  });
+
+  testWidgets('a key replaced on another device takes the place of the unproven one, and is said', (tester) async {
+    final copy = KmSecretKeyV2.generate();
+    final routes = AccountRoutes()..on('GET /account/keys', await materialWith(copy));
+    final kit = await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockSecretKeySheet(profile: newProfile),
+      before: (kit) => _store(kit).saveSecretKeyV2(_server, accountUserId, KmSecretKeyV2.generate()),
+    );
+
+    expect(find.text(t('kemlock.secretKeyNotice.replaced')), findsOneWidget);
+    expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), copy.format());
   });
 }

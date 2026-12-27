@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/prf_wrap.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
@@ -256,18 +257,32 @@ void main() {
     Future<({KmSignIn signIn, FakeKemlockAccountServer server, Uint8List credential, Uint8List prf})> rig({
       bool wrapped = true,
       int keyVersion = 1,
+      bool withSecretKey = false,
     }) async {
       final server = FakeKemlockAccountServer(userId: _account.userId);
       final prf = _bytes(32, 7);
-      final wrap = await wrapRootWithPrf(
-        prfOutput: prf,
-        credentialId: server.passkeyCredential,
-        accountId: uuidBytes(_account.userId),
-        keyVersion: keyVersion,
-        rootKey: _account.root,
-      );
+      // A copy that takes the Secret Key as well, which this phone keeps, or an old one the PRF output alone opens
+      final secretKey = withSecretKey ? KmSecretKeyV2.generate() : null;
+      final wrap = secretKey == null
+          ? await wrapRootWithPrf(
+              prfOutput: prf,
+              credentialId: server.passkeyCredential,
+              accountId: uuidBytes(_account.userId),
+              keyVersion: keyVersion,
+              rootKey: _account.root,
+            )
+          : await wrapRootWithPrfV2(
+              prfOutput: prf,
+              secretKey: secretKey.bytes,
+              credentialId: server.passkeyCredential,
+              accountId: uuidBytes(_account.userId),
+              keyVersion: keyVersion,
+              rootKey: _account.root,
+            );
       server.material = _account.material();
-      server.passkeyWrap = wrapped ? {'wrappedKey': b64urlEncode(wrap), 'keyVersion': keyVersion} : null;
+      server.passkeyWrap = wrapped
+          ? {'wrappedKey': b64urlEncode(wrap), 'keyVersion': keyVersion, if (secretKey != null) 'wrapVersion': prfWrapVersion}
+          : null;
       final key = SoftwareDeviceKey.generate();
       final signIn = KmSignIn(
         api: KmApi(server.client, proofs: KmDpop(key)),
@@ -275,12 +290,14 @@ void main() {
         device: _device,
         opaque: FakeKmOpaque(),
         argon2: cheapArgon2,
+        secretKeyV2: secretKey,
+        secretKeyAccountId: _account.userId,
       );
       return (signIn: signIn, server: server, credential: server.passkeyCredential, prf: prf);
     }
 
     test('signs in, and the PRF output opens the account with the copy the sign-in answered with', () async {
-      final (:signIn, :server, :credential, :prf) = await rig();
+      final (:signIn, :server, :credential, :prf) = await rig(withSecretKey: true);
       final asserter = _Asserter(credential, prf);
       final step = await kmPasskeySignIn(signIn, asserter, 'me@example.com', prfEvalInput);
       final done = step as KmSignedIn;
@@ -303,10 +320,18 @@ void main() {
       expect(jsonEncode(sent), isNot(contains(b64urlEncode(prf))), reason: 'the server never gets the PRF output');
     });
 
-    test('the PRF output is wiped once the account is open', () async {
+    test('an old copy, with nothing to check the account’s keys against, leaves the account to be opened', () async {
       final (:signIn, server: _, :credential, :prf) = await rig();
+      final step = await kmPasskeySignIn(signIn, _Asserter(credential, prf), 'me@example.com', prfEvalInput);
+      expect((step as KmSignedIn).account, isNull);
+      expect(step.passkeyNotice, KmPasskeyNotice.fingerprintNotChecked);
+    });
+
+    test('the PRF output is wiped once the account is open', () async {
+      final (:signIn, server: _, :credential, :prf) = await rig(withSecretKey: true);
       final asserter = _Asserter(credential, prf);
-      await kmPasskeySignIn(signIn, asserter, 'me@example.com', prfEvalInput);
+      final step = await kmPasskeySignIn(signIn, asserter, 'me@example.com', prfEvalInput);
+      expect((step as KmSignedIn).account, isNotNull);
       expect(asserter.given!.every((b) => b == 0), isTrue);
     });
 

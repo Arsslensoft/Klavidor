@@ -1,0 +1,53 @@
+{
+  "about": "Seals bound to the phone's binder key, written once by an independent implementation (Python cryptography) and never regenerated: the Kotlin, Swift and Dart tests read them. The inbox key, the ephemeral key and the record plaintexts are those of passkeys.json, logins.json and forms.json. binder = HMAC-SHA-256(binderKey, 'kemlock-seal-binder-v1' || ephemeral point); binderId = first 8 bytes of HMAC-SHA-256(binderKey, 'kemlock-seal-binder-id-v1'); key = HKDF-SHA-256(ikm = ECDH secret (32 bytes) || binder (32 bytes), salt = ephemeral point || recipient point, info = purpose); AES-256-GCM.",
+  "binderKey": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=",
+  "binderId": "MJheJhF4E+o=",
+  "binder": "O+l0DVt0ZIKmc8bQRkSpgEN8l7TB1GOSFPHTsRMWuZ4=",
+  "cases": [
+    {
+      "name": "copy",
+      "version": 3,
+      "purpose": "kemlock-autofill-v3",
+      "nonce": "sLGys7S1tre4ubq7",
+      "key": "wBh2Bn8dOW0N2V6aSDe/qBsc1ORhTYIeor+dtUoGy5M=",
+      "plaintext": "{\"v\":1,\"vault\":\"main\",\"accounts\":[]}",
+      "file": "{\"v\":3,\"bid\":\"MJheJhF4E+o=\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"sLGys7S1tre4ubq7\",\"ct\":\"1Vj+cKhAsX8F+bYZXL4sn8mKLD2nAHcxc57MGT//Xcy+JfpJzmCgYSsl3jre+/MVQSwMZw==\"}"
+    },
+    {
+      "name": "passkey",
+      "version": 2,
+      "purpose": "kemlock-passkey-inbox-v2",
+      "nonce": "sbKztLW2t7i5uru8",
+      "key": "8Kc7DxyKYqTQv1SQCzUjcDtt0ZO6qorWaCHWQnB2gSY=",
+      "plaintext": "{\"credentialId\":\"AAECAwQFBgcICQoLDA0ODw\",\"rpId\":\"webauthn.io\",\"rpName\":\"WebAuthn.io\",\"userHandle\":\"dXNlci1maXh0dXJlLTE\",\"userName\":\"fixture@example.org\",\"userDisplayName\":\"Fixture User\",\"privateKey\":\"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgNc6FSUrJQrKQ/0EiE9JmsC4GFeHUF2jB/UB5ZStgsvChRANCAAQDgR8zNBagqmr48ZCUjodw7n5wlXUXSLlRGosIF8jPJYr2zKgS3UPz2tllpYfH1fo6rBijPiPSGqdv9DKyWP6k\",\"createdAt\":1763200000000}",
+      "file": "{\"v\":2,\"bid\":\"MJheJhF4E+o=\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"sbKztLW2t7i5uru8\",\"ct\":\"qax2AG5f7U422mML8hEl1ujJ/lRrSMCamuKttQapmVObnrZ6WPf3x3Mm2rg0AWq9oTW6wUc6kE+rPVfp4yzVGOqUcMyFbaqdLusYCvnnRj3WLMxDIpPVo2eeRLPLFc/rKSjY9r4XeaXRj66bLN+pBiBP/vMKZTTcJbB7dkrWdv7XLMKpbjmzFGvZ4Fdka175BudxJyZ53Pnpab75o+c2uk2a9GZLeso0yV+UjBhnEmib0QlUIGfXKHlsP+Ofd+oKD9X5u+KcbO0z14pJ8xxcXS6Lrw41YXqNPk2W+6K/VKdFBjfAvD5tiuAqcGB4IW7AXoyMfSjTXkMqM3g7ICHdS+Ts+lRIqI2TI7PSbHC5MGdoZXyo+M56tUTmvYILn/TjLP2L5P8GnbWOAJsIEq2kVphx11jLmhAzpp0CBTSyrLB1ZSwoV0X4fAEckBa/9glOiq2SltZOHTq7e1p4o+mqDBNsUiZB7Q8697DhVzQi8U3d6ZWZQhJsp1B/LDDzkBAm2kKq3W/ZMZ3gLwtKLdF81xwPNFJI+cm7v2m7QafFiZluUptKanY32ML7cAg=\"}"
+    },
+    {
+      "name": "login",
+      "version": 2,
+      "purpose": "kemlock-login-inbox-v2",
+      "nonce": "srO0tba3uLm6u7y9",
+      "key": "spnvptGB0eLJYdoEH55N6PIsRXPwMmPnr/V9vaWNw7s=",
+      "plaintext": "{\"kind\":\"login\",\"id\":\"5f0c9a8e-3b7d-4c2a-9e1f-6a8b2c4d0e11\",\"name\":\"larkspur.example\",\"username\":\"ada@example.org\",\"password\":\"Hw7e%Ns3Ry_bX5tK?pM8a\",\"site\":\"larkspur.example\",\"generated\":true,\"at\":1795300000000}",
+      "file": "{\"v\":2,\"kind\":\"login\",\"bid\":\"MJheJhF4E+o=\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"srO0tba3uLm6u7y9\",\"ct\":\"xITqPbbq16XOERxra1MNamA88aOC27Y4sqo1JFz2enLgbKRGlk/zzN3aMA1hwPMcs5C0Tw5vZ2R0XIqcjtUFdewSkKIHrADGN5x6lY5162R+B0pMHiGBmimGzUrl29Rb912crMWPE5k5iIG9mOGE+Rnmp/wXuEPVWtUU5K4B1VTRieg9kCN3cMcP+InjdMoE/8fgbDH9QTH6Pxs/L3dNVHSGZqZ/vBuRcZ+3+gSs6tMxmhfdW251GHu6GlRBdyx1MtTM/P0958Etljf3DiAA9rXF80q4B4aCjG29q3R/2/bH4vyZ\"}"
+    },
+    {
+      "name": "card",
+      "version": 2,
+      "purpose": "kemlock-card-inbox-v2",
+      "nonce": "s7S1tre4ubq7vL2+",
+      "key": "xtpmBHBas9scWKqaU7d2t5ZLpsCHP5ptc8XWm4I8JkU=",
+      "plaintext": "{\"kind\":\"card\",\"id\":\"7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f\",\"name\":\"Card •••• 1111\",\"cardholder\":\"Ada Larkspur\",\"number\":\"4111111111111111\",\"expMonth\":5,\"expYear\":2029,\"code\":\"737\",\"at\":1795300180000}",
+      "file": "{\"v\":2,\"kind\":\"card\",\"bid\":\"MJheJhF4E+o=\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"s7S1tre4ubq7vL2+\",\"ct\":\"c/8+mdnd4BVTOjuzvHgJFFjA0AFfnWX5dSs/LIZKZ61ZnlRBJ1NReTbNgKtvuNP1omiXcAPpPa/VbWu7A1PIw934Z1BbaAn6uUJTvKVmsttq98A410jlS321gaOjelVs3j1DfOFoZPC2E90inqjl5CsOGmzS7FTxU+hqcxwNt4UB48rSjzqMnv23iCrfEj88TlAwHTnbQ5wKYV5OrLAsDu0b5MfAZ2SSkI5k201pz5S5YFxHUCdmrZbiis3rXY6kK+R25CfUZ/OmCgWIuApl6Ukha4+O+nxoKfdfoEFVXQ==\"}"
+    },
+    {
+      "name": "identity",
+      "version": 2,
+      "purpose": "kemlock-identity-inbox-v2",
+      "nonce": "tLW2t7i5uru8vb6/",
+      "key": "jHcN1ICQIDkrpXHsGzdPWs+uTyzyjRy6ZEAAe0p6ZG4=",
+      "plaintext": "{\"kind\":\"identity\",\"id\":\"9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d\",\"name\":\"Ada Larkspur\",\"title\":\"Dr\",\"givenName\":\"Ada\",\"familyName\":\"Larkspur\",\"email\":\"ada@example.org\",\"phone\":\"+33 1 23 45 67 89\",\"birthDate\":\"1990-12-10\",\"address\":{\"lines\":[\"12 rue des Lilas\",\"Bâtiment B\"],\"city\":\"Lyon\",\"postalCode\":\"69003\",\"country\":\"FR\"},\"at\":1795300240000}",
+      "file": "{\"v\":2,\"kind\":\"identity\",\"bid\":\"MJheJhF4E+o=\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"tLW2t7i5uru8vb6/\",\"ct\":\"J3CBlsug+S4N2p/XYBzSZawEXev8VWcAUZiGuktw+doSMoRfD8B6guImIpwegXLJOQLKqXMfJDR5IT9OOXQzAqElLmafz8ro49YBtm6oj6haVYLFC+/1ofP4H5zGS8jaxtB2P9Atp5m6HdP40kUbDnM6p+3nBCXZBnwxNeIpsrasn1lUdV3dapZVJrQOt9c3owvwaHrEQtTthMgaP3xw9fhpOoUgsR3bZbSrHdDUOp4RtwRqFFeMbTLI0hsrgiZP/JmDEZNIKv/bVNBCqJbzs+nhxzMpnLBt3+XwPIx/3Kck0ee69QMObdvaCgiZJhtIxdOD4cP8IFNSacPPOgwRJrYn+GL1PdF70ut3Yasxp0391e/3XHoeg7fBTAoYxVZi2EmVA5+SQ7rCXO5LTtGST3uW2VNfGIIqUIVU/SWn+z2jII3czE6QsXjkMQCkyCNMZvnvh0wjfm6TafCRwNfxCIm7jcqFzNs=\"}"
+    }
+  ]
+}

@@ -26,8 +26,8 @@ import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
 import 'key_pin_sheet.dart';
 import 'key_reader.dart';
-import 'master_password.dart';
 import 'password_checks.dart';
+import 'password_strength.dart';
 import 'replace_key_sheet.dart';
 
 /// How the open vault opens and how many keys it has, read again whenever
@@ -870,7 +870,16 @@ class _NewPasswordSheetState extends ConsumerState<_NewPasswordSheet> with LeakC
     final next = _next.text;
     if (next.isEmpty || leakChecking) return;
     if (next != _confirm.text) return setState(() => _error = context.t('changePw.error.mismatch'));
-    if (!masterPasswordLongEnough(next)) return setState(() => _error = context.t('changePw.error.tooShort'));
+    final tooShort = context.t('changePw.error.tooShort');
+    final tooWeak = context.t('changePw.error.weak');
+    final unread = context.t('setup.strength.unavailable');
+    // Read at start-up; awaited here in case this form came first
+    final read = await readStrengthData();
+    if (!mounted || next != _next.text) return;
+    if (!read) return setState(() => _error = unread);
+    if (passwordRefusal(next) case final refusal?) {
+      return setState(() => _error = refusal == PasswordRefusal.short ? tooShort : tooWeak);
+    }
     // A space the member belongs to may ask for a longer one than the vault's own minimum
     final short = ref.read(spacePoliciesProvider).shortfallsOf(next);
     if (short.isNotEmpty) {

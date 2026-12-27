@@ -19,14 +19,14 @@ import '../../../vault/vault_providers.dart';
 import '../kemlock/km_account.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
-import '../kemlock/km_cache.dart' show kmSentKey;
-import '../kemlock/km_session.dart' show keyKemlockAccount, keyKemlockCache, keyKemlockSession;
+import '../kemlock/km_host.dart' show kmAccountKeys;
 import '../kemlock_move.dart';
 import '../kemlock_push.dart' show stopPushOfLastAccount;
 import '../sync.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
+import 'kemlock_replace_note.dart';
 import 'kemlock_secret_keys.dart';
 
 /// Whether what was typed is the account's address: the check that this is no slip of a finger.
@@ -118,7 +118,8 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     // The account is gone (or scheduled to go): this phone forgets the sign-in, as "Turn off" does, with no request to
     // make. Not if the vault locked meanwhile: what is removed below would be whichever vault is open now
     if (erased != true || !controller.stillOpen(session)) return;
-    for (final key in [keyKemlockSession, keyKemlockAccount, keyKemlockCache, kmSentKey(keyKemlockCache), keyKemlockSecretKeys]) {
+    // An unfinished replacement of the vault key goes too: it is of an account that is gone
+    for (final key in [...kmAccountKeys, keyKemlockSecretKeys, keyKemlockReplaceNote]) {
       vault.removeEncryptedValue(key);
     }
     keys.clearKeys();

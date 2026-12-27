@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/core/build_kind.dart';
 import 'package:kemlock/core/project_links.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/core/storage/preferences_backend.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/key_bridge.dart';
@@ -46,6 +48,7 @@ import '../../fakes/fake_fido_key.dart';
 import '../../fakes/fake_owner_check.dart';
 import '../../fakes/fake_reminders.dart';
 import '../../fakes/fake_security_keys.dart';
+import '../../fakes/fake_unlock_keys.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/old_biometric_entry.dart';
 import '../../helpers/test_app.dart';
@@ -63,11 +66,17 @@ Future<TestApp> _openSettings(
   bool biometrics = true,
   Future<void> Function(TestApp app, VaultSession session)? before,
   List<Override> overrides = const [],
+  KeyValueStore? store,
+  FakeUnlockKeys? unlockKeys,
 }) async {
   tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final app = TestApp(biometrics: FakeBiometrics(available: biometrics));
+  final app = TestApp(
+    store: store,
+    biometrics: FakeBiometrics(available: biometrics),
+    unlockKeys: unlockKeys,
+  );
   await tester.runAsync(() async {
     final session = await app.createVault('pw');
     await before?.call(app, session);
@@ -79,6 +88,23 @@ Future<TestApp> _openSettings(
   app.container.read(routerProvider).go('/settings');
   await tester.pumpAndSettle();
   return app;
+}
+
+/// Hardware keys the phone won't delete.
+class _StubbornKeys extends FakeUnlockKeys {
+  _StubbornKeys() : super(available: false);
+
+  @override
+  Future<void> delete(String vault) async => throw Exception('the key stays');
+}
+
+/// Phone storage that takes no mark of a key to look at again.
+class _NoMark extends MemoryPreferences {
+  @override
+  Future<void> set(String key, String value) async {
+    if (key == keyKeyCheck) throw StateError('no space left');
+    return super.set(key, value);
+  }
 }
 
 /// The row of Settings named [primary].
@@ -529,6 +555,22 @@ void main() {
     expect(app.vaultStore.hasBiometricUnlock(), isFalse);
     expect(_row(t('settings.health.biometric')), findsNothing);
   });
+
+  for (final (also, keys) in [('', null), (' and the phone won’t delete its key', _StubbornKeys())]) {
+    testWidgets('says so when turning biometric unlock off leaves an old entry on the phone$also', (tester) async {
+      final app = await _openSettings(tester, biometrics: false, store: await KeyValueStore.open(_NoMark()), unlockKeys: keys);
+      await tester.runAsync(() => writeOldBiometricEntry(app.store, app.vaults, app.state.session!));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_switchOf(t('settings.health.biometric')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('settings.health.biometricNotRemoved')), findsOneWidget);
+      expect(app.vaultStore.hasBiometricUnlock(), isTrue);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('follows biometric unlock being set up elsewhere', (tester) async {
     final app = await _openSettings(tester);

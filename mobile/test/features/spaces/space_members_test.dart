@@ -70,6 +70,19 @@ void main() {
       expect(members.reconfirm, isEmpty);
     });
 
+    for (final email in ['', 'x@shared-space-copy.invalid']) {
+      test('of another server, with no name or address, is listed apart for the screen to say so ("$email")', () async {
+        final chain = invited();
+        final server = FakeSpaceServer(space, chain)..memberFacts[bob.id] = {...facts(bob), 'name': null, 'email': email};
+
+        final members = await clientFor(server).read(chain.state);
+
+        expect(members.names.containsKey(bob.id), isFalse);
+        expect(members.elsewhere, contains(bob.id));
+        expect(members.named('Elsewhere')[bob.id], 'Elsewhere');
+      });
+    }
+
     test('is not offered before they accepted, with a signature of another key, or with another account’s bundle', () async {
       final chain = invited();
 
@@ -115,6 +128,7 @@ void main() {
         by: alice.id,
         member: bob.id,
         bundle: offer.bundle,
+        fingerprint: offer.bundle.fingerprintDigits,
         bundleSignature: offer.bundleSignature,
         confirmerSig1PrivateKey: keys.privateKey,
         at: 1,

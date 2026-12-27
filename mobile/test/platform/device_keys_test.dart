@@ -9,6 +9,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/p256.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
+import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/platform/device_keys.dart';
 
 import '../fakes/fake_device_keys.dart';
@@ -79,6 +80,30 @@ void main() {
         'tag': 'trust.main.acct',
         'data': Uint8List.fromList([7]),
       });
+    });
+
+    test('asks the hardware whether a key still works, and a trust counts while a key of it works and none is dead', () async {
+      var dead = <String>{};
+      Future<Object?> phone(MethodCall call) async {
+        final tag = (call.arguments as Map<Object?, Object?>)['tag']! as String;
+        final works = tag == 'trust2.main.a.2';
+        if (call.method == 'usable') return works;
+        return works || dead.contains(tag) ? {'protection': 'keystore'} : null;
+      }
+
+      answer(phone);
+      expect(await const ChannelDeviceKeys().usable('trust2.main.a'), isFalse);
+      expect(await const ChannelDeviceKeys().usable('trust2.main.a.2'), isTrue);
+      expect(calls.first.method, 'usable');
+      expect(await kmTrustKeyUsable(const ChannelDeviceKeys(), 'trust2.main.a'), isTrue);
+
+      // The server's copy may be under the key that died
+      dead = {'trust2.main.a'};
+      expect(await kmTrustKeyUsable(const ChannelDeviceKeys(), 'trust2.main.a'), isFalse);
+
+      answer(phone);
+      expect(await kmTrustKeyUsable(const ChannelDeviceKeys(), 'trust2.main.b'), isFalse);
+      expect(calls.where((call) => call.method == 'usable').length, kmTrustTags('trust2.main.b').length);
     });
 
     test('a key that is not there is null, and a wrapping key has no public point', () async {
@@ -179,5 +204,45 @@ void main() {
 
       await expectLater(createDeviceKey(keys, 'dpop.main.acct'), throwsA(isA<DeviceKeyError>()));
     });
+  });
+
+  group('a trusted phone’s key', () {
+    test('shows the reason in the system’s prompt, with the vault held open', () async {
+      final keys = FakeDeviceKeys();
+      var held = 0;
+      final wrapper = DeviceKeysWrapper(
+        keys,
+        protection: 'keystore',
+        reason: () => 'Confirm it’s you',
+        hold: (open) {
+          held++;
+          return open();
+        },
+      );
+      await wrapper.create('trust2.main.acct');
+      final wrapped = await wrapper.wrap('trust2.main.acct', Uint8List.fromList([7]));
+
+      expect(await wrapper.unwrap('trust2.main.acct', wrapped), [7]);
+      expect(keys.reasons, ['Confirm it’s you']);
+      expect(held, 1);
+    });
+
+    test('says the person didn’t confirm, apart from a key that fails', () async {
+      final keys = FakeDeviceKeys()..failNext = DeviceKeyProblem.cancelled;
+      final wrapper = DeviceKeysWrapper(keys, protection: 'keystore');
+
+      await expectLater(wrapper.unwrap('trust2.main.acct', Uint8List(60)), throwsA(isA<KmTrustCancelled>()));
+    });
+  });
+
+  test('a dead trust key beside a working one is no trust: the server’s copy may be under it', () async {
+    final keys = FakeDeviceKeys(protection: 'keystore');
+    const tag = 'trust2.main.account';
+    expect(await kmTrustKeyUsable(keys, tag), isFalse);
+    await keys.create(tag, DeviceKeyUse.wrapping);
+    expect(await kmTrustKeyUsable(keys, tag), isTrue);
+    await keys.create('$tag.2', DeviceKeyUse.wrapping);
+    keys.dead.add(tag);
+    expect(await kmTrustKeyUsable(keys, tag), isFalse);
   });
 }

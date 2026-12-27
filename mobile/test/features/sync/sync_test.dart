@@ -465,6 +465,7 @@ void main() {
           'spaceKeysPending',
           'spaceRolledBack',
           'spaceMembersReturned',
+          'serverStorage',
           'missing',
         ],
       );

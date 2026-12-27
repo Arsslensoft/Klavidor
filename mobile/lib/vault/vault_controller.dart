@@ -34,9 +34,12 @@ import '../features/logins/login_sites.dart';
 import '../features/security/security_local.dart' show localHealthIgnoreProvider;
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../features/spaces/space_bridge.dart' show SpaceOnServerNote;
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import '../features/sync/attachment_names.dart';
 import '../features/sync/kemlock/km_cache.dart';
-import '../features/sync/kemlock/km_files.dart' show KmFiles, kmServerFileId, kmUnnamedFile;
+import '../features/sync/kemlock/km_files.dart'
+    show KmFiles, kmAttachmentKey, kmCopyScopedFile, kmReadScopedFile, kmServerFileId, kmUnnamedFile;
 import '../features/sync/kemlock/km_kinds.dart' show kmItemId;
 import '../features/sync/kemlock/km_move.dart' show kmRefusedIds;
 import '../features/sync/kemlock/km_session.dart' show keyKemlockCache;
@@ -591,22 +594,48 @@ class VaultController extends Notifier<VaultState> {
       return; // What Undo needs can't be told: nothing goes this time
     }
     if (state.session != session) return;
-    final named = {
-      for (final note in state.allNotes)
-        for (final file in note.files) file.id,
-      for (final item in state.allFiles) item.file.id,
-      ...undoable,
-    };
     final cutoff = ref.read(clockProvider)().subtract(unreferencedFileLife);
     final store = ref.read(attachmentStoreProvider);
     try {
-      for (final file in await store.list(vaultId)) {
+      final listed = await store.list(vaultId);
+      if (state.session != session) return;
+      final stored = {for (final file in listed) file.id};
+      // Until the settings are read, which spaces are also kept on WebDAV isn't known
+      final spaces = ref.read(syncProvider).settings?.spaces;
+      final onWebDav = {
+        for (final space in spaces ?? const <Space>[]) ...[?serverSpaceUuidOrNull(space.id), ?space.onServer?.uuid],
+      };
+      // A server space's file that has its copy under the space's name needs none under its id, unless WebDAV reads it there
+      bool copied(String spaceId, String scoped) {
+        final uuid = serverSpaceUuidOrNull(spaceId);
+        return spaces != null && uuid != null && !onWebDav.contains(uuid) && stored.contains(scoped);
+      }
+
+      final named = {..._storedNames(spacedAttachments(state.allNotes, state.allFiles), copied: copied), ...undoable};
+      for (final file in listed) {
         // The vault may have locked or changed meanwhile
         if (state.session != session) return;
         if (!named.contains(file.id) && file.modified.isBefore(cutoff)) await store.delete(vaultId, file.id);
       }
     } catch (_) {
       // Left for the next unlock
+    }
+  }
+
+  /// The names the files of [attachments] may be stored under: each its id, and in a space the space's name too. A file
+  /// [copied] says the space's name holds for good is named by that one alone.
+  Iterable<String> _storedNames(
+    Iterable<({NoteAttachment file, String? spaceId})> attachments, {
+    bool Function(String spaceId, String scoped)? copied,
+  }) sync* {
+    for (final (:file, :spaceId) in attachments) {
+      final scoped = kmAttachmentKey(file.id, scope: spaceId);
+      if (scoped == file.id) {
+        yield file.id;
+        continue;
+      }
+      yield scoped;
+      if (copied == null || !copied(spaceId!, scoped)) yield file.id;
     }
   }
 
@@ -620,9 +649,9 @@ class VaultController extends Notifier<VaultState> {
       for (final json in [record.kept, ...record.removed]) {
         switch (mergeItemOf(record.kind, json)) {
           case final SecureNote note:
-            ids.addAll([for (final file in note.files) file.id]);
+            ids.addAll(_storedNames(spacedAttachments([note], const [])));
           case final VaultFile item:
-            ids.add(item.file.id);
+            ids.addAll(_storedNames(spacedAttachments(const [], [item])));
         }
       }
     }
@@ -712,6 +741,12 @@ class VaultController extends Notifier<VaultState> {
       _attempt(_clearExports),
       _attempt(() => ref.read(attachmentStoreProvider).deleteAll()),
       _attempt(() => stored.then((_) => unlockKeys.deleteAll())),
+      _attempt(
+        () => stored.then((_) async {
+          await ref.read(eraseOlderVaultsProvider)();
+          ref.read(olderVaultsProvider).clear();
+        }),
+      ),
       _attempt(() => stored.then((_) => deviceKeys.deleteAll())),
     ]);
     final done = !ended.contains(false);
@@ -1588,6 +1623,35 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
+  /// The head of the chain of [space] as the account's devices keep it, in its report settings; null when none is kept.
+  ChainHead? chainHeadOf(String space) =>
+      state.reportSettings.isEmpty ? null : state.reportSettings.reduce((merged, item) => merged.merge(item)).chainHeads[space];
+
+  /// Keeps [head] as that of [space] in the report settings item, which syncs to the account's devices: a new one refuses a
+  /// chain that ends before it or differs there. Nothing is said when the save fails: a later read of the chain keeps it.
+  Future<void> keepChainHead(String space, ChainHead head) async {
+    final session = state.session;
+    if (session == null) return;
+    final held = state.reportSettings.isEmpty ? null : state.reportSettings.reduce((merged, item) => merged.merge(item));
+    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, state.vault.id);
+    final next = (held ?? ReportSettings.defaults(id)).withChainHead(space, head);
+    if (next == held) return;
+    final previous = state.reportSettings;
+    // A chain accepted by hand after a restore goes back: an item under another id may not keep the further head
+    final written = [
+      next,
+      for (final item in previous)
+        if (item.id != next.id) item.chainHeads.containsKey(space) ? item.withChainHead(space, head) : item,
+    ];
+    state = _settings.write(state, written);
+    _bump();
+    try {
+      await _settings.save(written, session);
+    } catch (_) {
+      if (identical(state.session, session)) _takeBack(_settings, previous, written);
+    }
+  }
+
   late final _files = _ItemList<VaultFile>(
     read: (state) => state.allFiles,
     write: (state, files) => state.copyWith(files: files),
@@ -2219,11 +2283,13 @@ class VaultController extends Notifier<VaultState> {
     // A move: the server files go with the old item, and the new one is sent from this phone's copies
     final was = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
     if (was != null && (was.spaceId ?? '') != (updated.spaceId ?? '') && (from == null || from.spaceId != updated.spaceId)) {
-      if (!await _bringFiles(was)) {
+      final brought = await _bringFiles(was);
+      if (!brought.all) {
         _toast('space.item.moveNeedsFiles', const {}, ToastSeverity.error);
         return false;
       }
       if (state.session != session) return false;
+      updated = _withFileIds(updated, brought.ids) as T;
     }
     final held = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
     if (!await _placeEdit(updated, held, collection, failed: kind.messages.updateFailed)) return false;
@@ -2327,6 +2393,44 @@ class VaultController extends Notifier<VaultState> {
       ..['id'] = newUuid()
       ..['addedAt'] = _now;
     return mergeItemOf(mergeKindOf(item), json)! as T;
+  }
+
+  /// The vault's item that [lost] is a version of, when the person may change it, or null.
+  VaultEntry<Object?>? _lostItem(VaultEntry<Object?> lost) {
+    final held = entriesOf(state.lists).firstWhereOrNull((entry) => entry.id == lost.id);
+    return held != null && _mayWrite(held) ? held : null;
+  }
+
+  /// Whether [saveLostVersion] takes [lost]: the vault holds the item, which the person may change, and it is of a kind that
+  /// is saved from here.
+  bool canSaveLostVersion(VaultEntry<Object?> lost) =>
+      _lostItem(lost) != null &&
+      switch (lost) {
+        OtpAccount() || BackupService() || KeyAccount() => true,
+        Login() || SecureNote() || PaymentCard() || Identity() || Contact() || VaultFile() || VaultKey() || Passkey() => true,
+        _ => false,
+      };
+
+  /// Saves [lost], a version that a key replacement put an older one in the place of (`lostVersions`), as the next version of
+  /// the item, which stays in the space it is in. False when [canSaveLostVersion] is, or when the save fails.
+  Future<bool> saveLostVersion(VaultEntry<Object?> lost) {
+    final held = _lostItem(lost);
+    if (held == null) return Future.value(false);
+    final space = held.spaceId;
+    return switch (lost) {
+      final OtpAccount account => _updateItem(_accounts, account.inSpace(space)),
+      final BackupService service => _updateItem(_services, service.inSpace(space)),
+      final KeyAccount account => _updateItem(_keyAccounts, account.inSpace(space)),
+      final Login login => _updateItem(_logins, login.inSpace(space)),
+      final SecureNote note => _updateItem(_notes, note.inSpace(space)),
+      final PaymentCard card => _updateItem(_cards, card.inSpace(space)),
+      final Identity identity => _updateItem(_identities, identity.inSpace(space)),
+      final Contact contact => _updateItem(_contacts, contact.inSpace(space)),
+      final VaultFile file => _updateItem(_files, file.inSpace(space)),
+      final VaultKey key => _updateItem(_keys, key.inSpace(space)),
+      final Passkey passkey => _updateItem(_passkeys, passkey.inSpace(space)),
+      _ => Future.value(false),
+    };
   }
 
   /// Makes version [index] (newest first) of the history of [entry] the item again (kemlock-core `restoreVersion`): what the item
@@ -2601,10 +2705,10 @@ class VaultController extends Notifier<VaultState> {
     final space = held.spaceId;
     final session = state.session;
     if (space == null || session == null || !ref.read(hiddenPasswordsProvider).spaceGone(space)) return false;
-    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
-        mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
     // Its files too, where they can still be had; the space keeps its own, so nothing is lost when they can't
-    await _bringFiles(held);
+    final brought = await _bringFiles(held);
+    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
+        _withFileIds(mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>, brought.ids);
     if (state.session != session) return false;
     // A sync under way read the scope before it is started over, so it is dropped
     markChanged();
@@ -2803,71 +2907,122 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Fetches the server files of [entry] this phone lacks, as the owner it has now keeps them: a new item can't name the old
-  /// item's. False when one can't be had.
-  Future<bool> _bringFiles(VaultEntry<Object?> entry) async {
-    final files = switch (entry) {
-      SecureNote() => entry.files,
-      VaultFile() => [entry.file],
-      _ => const <NoteAttachment>[],
+  /// item's. `all` is false when one can't be had. Wherever the item goes, its files are read there under their plain ids
+  /// first: a file of a space whose id another file has on this phone gets an id of its own, which `ids` tells by the old one.
+  Future<({bool all, Map<String, String> ids})> _bringFiles(VaultEntry<Object?> entry) async {
+    List<NoteAttachment> filesOf(VaultEntry<Object?> item) => switch (item) {
+      SecureNote() => item.files,
+      VaultFile() => [item.file],
+      _ => const [],
     };
+    final files = filesOf(entry);
     final store = ref.read(attachmentStoreProvider);
     final vaultId = state.vault.id;
+    final ids = <String, String>{};
+    var moved = entry;
     Future<bool> here() async {
-      for (final file in files) {
+      for (final file in filesOf(moved)) {
         if (kmServerFileId(file) != null && !await store.exists(vaultId, file.id)) return false;
       }
       return true;
     }
 
-    if (await here()) return true;
+    try {
+      final values = VaultKmFiles(store, vaultId);
+      for (final file in files) {
+        final held = (entry.spaceId ?? '').isEmpty || file.id.isEmpty ? null : await store.readSealed(vaultId, file.id);
+        if (held == null || await fileOpens(file, held)) {
+          await kmCopyScopedFile(values, file, from: entry.spaceId, to: null);
+          continue;
+        }
+        final id = ids[file.id] = newAttachmentId();
+        final sealed = await kmReadScopedFile(values, file, scope: entry.spaceId);
+        if (sealed != null) await store.writeSealed(vaultId, id, sealed);
+      }
+    } catch (_) {
+      return (all: false, ids: ids);
+    }
+    moved = _withFileIds(entry, ids);
+    if (await here()) return (all: true, ids: ids);
     // The host watches this controller, so it is read from the container
     final host = ref.container.read(kemlockHostProvider);
     final target = ref.read(syncProvider).settings?.kemlock;
     final space = serverSpaceUuidOrNull(entry.spaceId ?? '');
     final owner = (entry.spaceId ?? '').isEmpty ? _linkAccount : (space == null ? null : Owner.space(space));
-    if (host == null || target == null || owner == null) return false;
+    if (host == null || target == null || owner == null) return (all: false, ids: ids);
+    final doc = moved;
     try {
       await host.withAccount(
         target,
         (connection, _) => KmFiles(store: VaultKmFiles(store, vaultId), connection: connection, server: connection.server).download(
-          SyncDoc(notes: [if (entry is SecureNote) entry], files: [if (entry is VaultFile) entry]),
+          SyncDoc(notes: [if (doc is SecureNote) doc], files: [if (doc is VaultFile) doc]),
           itemIdOf: (id) => kmItemId(id, owner),
         ),
       );
     } catch (_) {
-      return false;
+      return (all: false, ids: ids);
     }
-    return here();
+    return (all: await here(), ids: ids);
   }
 
-  /// The ids of the files of the items with an id in [ids] that name a server file and whose bytes this phone has. The server
-  /// file goes with the old item, so such a file is sent again from here; one never fetched keeps naming it.
-  Future<Set<String>> _serverFilesHere(Set<String> ids) async {
+  /// [entry] with the files named in [ids] under their new ids.
+  VaultEntry<Object?> _withFileIds(VaultEntry<Object?> entry, Map<String, String> ids) {
+    if (ids.isEmpty) return entry;
+    NoteAttachment own(NoteAttachment file) => switch (ids[file.id]) {
+      null => file,
+      final id => NoteAttachment(
+        id: id,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        key: file.key,
+        addedAt: file.addedAt,
+        sha256: file.sha256,
+        extra: file.extra,
+      ),
+    };
+    return switch (entry) {
+      SecureNote() => entry.copyWith(attachments: [for (final file in entry.files) own(file)]),
+      VaultFile() => entry.copyWith(file: own(entry.file)),
+      _ => entry,
+    };
+  }
+
+  /// The files of the items with an id in [ids] that name a server file and whose bytes this phone has, each by its item's id
+  /// and its own. The server file goes with the old item, so such a file is sent again from here; one never fetched keeps
+  /// naming it. Each is looked for under the name its own item keeps it by: the same id may be another item's file.
+  Future<Set<(String, String)>> _serverFilesHere(Set<String> ids) async {
     final store = ref.read(attachmentStoreProvider);
     final vaultId = state.vault.id;
     final named = [
       for (final note in state.lists.notes)
-        if (ids.contains(note.id)) ...note.files,
+        if (ids.contains(note.id))
+          for (final file in note.files) (item: note.id, file: file, spaceId: note.spaceId),
       for (final item in state.lists.files)
-        if (ids.contains(item.id)) item.file,
+        if (ids.contains(item.id)) (item: item.id, file: item.file, spaceId: item.spaceId),
     ];
-    return {
-      for (final file in named)
-        if (kmServerFileId(file) != null && await store.exists(vaultId, file.id)) file.id,
-    };
+    final here = <(String, String)>{};
+    for (final (:item, :file, :spaceId) in named) {
+      if (kmServerFileId(file) != null && await store.exists(vaultId, await attachmentName(store, vaultId, file, spaceId))) {
+        here.add((item, file.id));
+      }
+    }
+    return here;
   }
 
   /// [lists] with the files in [here] of the items with an id in [ids] naming no server file.
-  Lists _unnamingFiles(Lists lists, Set<String> ids, Set<String> here) {
+  Lists _unnamingFiles(Lists lists, Set<String> ids, Set<(String, String)> here) {
     if (here.isEmpty) return lists;
-    NoteAttachment own(NoteAttachment file) => here.contains(file.id) ? kmUnnamedFile(file) : file;
+    NoteAttachment own(String item, NoteAttachment file) => here.contains((item, file.id)) ? kmUnnamedFile(file) : file;
     return Lists(
       accounts: lists.accounts,
       backupServices: lists.backupServices,
       keys: lists.keys,
       notes: [
         for (final note in lists.notes)
-          ids.contains(note.id) && note.files.isNotEmpty ? note.copyWith(attachments: [for (final file in note.files) own(file)]) : note,
+          ids.contains(note.id) && note.files.isNotEmpty
+              ? note.copyWith(attachments: [for (final file in note.files) own(note.id, file)])
+              : note,
       ],
       passkeys: lists.passkeys,
       keyAccounts: lists.keyAccounts,
@@ -2875,7 +3030,7 @@ class VaultController extends Notifier<VaultState> {
       logins: lists.logins,
       cards: lists.cards,
       identities: lists.identities,
-      files: [for (final item in lists.files) ids.contains(item.id) ? item.copyWith(file: own(item.file)) : item],
+      files: [for (final item in lists.files) ids.contains(item.id) ? item.copyWith(file: own(item.id, item.file)) : item],
       settings: lists.settings,
     );
   }
@@ -3429,7 +3584,17 @@ class VaultController extends Notifier<VaultState> {
     final vaultId = state.vault.id;
     for (final note in gone.whereType<SecureNote>()) {
       for (final file in note.files) {
-        if (unnamed.contains(file.id) && kmServerFileId(file) != null && !await store.exists(vaultId, file.id)) return false;
+        if (!unnamed.contains(file.id)) continue;
+        // The item that stays may be elsewhere: the file goes under its plain id, where it is read from there
+        try {
+          await kmCopyScopedFile(VaultKmFiles(store, vaultId), file, from: note.spaceId, to: null);
+          // Another file may have its id here, which the item that stays would then read
+          final held = (note.spaceId ?? '').isEmpty ? null : await store.readSealed(vaultId, file.id);
+          if (held != null && !await fileOpens(file, held)) return false;
+        } catch (_) {
+          return false;
+        }
+        if (kmServerFileId(file) != null && !await store.exists(vaultId, file.id)) return false;
       }
     }
     return true;

@@ -11,6 +11,7 @@ import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_deletion.dart';
+import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
@@ -164,6 +165,28 @@ void main() {
 
     expect(keys.calls, contains('deleteAll'));
     expect(app.store.getItem(keyErasingBeside), isNull);
+  });
+
+  testWidgets('an erase removes the vaults an older version saved', (tester) async {
+    var erased = 0;
+    final app = TestApp();
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(
+      tester,
+      overrides: [
+        deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+        pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+        eraseOlderVaultsProvider.overrideWithValue(() async => erased++),
+        FakeCredentialExport().asOverride,
+        ...nothingShared(),
+      ],
+    );
+
+    app.vaultStore.wipeVault();
+    app.controller.wiped();
+    await tester.pumpAndSettle();
+
+    expect(erased, 1);
   });
 
   testWidgets('an erase and a deletion on an iPhone, which has no export list, leave no mark', (tester) async {

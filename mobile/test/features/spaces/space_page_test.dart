@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +6,12 @@ import 'package:http/testing.dart';
 import 'package:kemlock/features/spaces/accept_space_sheet.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart';
 import 'package:kemlock/features/spaces/server_space_sheet.dart';
+import 'package:kemlock/features/spaces/server_spaces.dart';
+import 'package:kemlock/features/spaces/space_head_store.dart' show SpaceAnchors;
 import 'package:kemlock/features/spaces/space_overview.dart';
+import 'package:kemlock/features/spaces/space_restore.dart' show ChainRestore;
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/spaces/space_verify.dart' show ChainAnchor;
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
@@ -32,7 +37,7 @@ void main() {
     ..confirm(alice, bob)
     ..seal(alice, [const KeyRef.space(), KeyRef.collection(everyone)]);
 
-  KmServerSpaces sourceOf(FakeSpaceServer server, {Person? as}) {
+  KmServerSpaces sourceOf(FakeSpaceServer server, {Person? as, Map<String, Object?>? held}) {
     final me = as ?? alice;
     final account = KmAccount(
       accountId: me.id,
@@ -54,10 +59,11 @@ void main() {
       save: (_) async {},
     );
     final store = <String, Object?>{};
-    Map<String, Object?>? anchors;
+    var anchors = held;
     return KmServerSpaces(
       accountId: me.id,
       run: <T>(action) => action(connection, account),
+      ownBundle: () async => me.bundle,
       loadValue: (key) async => store[key],
       saveValue: (key, value) async => store[key] = value,
       loadAnchors: () async => anchors,
@@ -79,11 +85,59 @@ void main() {
     final source = sourceOf(server);
     await tester.runAsync(() async {
       final contact = await source.readContact(space);
-      await source.rememberAnchor(space, contact.anchor!);
+      // Alice made the space: she has nothing to compare
+      await source.rememberAnchor(space, contact, without: KmUncompared.nobodyToCompare);
     });
     await pumpScreen(tester, Scaffold(body: source.sheetFor((id: space, name: 'Example Co', status: 'owner', inviter: null))));
     await until(tester, find.byType(ServerSpaceSheet));
   }
+
+  /// What a phone holds that accepted the server's copy of [chain] after a restore and has compared nothing since.
+  Map<String, Object?> restored(ChainBuilder chain) {
+    final held = SpaceAnchors(const {})
+        .restoring(space, ChainRestore(seq: chain.entries.length, link: Uint8List(32), at: 1))
+        .remembering(space, ChainAnchor.of(chain.state, chain.entries)!);
+    return jsonDecode(jsonEncode(held.toJson())) as Map<String, Object?>;
+  }
+
+  testWidgets('a restored space the person made, with nobody to compare with, is taken on their word', (tester) async {
+    final chain = ChainBuilder(space)..create(alice, collection: everyone);
+    final source = sourceOf(FakeSpaceServer(space, chain), held: restored(chain));
+
+    await pumpScreen(tester, Scaffold(body: source.sheetFor((id: space, name: 'Example Co', status: 'owner', inviter: null))));
+    await until(tester, find.byKey(acceptNobodyKey));
+    expect(find.text(t('accept.nobodyRestored')), findsOneWidget);
+    await tester.tap(find.byKey(acceptNobodyKey));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(acceptKey));
+    await tester.tap(find.byKey(acceptKey));
+    await until(tester, find.byType(ServerSpaceSheet));
+
+    expect(find.byType(ServerSpaceSheet), findsOneWidget);
+    await tester.runAsync(() async {
+      expect(await source.isCompared(space), isTrue);
+      expect(await source.awaitsRestoreComparison(space), isFalse);
+    });
+  });
+
+  testWidgets('a restored space that nothing shows to be the person’s is left to a device that had it', (tester) async {
+    // Carol made it, confirmed Alice as an Owner and left: nobody is left to compare with, and Alice signed nothing
+    final chain = ChainBuilder(space)
+      ..create(carol, collection: everyone)
+      ..invite(carol, alice, role: SpaceRole.admin)
+      ..confirm(carol, alice)
+      ..role(carol, alice, SpaceRole.owner)
+      ..remove(carol, carol, replace: [const KeyRef.space(), KeyRef.collection(everyone)]);
+    final source = sourceOf(FakeSpaceServer(space, chain), held: restored(chain));
+
+    await pumpScreen(tester, Scaffold(body: source.sheetFor((id: space, name: 'Example Co', status: 'owner', inviter: null))));
+    await until(tester, find.byType(AcceptSpaceSheet));
+
+    expect(find.text(t('accept.nobodyElsewhere')), findsOneWidget);
+    expect(find.byKey(acceptNobodyKey), findsNothing);
+    expect(find.byKey(acceptKey), findsNothing);
+    await tester.runAsync(() async => expect(await source.isCompared(space), isFalse));
+  });
 
   testWidgets('offers to replace the keys once a member was removed', (tester) async {
     final chain = shared()..remove(alice, bob, replace: [const KeyRef.space(), KeyRef.collection(everyone)]);

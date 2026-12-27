@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/export/credential_export.dart' show serverSpaceItemProvider;
 import 'package:kemlock/features/export/export_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmAttachmentKey;
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/json.dart';
 import 'package:kemlock/models/login.dart';
@@ -91,12 +93,17 @@ void main() {
     }
   });
 
-  Future<ProviderContainer> open(WidgetTester tester, {List<SecureNote>? notes}) => openSheet(
+  Future<ProviderContainer> open(WidgetTester tester, {List<SecureNote>? notes, bool webDavSpaces = false}) => openSheet(
     tester,
     showExportSheet,
     files: files,
     vault: RecordingVault(accounts: const [_account], keys: const [_key], notes: notes ?? [note], passkeys: const [_passkey]),
-    overrides: [attachmentStoreProvider.overrideWithValue(attachments), exportScratchProvider.overrideWithValue(() async => scratch)],
+    overrides: [
+      attachmentStoreProvider.overrideWithValue(attachments),
+      exportScratchProvider.overrideWithValue(() async => scratch),
+      // A space the settings don't list is taken for a server space whose rules aren't known, and its items stay out
+      if (webDavSpaces) serverSpaceItemProvider.overrideWithValue((_) => false),
+    ],
   );
 
   /// Flips Include attached files, which an export offers when the vault has files: on at first for an encrypted export, off for a
@@ -120,8 +127,8 @@ void main() {
   /// Exports encrypted; the files go in unless [withFiles] is false, which switches them off first.
   Future<void> exportEncrypted(WidgetTester tester, {bool withFiles = true}) async {
     if (!withFiles) await toggleFiles(tester);
-    await tester.enterText(fieldLabelled('export.field.password'), 'export password');
-    await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
+    await tester.enterText(fieldLabelled('export.field.password'), 'a long export password');
+    await tester.enterText(fieldLabelled('export.field.confirm'), 'a long export password');
     await tester.pump();
     await tester.ensureVisible(find.text(t('export.button')));
     await tester.pumpAndSettle();
@@ -129,7 +136,7 @@ void main() {
   }
 
   Future<void> verify(WidgetTester tester) async {
-    await tester.enterText(fieldLabelled('export.verify.field'), 'export password');
+    await tester.enterText(fieldLabelled('export.verify.field'), 'a long export password');
     await tester.pump();
     await tester.ensureVisible(find.text(t('export.verify.button')));
     await tester.pumpAndSettle();
@@ -191,7 +198,7 @@ void main() {
     expect(files.fromPath, isEmpty);
     expect(scratch.listSync(), isEmpty);
     // The note still names its files, which come in missing where nothing carries them
-    final payload = await importVault(utf8.decode(saved.bytes), 'export password', deriveKey: fastKdf);
+    final payload = await importVault(utf8.decode(saved.bytes), 'a long export password', deriveKey: fastKdf);
     expect(payload.notes.single, note);
   });
 
@@ -208,8 +215,28 @@ void main() {
     // The files are the KMA1 files as the phone keeps them
     expect(archive.files['f1']!(), attachments.files['test']!['f1']!.sealed);
     expect(archive.files['f2']!(), attachments.files['test']!['f2']!.sealed);
-    final payload = await importVault(archive.exportJson, 'export password', deriveKey: fastKdf);
+    final payload = await importVault(archive.exportJson, 'a long export password', deriveKey: fastKdf);
     expect((payload.accounts.length, payload.keys.single, payload.notes.single, payload.passkeys.single), (1, _key, note, _passkey));
+  });
+
+  testWidgets('keeps the person’s own file where a space’s item names another by its id, and records no backup', (tester) async {
+    final theirKey = randomBytes(32);
+    await attachments.write('test', kmAttachmentKey('f1', scope: 'team'), _photo, theirKey);
+    final theirs = SecureNote(
+      id: 'n2',
+      title: 'Theirs',
+      spaceId: 'team',
+      addedAt: 4,
+      attachments: [NoteAttachment(id: 'f1', name: 'other.jpg', size: _photo.length, key: b64(theirKey), addedAt: 4)],
+    );
+    final container = await open(tester, notes: [theirs, note], webDavSpaces: true);
+
+    await exportEncrypted(tester);
+
+    final archive = readExportArchive(files.saved.single.bytes);
+    expect(archive.files['f1']!(), attachments.files['test']!['f1']!.sealed);
+    expect(find.text(t('export.files.sharing', {'count': 1})), findsOneWidget);
+    expect(container.read(prefsProvider).lastBackupAt, isNull);
   });
 
   testWidgets('exports a vault without attached files as JSON, from bytes', (tester) async {
@@ -219,7 +246,7 @@ void main() {
     final saved = files.saved.single;
     expect(saved.name, endsWith('.json'));
     expect(files.fromPath, isEmpty);
-    final payload = await importVault(utf8.decode(saved.bytes), 'export password', deriveKey: fastKdf);
+    final payload = await importVault(utf8.decode(saved.bytes), 'a long export password', deriveKey: fastKdf);
     expect(payload.notes.single.title, 'Passport');
   });
 
@@ -371,8 +398,8 @@ void main() {
 
     testWidgets('is gone when the save is cancelled, and a second try builds one again', (tester) async {
       await open(tester);
-      await tester.enterText(fieldLabelled('export.field.password'), 'export password');
-      await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
+      await tester.enterText(fieldLabelled('export.field.password'), 'a long export password');
+      await tester.enterText(fieldLabelled('export.field.confirm'), 'a long export password');
       await tester.pump();
 
       files.nextSave = const SaveCancelled();
@@ -388,8 +415,8 @@ void main() {
     testWidgets('is gone when an encrypted save is cancelled', (tester) async {
       await open(tester);
       files.nextSave = const SaveCancelled();
-      await tester.enterText(fieldLabelled('export.field.password'), 'export password');
-      await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
+      await tester.enterText(fieldLabelled('export.field.password'), 'a long export password');
+      await tester.enterText(fieldLabelled('export.field.confirm'), 'a long export password');
       await tester.pump();
 
       await tapExport(tester, 'export.button');
@@ -430,7 +457,7 @@ void main() {
       await openWith(tester);
       await exportEncrypted(tester);
 
-      final payload = await tester.runAsync(() => importVault(files.lastSavedText, 'export password', deriveKey: fastKdf));
+      final payload = await tester.runAsync(() => importVault(files.lastSavedText, 'a long export password', deriveKey: fastKdf));
       expect(payload!.contacts, contacts);
       await verify(tester);
 
@@ -497,7 +524,7 @@ void main() {
     expect(find.text(t('export.chip.logins', {'count': 2})), findsOneWidget);
     await exportEncrypted(tester);
 
-    final payload = await importVault(utf8.decode(files.saved.single.bytes), 'export password', deriveKey: fastKdf);
+    final payload = await importVault(utf8.decode(files.saved.single.bytes), 'a long export password', deriveKey: fastKdf);
     expect(payload.logins.map((login) => login.id), ['l1', 'l2']);
   });
 
@@ -521,7 +548,7 @@ void main() {
       exported = await exportVault(
         const [_account],
         const [],
-        'export password',
+        'a long export password',
         logins: const [Login(id: 'l1', name: 'Larkspur Mail', password: 'hunter2', addedAt: 0)],
         cards: const [PaymentCard(id: 'c1', name: 'Everyday Visa', number: '4111111111111111', addedAt: 0)],
         identities: const [Identity(id: 'i1', name: 'Me', addedAt: 0)],

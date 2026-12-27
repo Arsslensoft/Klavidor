@@ -103,7 +103,7 @@ void main() {
       final chunks = await exportVaultQr(small, _services, 'pw');
 
       expect(chunks, hasLength(1));
-      expect(chunks.single, matches(RegExp(r'^BMC1:01/01:[A-Za-z0-9_-]+$')));
+      expect(chunks.single, matches(RegExp(r'^BMC2:01/01:[A-Za-z0-9_-]+$')));
       expect(isEncryptedQrChunk(chunks.single), isTrue);
     });
 
@@ -139,8 +139,8 @@ void main() {
       await expectLater(importVaultQr(chunks, 'wrong'), throwsTransferError('Wrong password or corrupted QR data.'));
     });
 
-    test('rejects input with no BMC1 chunks', () async {
-      await expectLater(importVaultQr(['hello', 'BMCP:01/01:AA'], 'pw'), throwsTransferError('No valid BMC1 QR chunks provided.'));
+    test('rejects input with no encrypted chunks', () async {
+      await expectLater(importVaultQr(['hello', 'BMCP:01/01:AA'], 'pw'), throwsTransferError('No valid BMC2 QR chunks provided.'));
     });
 
     // openspec: add-post-quantum-pgp, task 8.6

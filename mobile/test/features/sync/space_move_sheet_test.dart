@@ -10,6 +10,7 @@ import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/server_spaces_list.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart';
 import 'package:kemlock/features/spaces/space_move.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
 import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/spaces_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -156,6 +157,16 @@ void main() {
     expect(mover.moved, [_id, _id]);
     expect([for (final account in kit.vaultState.accounts) account.id], ['acc-1', 'acc-2', 'acc-3']);
     expect(kit.settings!.spaces.single.onServer!.state, SpaceCopy.bridged);
+  });
+
+  testWidgets('a move past the number of spaces the server allows says so', (tester) async {
+    final mover = _FakeMover()..failure = const KmError(KmProblem.server, status: 409, slug: 'space-limit-reached');
+    await _open(tester, mover, _space());
+
+    await _tapOnCard(tester, t('spaces.move'));
+    await tapButton(tester, t('spaces.move.confirm'));
+
+    expect(find.text(t('spaces.make.limit')), findsOneWidget);
   });
 
   testWidgets('a move that fails its check keeps the space on WebDAV, says so, and can be tried again', (tester) async {

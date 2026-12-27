@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/core/storage/preferences_backend.dart' show keyReadAgain;
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/space_head_store.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
@@ -271,6 +272,22 @@ void main() {
       expect(s.server.files[path]!.text, first);
       expect((await s.store.loadScopeStates(s.session))[personalScope]?.extra[seenSeqKey], 2);
     });
+  });
+
+  test('after a damaged file was set aside, a list that opens empty takes nothing off the server', () async {
+    final s = await setup(local: [acct('a'), acct('b'), acct('c')]);
+    s.store.unload();
+    s.lists = Lists(accounts: const [], backupServices: const []);
+    s.container.read(keyValueStoreProvider).setItem(keyReadAgain, '1');
+
+    await s.store.load(s.session);
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(ids(s.lists.accounts), ['a', 'b', 'c']);
+    expect(ids((await s.remote())!.accounts), ['a', 'b', 'c']);
+    expect((await s.remote())!.deleted, isEmpty);
+    expect(s.container.read(keyValueStoreProvider).getItem(keyReadAgain), isNull);
   });
 
   group('a sync file that is gone', () {
@@ -654,6 +671,29 @@ void main() {
       expect(s.snapshot.settings, isNull);
       expect(s.snapshot.running, isFalse);
       expect(await s.store.loadScopeStates(s.session), isEmpty);
+    });
+  });
+
+  group('while sync is held', () {
+    test('waits for the run under way, starts none, and runs one once let go', () async {
+      final s = await setup();
+      s.userChanges([acct('phone'), acct('during')]);
+      s.store.requestSync();
+
+      final release = await s.store.holdSync();
+      final before = s.server.requests.length;
+      expect(s.snapshot.running, isFalse);
+      s.store.requestSync();
+      s.scheduler.setVisible(true);
+      s.timers.elapse(syncPeriod * 2);
+      await s.scheduler.idle;
+      expect(s.server.requests, hasLength(before));
+
+      release();
+      release();
+      await s.scheduler.idle;
+      expect(s.server.requests.length, greaterThan(before));
+      expect(ids((await s.remote())!.accounts), ['during', 'phone']);
     });
   });
 

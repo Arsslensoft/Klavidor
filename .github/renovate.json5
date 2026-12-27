@@ -6,7 +6,7 @@
   // decision of 2026-12-21).
   //
   // All of it opens and merges by itself once the checks pass, by the automerge label
-  // (.github/workflows/renovate-approve.yml; the owner's decision of 2026-12-22): a new Flutter
+  // (.github/workflows/dependabot-automerge.yml; the owner's decision of 2026-12-22): a new Flutter
   // with the SHA-256 Flutter publishes for it, and a new digest of the release container's base
   // image. tool/ci/check_flutter_pin.mjs, in CI, checks that every place names one Flutter and that
   // the checksum is its own.
@@ -47,6 +47,14 @@
       datasourceTemplate: 'custom.flutter',
     },
     {
+      // The commit setup-flutter checks the clone against
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/actions/setup-flutter/action\\.yml$/'],
+      matchStrings: ['FLUTTER_COMMIT: "(?<currentDigest>[a-f0-9]{40})" # release (?<currentValue>\\d+\\.\\d+\\.\\d+)'],
+      depNameTemplate: 'flutter',
+      datasourceTemplate: 'custom.flutter-commit',
+    },
+    {
       // The containers' download, with its checksum
       customType: 'regex',
       managerFilePatterns: ['/^mobile/tool/(docker|release)/Containerfile$/'],
@@ -65,6 +73,13 @@
         '{"releases": [releases[channel="stable" and $not($contains(version, "-"))].{"version": version, "digest": sha256, "releaseTimestamp": release_date}], "sourceUrl": "https://github.com/flutter/flutter"}',
       ],
     },
+    // The same releases, with each one's git commit as its digest
+    'flutter-commit': {
+      defaultRegistryUrlTemplate: 'https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json',
+      transformTemplates: [
+        '{"releases": [releases[channel="stable" and $not($contains(version, "-"))].{"version": version, "digest": hash, "releaseTimestamp": release_date}], "sourceUrl": "https://github.com/flutter/flutter"}',
+      ],
+    },
   },
   packageRules: [
     {
@@ -78,7 +93,8 @@
       groupName: 'Flutter',
       dependencyDashboardApproval: false,
       addLabels: ['automerge'],
-      // As long as Dependabot waits (.github/dependabot.yml)
+      // Proposed a week after its release. The dependency guard then waits 14 days of its own,
+      // counted from the day it first sees the version.
       minimumReleaseAge: '7 days',
     },
     {

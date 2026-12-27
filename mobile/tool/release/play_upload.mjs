@@ -7,7 +7,8 @@
 // PLAY_SERVICE_ACCOUNT_JSON holds the key of a Google Cloud service account that has
 // release permissions for the app in Play Console (Users and permissions).
 // RELEASE_NAME, if set, names the release; RELEASE_STATUS is completed (the default)
-// or draft.
+// or draft. EXPECTED_VERSION_CODE, if set, is the build number the bundle must carry:
+// another one is not released.
 //
 // It talks to the Google Play Developer API with Node's own fetch and crypto and needs
 // no package, so nothing from npm ever sees the key. Play takes only draft releases
@@ -89,6 +90,11 @@ const bundle = await call(
   'application/octet-stream',
 );
 console.log(`version code ${bundle.versionCode}, sha256 ${bundle.sha256}`);
+// Nothing is committed yet, so Play drops the upload with the edit
+const expected = process.env.EXPECTED_VERSION_CODE;
+if (expected && String(bundle.versionCode) !== expected) {
+  throw new Error(`the bundle is version code ${bundle.versionCode}, not ${expected}: nothing is released`);
+}
 
 async function setTrack(releaseStatus) {
   return call('PUT', `${api}/edits/${edit.id}/tracks/${track}`, {

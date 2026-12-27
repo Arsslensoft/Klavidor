@@ -10,6 +10,7 @@ import 'package:kemlock/crypto/account/keys.dart';
 import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/password_wrap.dart';
 import 'package:kemlock/crypto/account/private_keys.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/opaque/opaque_client.dart';
@@ -239,8 +240,28 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   final goneDevices = <String>{};
   final ssoStarts = <Map<String, Object?>>[];
 
+  /// Refuses an approval with no proof while set.
+  bool wantsProof = false;
+
+  /// Loses a denial on its way while set.
+  bool failDeny = false;
+
   /// Approval requests by id, and the answers posted for them.
   final approvals = <String, FakeApproval>{};
+
+  /// The account's second steps, as `GET /account/two-step` lists them.
+  var twoStepMethods = <Map<String, Object?>>[];
+
+  /// The second step `/auth/device/verify` owes before any token, or null for none.
+  List<String>? deviceSecondStep;
+
+  /// Whether the account takes sign-in requests, as the profile says it; null for a server that doesn't say. What
+  /// `PATCH /account/profile` was sent is kept in [profilePatches].
+  bool? allowDeviceRequests;
+  final profilePatches = <Map<String, Object?>>[];
+
+  /// The refusal `PATCH /account/profile` answers with while set.
+  String? profileRefusal;
   final answers = <Map<String, Object?>>[];
   var polls = 0;
   var _approvalCount = 0;
@@ -275,6 +296,24 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   var _states = 0;
 
   /// Registers [password] for [account] over OPAQUE, as the fake client would.
+  /// Registers [password] and [key] for [account], as an account with a Secret Key is.
+  Future<void> registerWithSecretKey(String password, KmTestAccount account, KmSecretKeyV2 key) async {
+    secretKeyVersion = 2;
+    final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
+    final authSecret = derive2skdAuthSecretV3(passwordKey: master, secretKey: key.bytes, salt: fakeSalt);
+    opaqueRecord = FakeKmOpaque.record(authSecret);
+    material = account.material(
+      wrappedRoot: await wrapRootWithPasswordV3(
+        passwordKey: master,
+        secretKey: key.bytes,
+        exportKey: FakeKmOpaque.exportKey(authSecret),
+        accountId: uuidBytes(account.userId),
+        keyVersion: account.keyVersion,
+        rootKey: account.root,
+      ),
+    );
+  }
+
   Future<void> registerOpaque(String password, KmTestAccount account) async {
     final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
     opaqueRecord = FakeKmOpaque.record(master);
@@ -396,6 +435,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         final answered = approvals[challenge.replaceFirst('device-challenge-', '')];
         if (answered == null || answered.jkt != jkt) return problem(401, 'unauthorized');
         answered.status = 'used';
+        if (deviceSecondStep case final owed?) {
+          return answer({'status': 'two_factor_required', 'challenge': 'challenge-1', 'methods': owed});
+        }
         return answer(issueTokens(jkt));
       case '/auth/device-key/challenge':
         if (!knownDevices.contains(body['deviceId'])) return problem(401, 'unauthorized');
@@ -545,6 +587,8 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       final asked = approvals[route.substring('/devices/approvals/'.length)];
       final body = jsonDecode(request.body) as Map<String, Object?>;
       if (asked == null || asked.status != 'pending') return problem(404, 'not-found');
+      if (failDeny && body['decision'] == 'deny') return problem(503, 'unavailable');
+      if (wantsProof && body['decision'] == 'approve' && body['proof'] == null) return problem(403, 'proof-required');
       answers.add(body);
       if (body['decision'] == 'approve') {
         asked
@@ -584,10 +628,20 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
                 },
           ],
         });
+      case 'GET /account/two-step':
+        return answer({'methods': twoStepMethods, 'recoveryCodes': false});
+      case 'GET /account/two-step/setup':
+        return answer({'emailOffered': false});
       case 'GET /devices':
         return answer({'devices': deviceList});
       case 'GET /account/profile':
-        return answer({'userId': userId, 'email': profileEmail});
+        return answer({'userId': userId, 'email': profileEmail, 'allowDeviceRequests': ?allowDeviceRequests});
+      case 'PATCH /account/profile':
+        final patch = jsonDecode(request.body) as Map<String, Object?>;
+        if (profileRefusal case final slug?) return problem(403, slug);
+        profilePatches.add(patch);
+        allowDeviceRequests = patch['allowDeviceRequests'] as bool?;
+        return answer({'userId': userId, 'email': profileEmail, 'allowDeviceRequests': ?allowDeviceRequests});
       case 'GET /account/passkeys':
         return answer({
           'passkeys': [

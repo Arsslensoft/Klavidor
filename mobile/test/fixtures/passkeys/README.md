@@ -43,3 +43,17 @@ order; its key is HKDF-SHA-256 as above but with the info
 `kemlock-login-inbox-v1`, and the record is written in the order the case
 shows it. Dart, Kotlin and Swift must each seal every record to its file,
 byte for byte, and open it.
+
+## Seals bound to the phone
+
+`bound.json` holds the AutoFill copy and the inbox files as they are sealed now:
+to the P-256 key and to a binder key that stays in the phone's hardware. It was
+written once by an independent implementation (Python cryptography) with the
+inbox key and ephemeral key of `passkeys.json` and records of the files above,
+and is never regenerated. `binder` is HMAC-SHA-256 under `binderKey` of
+`kemlock-seal-binder-v1` and the ephemeral point; `binderId` the first 8 bytes of
+the HMAC of `kemlock-seal-binder-id-v1`; the file key HKDF-SHA-256 of the 32-byte
+ECDH secret followed by the 32-byte binder (salt: ephemeral point then recipient
+point; info: the case's `purpose`). The file's outer JSON is `v`, `kind` (login,
+card, identity), `bid`, `epk`, `nonce`, `ct`, in that order. Kotlin, Swift and
+Dart must build and open these bytes. The version 1 files above are still opened.

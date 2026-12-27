@@ -18,8 +18,11 @@ import '../../crypto/account/bundle.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
+import '../sync/kemlock/km_cache.dart' show KmLostVersion;
+import '../sync/kemlock_signed_changes.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
+import 'fingerprint_check.dart';
 import 'fingerprint_view.dart';
 import 'held_content_view.dart';
 import 'server_spaces.dart' show HeldItemError, HeldItemProblem, HeldSpaceContent, HeldSpaceItem;
@@ -31,6 +34,7 @@ import 'space_overview.dart';
 import 'space_pending.dart';
 import 'space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
 import 'space_state.dart';
+import 'space_unopened.dart';
 
 /// The key of the Approve button of the change with [id], for tests.
 ValueKey<String> approveKey(String id) => ValueKey('pending-approve-$id');
@@ -74,10 +78,16 @@ class ServerSpaceSheet extends StatefulWidget {
     required this.sign,
     required this.reloadState,
     required this.now,
+    this.loadUnopened,
+    this.deleteUnopened,
     this.loadHeld,
     this.keepHeld,
     this.deleteHeld,
     this.heldContent,
+    this.loadLost,
+    this.forgetLost,
+    this.saveLost,
+    this.canSaveLost,
     this.keepSeen,
     this.mayReveal,
     this.actions,
@@ -105,6 +115,8 @@ class ServerSpaceSheet extends StatefulWidget {
     this.returned = const {},
     this.keepReturned,
     this.unchecked = const {},
+    this.signedOnly,
+    this.requireSignedOnly,
   });
 
   /// The verified chain's state, and the account whose app this is.
@@ -125,17 +137,31 @@ class ServerSpaceSheet extends StatefulWidget {
   /// Unix seconds, for the record's time.
   final int Function() now;
 
+  /// The items that don't open ([unopenedSpaceItems]), and the deletion of one over the revision shown. Without both
+  /// there is no list.
+  final Future<List<UnopenedSpaceItem>> Function()? loadUnopened;
+  final Future<void> Function(String id, int revision, String hash)? deleteUnopened;
+
   /// The items the server holds back ([KmSpaceSync.heldItems]), and the keep and the delete that release one. Left out,
   /// the sheet shows no held list.
   final Future<List<HeldSpaceItem>> Function()? loadHeld;
   final Future<void> Function(String id)? keepHeld;
   final Future<void> Function(String id)? deleteHeld;
 
-  /// What a held item with no accepted copy holds ([KmSpaceSync.heldContent]), and the keep of the copy that was shown, by
+  /// What a held item holds ([KmSpaceSync.heldContent]), and the keep of the copy that was shown, by
   /// its `seen`. [mayReveal] answers whether a secret of it may be shown; without it none is.
   final Future<HeldSpaceContent?> Function(String id)? heldContent;
   final Future<void> Function(String id, String seen)? keepSeen;
   final Future<bool> Function()? mayReveal;
+
+  /// The newer versions a key replacement displaced ([KmSpaceSync.lostVersions]), the dismissal of one, and the saving of
+  /// one as an ordinary change, which says whether it was saved.
+  final Future<List<KmLostVersion>> Function()? loadLost;
+  final Future<void> Function(String id)? forgetLost;
+  final Future<bool> Function(KmLostVersion version)? saveLost;
+
+  /// Whether [saveLost] takes a version.
+  final bool Function(KmLostVersion version)? canSaveLost;
 
   /// What a member does here (`KmSpaceSync.actions`). Without it the sheet only shows the space.
   final SpaceActions? actions;
@@ -218,6 +244,11 @@ class ServerSpaceSheet extends StatefulWidget {
   /// Those of [returned] the restore could not be told of whether they had been removed.
   final Set<String> unchecked;
 
+  /// Whether the space takes signed changes only, and the call that asks it to from now on: offered to its owners and
+  /// admins. Without both there is no switch.
+  final Future<bool?> Function()? signedOnly;
+  final Future<void> Function()? requireSignedOnly;
+
   @override
   State<ServerSpaceSheet> createState() => _ServerSpaceSheetState();
 }
@@ -230,6 +261,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _sendFailed = false;
   String? _busy;
   List<HeldSpaceItem> _held = const [];
+  List<KmLostVersion> _lost = const [];
+
+  /// The words for what could not be done with a displaced version, or null.
+  String? _lostProblem;
   var _heldLoaded = false;
   var _heldFailed = false;
   var _heldSendFailed = false;
@@ -392,7 +427,41 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
 
   bool get _confirmed => _state.member(widget.account)?.isConfirmed ?? false;
 
+  Future<void> _readLost() async {
+    try {
+      final lost = await widget.loadLost?.call();
+      if (lost != null && mounted) setState(() => _lost = lost);
+    } catch (_) {
+      // The cache can't be read: nothing is offered
+    }
+  }
+
+  /// Saves a displaced version again, or dismisses it when [save] is false.
+  Future<void> _lostVersion(KmLostVersion version, {required bool save}) async {
+    final forget = widget.forgetLost;
+    if (forget == null) return;
+    setState(() {
+      _heldBusy = version.id;
+      _lostProblem = null;
+    });
+    final failed = save ? 'held.lost.cantSave' : 'held.lost.cantForget';
+    try {
+      if (save && !await (widget.saveLost?.call(version) ?? Future.value(false))) {
+        _lostProblem = failed;
+      } else {
+        await forget(version.id);
+      }
+    } catch (_) {
+      _lostProblem = failed;
+    }
+    await _readLost();
+    if (mounted) {
+      setState(() => _heldBusy = null);
+    }
+  }
+
   Future<void> _readHeld() async {
+    unawaited(_readLost());
     final load = widget.loadHeld;
     if (load == null) {
       return;
@@ -436,15 +505,15 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
   }
 
-  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown. An item with
-  /// no accepted copy is kept only as it was shown.
-  Future<void> _release(HeldSpaceItem item, {required bool keep}) async {
-    final seen = keep && !item.canKeep ? _shown[item.id]?.seen : null;
+  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown. With
+  /// [asShown] the copy that was looked at is kept; without it the version accepted before is written again.
+  Future<void> _release(HeldSpaceItem item, {required bool keep, bool asShown = false}) async {
+    final seen = asShown ? _shown[item.id]?.seen : null;
     final keepSeen = widget.keepSeen;
     final Future<void> Function(String id)? action;
     if (!keep) {
       action = widget.deleteHeld;
-    } else if (item.canKeep) {
+    } else if (!asShown) {
       action = widget.keepHeld;
     } else {
       action = seen == null || keepSeen == null ? null : (id) => keepSeen(id, seen);
@@ -498,6 +567,9 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   SpaceSheetData get _data => widget.data.naming(_typed);
   var _mismatch = false;
   var _unreadable = false;
+
+  /// The offer whose fingerprint the groups typed were compared with: the one that is confirmed.
+  MemberOffer? _compared;
   final _email = TextEditingController();
   SpaceRole _inviteRole = SpaceRole.member;
 
@@ -567,6 +639,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     _target = null;
     _mismatch = false;
     _unreadable = false;
+    _compared = null;
     _lookupFailed = false;
     _lookupProblem = null;
     _found = null;
@@ -696,22 +769,23 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
   }
 
-  Future<void> _confirmTarget() async {
-    final member = _target;
+  /// Confirms [member] with the keys of [compared], the offer whose fingerprint the person checked. The offers are read again
+  /// behind the sheet, so the one shown now may be another.
+  Future<void> _confirmTarget(String member, MemberOffer compared) async {
     final confirm = widget.confirmMember;
-    final offer = member == null ? null : _data.offers[member];
-    if (member == null || confirm == null || offer == null) {
+    if (confirm == null) {
       return;
     }
-    if (await _make(() => confirm(member, offer))) {
+    if (await _make(() => confirm(member, compared))) {
       _back();
     }
   }
 
   Future<void> _scanTarget() async {
     final scan = widget.scan;
-    final offer = _target == null ? null : _data.offers[_target!];
-    if (scan == null || offer == null) {
+    final member = _target;
+    final offer = member == null ? null : _data.offers[member];
+    if (scan == null || member == null || offer == null) {
       return;
     }
     final text = await scan();
@@ -720,7 +794,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     switch (checkScannedFingerprint(text, offer.bundle)) {
       case FingerprintCheck.match:
-        await _confirmTarget();
+        await _confirmTarget(member, offer);
       case FingerprintCheck.mismatch:
         setState(() {
           _mismatch = true;
@@ -919,7 +993,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (waiting) ...[
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('space.waiting.title'))),
         SheetText(context.t('space.waiting.body')),
-        if (widget.ownBundle != null) FingerprintView(fingerprint: widget.ownBundle!.fingerprint),
+        // Numbered, as the admin asks for some of the groups by number
+        if (widget.ownBundle != null) FingerprintView(fingerprint: widget.ownBundle!.fingerprint, numbered: true),
       ],
       if (widget.homeDown != null)
         AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.homeDown', {'home': widget.homeDown!}))),
@@ -992,6 +1067,22 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           onUngrant: (collection, grantee) => unawaited(_make(() => widget.actions!.ungrant(collection, grantee))),
         ),
         PoliciesSection(state: _state),
+        if (widget.signedOnly != null &&
+            widget.requireSignedOnly != null &&
+            _confirmed &&
+            (me?.role == SpaceRole.owner || me?.role == SpaceRole.admin))
+          KemlockSignedChanges(
+            key: const ValueKey('space-signed-only'),
+            space: true,
+            enabled: _homeUp,
+            read: widget.signedOnly!,
+            require: widget.requireSignedOnly!,
+            editors: (collection) => [
+              if (collection != null)
+                for (final member in _state.confirmedMembers)
+                  if (_state.accessOf(member.id, collection)?.edit ?? false) _data.member(member.id),
+            ],
+          ),
         // Only for a space this device compared: the notices come from a policy set that nobody vouched for otherwise
         if (widget.compared)
           RecoveryNoticeSection(
@@ -1050,6 +1141,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             onDrop: _drop,
           ),
       ],
+      if ((widget.loadUnopened, widget.deleteUnopened) case (final load?, final delete?) when _confirmed)
+        SpaceUnopenedItems(load: load, delete: delete, mayEdit: (collection) => _state.accessOf(widget.account, collection)?.edit ?? false),
       if (widget.loadHeld != null && _confirmed) ...[
         SheetText(context.t('space.held.title')),
         SheetText(context.t('space.held.body')),
@@ -1073,9 +1166,21 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             hidden: item.collection == null || (_state.accessOf(widget.account, item.collection!)?.hidePasswords ?? true),
             mayReveal: widget.mayReveal,
             onShow: widget.heldContent == null || widget.keepSeen == null ? null : (held) => unawaited(_show(held)),
-            onKeep: (held) => _release(held, keep: true),
+            onKeep: (held) => _release(held, keep: true, asShown: true),
+            onGoBack: (held) => _release(held, keep: true),
             onDelete: (held) => _release(held, keep: false),
           ),
+        if (_lostProblem case final problem?) AppAlert(severity: AlertSeverity.error, child: Text(context.t(problem))),
+        LostVersions(
+          lost: _lost,
+          busy: _heldBusy != null,
+          canSave: (version) => widget.canSaveLost?.call(version) ?? false,
+          onSave: (version) => unawaited(_lostVersion(version, save: true)),
+          onForget: (version) => unawaited(_lostVersion(version, save: false)),
+          // A version names no collection: hidden where any grant of this person's hides passwords
+          hidden: _state.collections.keys.any((collection) => _state.accessOf(widget.account, collection)?.hidePasswords ?? true),
+          mayReveal: widget.mayReveal,
+        ),
       ],
     ];
   }
@@ -1211,7 +1316,9 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             if (offer != null && !_mismatch)
               FilledButton(
                 key: const ValueKey('space-confirm-matches'),
-                onPressed: _working ? null : () => unawaited(_confirmTarget()),
+                onPressed: _working || _compared?.bundle.fingerprintDigits != offer.bundle.fingerprintDigits
+                    ? null
+                    : () => unawaited(_confirmTarget(_target!, _compared!)),
                 child: Text(context.t('space.confirm.matches')),
               ),
           ],
@@ -1219,7 +1326,11 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             if (offer != null && !_mismatch) ...[
               SheetText(context.t('space.confirm.body', {'name': name})),
               // The digits are those of the bundle the server gave, which is what the confirmation will record
-              FingerprintView(fingerprint: offer.bundle.fingerprint, showQr: false),
+              FingerprintCheckFields(
+                digits: offer.bundle.fingerprintDigits,
+                enabled: !_working,
+                onChecked: (digits) => setState(() => _compared = digits == offer.bundle.fingerprintDigits ? offer : null),
+              ),
               if (widget.scan != null)
                 OutlinedButton(
                   key: const ValueKey('space-confirm-scan'),
@@ -1381,11 +1492,15 @@ ValueKey<String> deleteKey(String id) => ValueKey('held-delete-$id');
 /// The key of the button that shows what the held item with [id] holds, for tests.
 ValueKey<String> showHeldKey(String id) => ValueKey('held-show-$id');
 
+/// The key of the button that writes the accepted version of a held item again.
+ValueKey<String> goBackKey(String id) => ValueKey('held-back-$id');
+
 class _HeldTile extends StatelessWidget {
   const _HeldTile({
     required this.item,
     required this.busy,
     required this.onKeep,
+    required this.onGoBack,
     required this.onDelete,
     required this.looked,
     required this.content,
@@ -1398,7 +1513,7 @@ class _HeldTile extends StatelessWidget {
   final HeldSpaceItem item;
   final bool busy;
 
-  /// Whether the person asked what an item with no accepted copy holds, and the answer: null when it could not be opened.
+  /// Whether the person asked what the held item holds, and the answer: null when it could not be opened.
   final bool looked;
   final HeldSpaceContent? content;
   final String? writer;
@@ -1406,6 +1521,7 @@ class _HeldTile extends StatelessWidget {
   final Future<bool> Function()? mayReveal;
   final void Function(HeldSpaceItem item)? onShow;
   final void Function(HeldSpaceItem item) onKeep;
+  final void Function(HeldSpaceItem item) onGoBack;
   final void Function(HeldSpaceItem item) onDelete;
 
   @override
@@ -1427,9 +1543,23 @@ class _HeldTile extends StatelessWidget {
               context.t('space.held.item', {'named': name == null ? 'no' : 'yes', 'name': name ?? ''}),
               style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
             ),
-            if (!item.canKeep && content == null) Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep')),
-            if (content case final content?) HeldContentView(content: content, writer: writer, hidden: hidden, mayReveal: mayReveal),
-            if (!item.canKeep && !looked)
+            Text(heldWhyText(context, item.why, space: true)),
+            if (!item.canKeep && content == null)
+              Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep'))
+            else if (looked && content == null)
+              Text(context.t('space.held.unopened')),
+            if (content case final content?)
+              HeldContentView(
+                // What was revealed of one copy isn't shown of another
+                key: ValueKey('held-content-${item.id}-${content.seen}'),
+                kind: content.kind,
+                entry: content.entry,
+                header: writer == null ? context.t('space.held.writerUnknown') : context.t('space.held.writtenBy', {'name': writer!}),
+                footer: context.t('space.held.notChecked'),
+                hidden: hidden,
+                mayReveal: mayReveal,
+              ),
+            if (!looked)
               if (onShow case final onShow?)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -1449,9 +1579,15 @@ class _HeldTile extends StatelessWidget {
                   onPressed: busy ? null : () => onDelete(item),
                   child: Text(context.t('space.held.delete')),
                 ),
+                if (item.canKeep)
+                  OutlinedButton(
+                    key: goBackKey(item.id),
+                    onPressed: busy ? null : () => onGoBack(item),
+                    child: Text(context.t('space.held.goBack')),
+                  ),
                 FilledButton(
                   key: keepKey(item.id),
-                  onPressed: busy || !(item.canKeep || content != null) ? null : () => onKeep(item),
+                  onPressed: busy || content == null ? null : () => onKeep(item),
                   child: Text(context.t('space.held.keep')),
                 ),
               ],

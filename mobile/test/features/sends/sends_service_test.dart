@@ -156,7 +156,9 @@ void main() {
 
     test('carries a password only as its proof', () async {
       final rig = await _rig();
-      final made = await rig.service.make(NewSend.text(name: 'Code', text: 'hunter2 is not it', password: 'hunter2', maxAccess: 2));
+      final made = await rig.service.make(
+        NewSend.text(name: 'Code', text: 'hunter2 is not it', password: 'hunter2', maxAccess: 2, acceptDownloadOnlyPassword: true),
+      );
       expect(rig.argon.seen.single.settings, sendProofSettings);
       expect(rig.argon.seen.single.password, 'hunter2');
       expect(rig.argon.seen.single.salt, hasLength(16));
@@ -375,14 +377,17 @@ void main() {
 
     test('removing the password lets the link open with none, and a new one is asked for', () async {
       final rig = await _rig();
-      final made = await rig.service.make(NewSend.text(name: 'a', text: 'b', password: 'old'));
+      final made = await rig.service.make(NewSend.text(name: 'a', text: 'b', password: 'old', acceptDownloadOnlyPassword: true));
       var row = (await rig.service.list()).single;
       expect(row.send.hasPassword, isTrue);
       await rig.service.update(row, SendEdit(name: 'a', notes: '', deletionAt: row.send.deletionAt, removePassword: true));
       expect((await _open(rig, made.link)).text, 'b');
       row = (await rig.service.list()).single;
       expect(row.send.hasPassword, isFalse);
-      await rig.service.update(row, SendEdit(name: 'a', notes: '', deletionAt: row.send.deletionAt, newPassword: 'fresh'));
+      await rig.service.update(
+        row,
+        SendEdit(name: 'a', notes: '', deletionAt: row.send.deletionAt, newPassword: 'fresh', acceptDownloadOnlyPassword: true),
+      );
       expect((await _open(rig, made.link, password: 'fresh')).text, 'b');
       final none = await _error(() => _open(rig, made.link));
       expect(none, isA<SendsError>().having((e) => e.problem, 'problem', SendsProblem.passwordRequired));
@@ -390,7 +395,7 @@ void main() {
 
     test('keeping the password sends none, and the Send still asks for it', () async {
       final rig = await _rig();
-      final made = await rig.service.make(NewSend.text(name: 'a', text: 'b', password: 'kept'));
+      final made = await rig.service.make(NewSend.text(name: 'a', text: 'b', password: 'kept', acceptDownloadOnlyPassword: true));
       final row = (await rig.service.list()).single;
       await rig.service.update(row, SendEdit(name: 'a', notes: 'x', deletionAt: row.send.deletionAt));
       // The key version the edit was sealed for goes with it, so the server refuses one a rotation has overtaken
@@ -547,7 +552,7 @@ void main() {
 
     test('asks for a password only when the server says so, and again after a wrong one', () async {
       final rig = await _rig();
-      final made = await rig.service.make(NewSend.text(name: 'Code', text: 'seven', password: 'hunter2'));
+      final made = await rig.service.make(NewSend.text(name: 'Code', text: 'seven', password: 'hunter2', acceptDownloadOnlyPassword: true));
       final link = linkOf(made.link);
       final none = await _error(() => recipient(rig).open(link));
       expect(none, isA<SendsError>().having((e) => e.problem, 'problem', SendsProblem.passwordRequired));
@@ -560,7 +565,7 @@ void main() {
 
     test('the eleventh wrong try in a minute is told to wait', () async {
       final rig = await _rig();
-      final made = await rig.service.make(NewSend.text(name: 'Code', text: 'seven', password: 'hunter2'));
+      final made = await rig.service.make(NewSend.text(name: 'Code', text: 'seven', password: 'hunter2', acceptDownloadOnlyPassword: true));
       final link = linkOf(made.link);
       for (var i = 0; i < 10; i++) {
         final wrong = await _error(() => recipient(rig).open(link, password: 'wrong $i'));

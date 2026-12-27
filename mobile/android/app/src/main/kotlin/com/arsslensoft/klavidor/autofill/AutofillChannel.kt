@@ -37,6 +37,7 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     init {
         channel.setMethodCallHandler(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) removeLeftovers()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) worker.execute { runCatching { AutofillStore(appContext).sealNamed() } }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -69,18 +70,18 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 if (!hasBiometrics()) throw AutofillError("noBiometrics", "No strong biometrics are enrolled")
                 try {
                     val takes = VaultTakes.fromMap(call.argument<Map<String, Any?>>("takes"))
-                    AutofillStore(appContext).writeVault(vault, copy, call.argument<String>("index"), takes)
+                    val refilled = AutofillStore(appContext).writeVault(vault, copy, call.argument<String>("index"), takes)
                     // The inbox key while passkeys or saving logins are on; without it the vault's own records go too
                     val passkeys = PasskeyStore(appContext)
                     passkeys.setInboxKey(vault, call.argument<String>("inboxKey")?.let(B64::decode))
                     // Passkeys off, saving logins on: the key stays, the passkeys the provider made go
                     if (takes != null && !takes.passkeys) passkeys.forgetCreated(vault)
+                    refilled
                 } catch (e: AutofillError) {
                     throw e
                 } catch (e: Exception) {
                     throw AutofillError("writeFailed", e.message)
                 }
-                null
             }
             // The breach list's domains, for the warning at fill time: public data, kept in the clear
             "writeBreachedSites" -> background(result) {
@@ -91,6 +92,14 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
             "openPasskeySettings" -> result.success(openPasskeySettings())
             "readInbox" -> background(result) {
                 PasskeyStore(appContext).readInbox(call.argument<String>("vault")!!).map { (name, content) -> mapOf("name" to name, "content" to content) }
+            }
+            // The phone's part of the key of one inbox file, for the app to open it with the vault's inbox key
+            "inboxBinder" -> background(result) {
+                val epk = call.argument<ByteArray>("epk")!!
+                // Only ever of a point: the binder key computes nothing else for the app
+                require(epk.size == 65 && epk[0] == 4.toByte()) { "Not a point" }
+                val id = KeystoreSealBinder.id()
+                if (id == null) null else mapOf("id" to id, "binder" to KeystoreSealBinder.bind(epk))
             }
             "clearInbox" -> background(result) {
                 PasskeyStore(appContext).clearInbox(call.argument<String>("vault")!!, call.argument<List<String>>("names").orEmpty())
@@ -115,6 +124,8 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 val passkeys = PasskeyStore(appContext).removeAll()
                 GeneratedPasswords.clearAll(appContext)
                 if (!copies || !passkeys) throw AutofillError("removeFailed", "Autofill files are still on the phone")
+                // Nothing is left that it sealed
+                KeystoreSealBinder.delete()
                 null
             }
             else -> result.notImplemented()

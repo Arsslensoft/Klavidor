@@ -182,6 +182,15 @@ void main() {
       expect([for (final space in listed.skip(1)) space.inviter], [null, null, null, null]);
     });
 
+    test('keeps an inviter of another server, whose address is unknown, as one with no address', () {
+      final listed = parseSpaceList([
+        {...entry(uuid(2), state: 'invited'), 'inviterEmail': ''},
+        {...entry(uuid(3), state: 'invited'), 'inviterEmail': 'x@shared-space-copy.invalid'},
+      ]);
+
+      expect([for (final space in listed) space.inviter?.email], ['', '']);
+    });
+
     test('leaves out what is not a space, reads a name that is not base64url as none, and refuses a list that is not an array', () {
       final listed = parseSpaceList([
         {'id': uuid(1)},

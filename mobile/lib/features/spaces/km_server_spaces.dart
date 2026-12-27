@@ -34,6 +34,7 @@ import 'package:kemlock_core/features/spaces/space_mover.dart' show KmSpaceMover
 import 'package:kemlock_core/features/spaces/space_names.dart' show SpaceNames;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
+import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
 import 'package:kemlock_core/models/space_report_meta.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,7 @@ import '../sync/sync_store.dart' show syncProvider;
 import '../vault/owner_check.dart' show ownerCheckProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
+import 'held_content_view.dart' show lostEntry;
 import 'kept_space_names.dart';
 import 'restored_space_view.dart';
 import 'server_space_sheet.dart';
@@ -81,11 +83,15 @@ import 'space_reports_source.dart';
 import 'space_restore.dart';
 import 'space_scope.dart';
 import 'space_state.dart';
+import 'space_unopened.dart';
 import 'space_verify.dart' show ChainAnchor;
 
 /// Runs [action] with a connection to the server in use and the open account, whose keys are wiped when it returns
 /// (`KmHost.withAccount`).
 typedef KmSessionRun = Future<T> Function<T>(Future<T> Function(KmConnection connection, KmAccount account) action);
+
+/// A server space's chain as verified for its first contact (`KmSpaceSync.chainForContact`).
+typedef SpaceContactRead = ({SpaceState state, List<SignedChainEntry> records, ChainAnchor? anchor});
 
 /// The storage key of a server space's cache, under the vault's own suffix.
 String kmSpaceCacheKey(String space) => 'backmycodes_kemlock_space_$space';
@@ -100,9 +106,12 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     this.flushValues,
     this.loadAnchors,
     this.saveAnchors,
+    this.loadHead,
+    this.saveHead,
     this.homeDown,
     this.homeUrl,
     this.ownBundle,
+    this.signedWritesRequired,
     this.chainCrypto = const RealChainCrypto(),
     this.manifestCrypto,
     this.signRecord,
@@ -114,6 +123,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     this.noticesSeen,
     this.markNoticeSeen,
     this.leaveFirstFor,
+    this.unknownMember,
     this.onName,
     this.files,
   });
@@ -137,6 +147,11 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   final Future<Map<String, Object?>?> Function()? loadAnchors;
   final Future<void> Function(Map<String, Object?> anchors)? saveAnchors;
 
+  /// The head of each space's chain that the account's devices share, in the report settings (`KmSpaceSync.loadHead`):
+  /// without them only this device's own anchor is held to.
+  final Future<ChainHead?> Function(String space)? loadHead;
+  final Future<void> Function(String space, ChainHead head)? saveHead;
+
   /// The name of the home server while it can't be reached, or null.
   final String? Function()? homeDown;
 
@@ -145,6 +160,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   /// This account's own bundle, which its fingerprint is of.
   final Future<KeyBundle?> Function()? ownBundle;
+
+  /// Whether a space takes signed changes only (`KmHost.signedWritesRequired`). Without it a space has no switch for it.
+  final Future<bool?> Function(String space)? signedWritesRequired;
 
   final ChainCrypto chainCrypto;
 
@@ -176,12 +194,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   /// per member, from the policies of the chains this phone verified), or null. Without it an invitation is never held back.
   final LeaveFirst? Function(String space, SpaceState chain)? leaveFirstFor;
 
+  /// What to call a member of another server with no name and no known address, where the screen can't say it itself.
+  final String Function()? unknownMember;
+
   /// Told the name of a space whose chain's commitment opened it, which the policies' messages name the space by.
   final void Function(String space, String name)? onName;
 
   int get _millis => clock().millisecondsSinceEpoch;
 
   int get _seconds => _millis ~/ 1000;
+
+  /// One space's engine for a replacement of the account's vault key (`KmRotation`), over [connection] to the home.
+  KmSpaceSync rotationSync(String space, KmConnection connection, KmAccount account) => _sync(space, connection, account);
 
   KmSpaceSync _sync(String space, KmConnection connection, KmAccount account, {bool joining = false, bool bridged = false}) {
     final store = files;
@@ -215,6 +239,8 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         final load = loadAnchors;
         return load == null ? const [] : SpaceAnchors.fromJson(await load()).restoresOf(id);
       },
+      loadHead: loadHead,
+      saveHead: saveHead,
       saveRestore: (id, restore) async {
         final load = loadAnchors;
         final save = saveAnchors;
@@ -298,12 +324,13 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     // The names are the server's and only label a row; an ordinary member can't read them
     var names = const <String, String>{};
     try {
-      names = (await SpaceMembersClient(
+      final members = await SpaceMembersClient(
         connection: connection,
         server: connection.server,
         space: space,
         crypto: chainCrypto,
-      ).read(found.chain)).names;
+      ).read(found.chain);
+      names = unknownMember == null ? members.names : members.named(unknownMember!());
     } catch (_) {
       names = const {};
     }
@@ -457,14 +484,26 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       SpaceInviteClient(connection: connection, server: connection.server, space: space, crypto: chainCrypto);
 
   /// The chain of an invitation to [space] for the first-contact screen: nothing of it is stored ([KmSpaceSync.chainForContact]).
-  Future<({SpaceState state, List<SignedChainEntry> records, ChainAnchor? anchor})> readContact(String space) =>
-      run((connection, account) => _sync(space, connection, account).chainForContact());
+  Future<SpaceContactRead> readContact(String space) => run((connection, account) => _sync(space, connection, account).chainForContact());
 
   /// Stores the anchor of [space]'s chain and records that its fingerprint was compared, once the inviter's (or the
   /// confirmer's) fingerprint matched, or for a chain the account's own key vouches for ([_SpaceViewState._read]).
-  /// After a restore, [comparedAfterRestore] says that a comparison was made for this anchor.
-  Future<void> rememberAnchor(String space, ChainAnchor anchor, {bool comparedAfterRestore = false}) =>
-      run((connection, account) => _sync(space, connection, account).rememberAnchor(anchor, comparedAfterRestore: comparedAfterRestore));
+  /// [without] says why nothing was compared. After a restore, [comparedAfterRestore] says that a comparison was made for this
+  /// anchor.
+  Future<void> rememberAnchor(
+    String space,
+    SpaceContactRead contact, {
+    KeyBundle? bundle,
+    String? fingerprint,
+    KmUncompared? without,
+    bool comparedAfterRestore = false,
+  }) => run(
+    (connection, account) => _sync(
+      space,
+      connection,
+      account,
+    ).rememberAnchor(contact, bundle: bundle, fingerprint: fingerprint, without: without, comparedAfterRestore: comparedAfterRestore),
+  );
 
   /// What accepting [space]'s shorter chain would change, after its server was restored (`KmSpaceSync.restorePreview`).
   Future<SpaceRestorePreview> restorePreview(String space) =>
@@ -506,6 +545,8 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     (connection, account) => _sync(space, connection, account).actions().confirm(
       member: member,
       bundle: offer.bundle,
+      // The keys handed in are the ones the screen compared
+      fingerprint: offer.bundle.fingerprintDigits,
       bundleSignature: offer.bundleSignature,
       confirmerSig1PrivateKey: account.sig1PrivateKey,
     ),
@@ -634,7 +675,10 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   var _failed = false;
 
   /// For an invitation not yet answered: the chain as verified, held back from the device until the fingerprint matched.
-  ({SpaceState state, List<SignedChainEntry> records, ChainAnchor? anchor})? _contact;
+  SpaceContactRead? _contact;
+
+  /// The keys and digits compared on the first-contact screen of [_contact].
+  ({KeyBundle bundle, String fingerprint})? _comparedKeys;
   FirstContact? _first;
   var _answered = false;
 
@@ -648,6 +692,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// Whether the space was restored and waits for a comparison.
   var _restored = false;
+
+  /// The account's own key vouches for the chain: it made the space or signed a record after it was admitted.
+  var _vouched = false;
 
   /// The members a restore brought back, and those of them it could not be told of whether they had been removed.
   var _returned = const <String>{};
@@ -760,9 +807,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _matchingSeen = matchingSeen;
           _leaveFirst = leaveFirst;
           _contact = shown == null ? null : contact;
+          _comparedKeys = null;
           _first = shown;
           _restore = null;
           _restored = restored;
+          _vouched = first?.kind == ContactKind.creator || first?.kind == ContactKind.vouched;
           _returned = returned;
           _unchecked = unchecked;
           _state = state;
@@ -804,7 +853,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       final preview = await source.restorePreview(space);
       var names = const <String, String>{};
       try {
-        names = (await source.readMembers(space, preview.state)).names;
+        final members = await source.readMembers(space, preview.state);
+        if (mounted) names = members.named(context.t('space.member.elsewhere'));
       } catch (_) {
         names = const {};
       }
@@ -870,12 +920,25 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     }
   }
 
-  /// A confirmed member's phone that did first contact opens the space: its anchor is stored as compared (the digits matched,
-  /// or the account's own key vouches for the chain), and the sheet reads the space again.
-  Future<void> _open(ChainAnchor? anchor) async {
-    if (anchor != null) {
-      // After a restore the comparison has stored it already; without one, core refuses this
-      await widget.source.rememberAnchor(widget.entry.id, anchor);
+  /// Why nothing was compared. After a restore core takes only what the account's own key vouches for: a chain a server
+  /// made up, with nobody left in it, is not taken on a device that has no anchor to hold it against.
+  KmUncompared get _uncompared => _restored ? KmUncompared.restored : KmUncompared.nobodyToCompare;
+
+  /// A confirmed member's phone that did first contact opens the space: its anchor is stored as compared (the digits matched),
+  /// or as taken with nothing to compare ([nothingToCompare]: the account's own key vouches for the chain, or nobody is
+  /// left), and the sheet reads the space again.
+  Future<void> _open(SpaceContactRead contact, {required bool nothingToCompare}) async {
+    final compared = _comparedKeys;
+    if (contact.anchor != null && (compared != null || nothingToCompare)) {
+      // After a restore, this is the person's answer to what the sheet asked
+      await widget.source.rememberAnchor(
+        widget.entry.id,
+        contact,
+        bundle: compared?.bundle,
+        fingerprint: compared?.fingerprint,
+        without: compared == null ? _uncompared : null,
+        comparedAfterRestore: _restored,
+      );
       // The space's items wait for this: they come now, not with the next sync
       if (mounted) {
         ref.read(syncProvider.notifier).requestSync();
@@ -885,11 +948,17 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   }
 
   /// What to call whoever invited the account, by their id: the one name an invitee is given.
-  Map<String, String> get _inviterName => {if (widget.entry.inviter case final inviter?) inviter.account: inviter.email};
+  Map<String, String> get _inviterName => {
+    if (widget.entry.inviter case final inviter?)
+      inviter.account: inviter.email.isEmpty ? context.t('space.member.elsewhere') : inviter.email,
+  };
 
-  Widget _accept(BuildContext context, SpaceState state, FirstContact contact, List<SignedChainEntry> records, ChainAnchor? anchor) {
+  Widget _accept(BuildContext context, SpaceState state, FirstContact contact, SpaceContactRead read) {
     final source = widget.source;
+    final records = read.records;
     return AcceptSpaceSheet(
+      // A sheet of its own for each read of the chain: the fingerprint compared and the anchor stored are of the same read
+      key: ObjectKey(records),
       contact: contact,
       invited: _unanswered,
       accountRecovery: state.policies['accountRecovery'] == true,
@@ -901,16 +970,27 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       scan: () => scanFingerprint(context),
       // The anchor is stored, as compared, only once the digits matched
       restored: _restored,
-      account: source.accountId,
-      onCompared: () async {
-        if (anchor != null) {
-          await source.rememberAnchor(widget.entry.id, anchor, comparedAfterRestore: _restored);
+      vouched: _vouched,
+      onCompared: (bundle, fingerprint) async {
+        _comparedKeys = (bundle: bundle, fingerprint: fingerprint);
+        if (read.anchor != null) {
+          await source.rememberAnchor(widget.entry.id, read, bundle: bundle, fingerprint: fingerprint, comparedAfterRestore: _restored);
           if (mounted) {
             setState(() => _compared = true);
           }
         }
       },
-      onAccept: () => _unanswered ? _answer(accept: true) : _open(anchor),
+      onAccept: () async {
+        final nobody = contact.kind == ContactKind.pickOwner && contact.candidates.isEmpty;
+        if (!_unanswered) {
+          return _open(read, nothingToCompare: nobody || contact.kind == ContactKind.creator || contact.kind == ContactKind.vouched);
+        }
+        // An invitation with no one left to compare with: accepting it is the person's own choice to trust the chain
+        if (nobody && read.anchor != null) {
+          await source.rememberAnchor(widget.entry.id, read, without: _uncompared, comparedAfterRestore: _restored);
+        }
+        await _answer(accept: true);
+      },
       onDecline: () => unawaited(Navigator.of(context).maybePop()),
       // A confirmed member has no invitation to decline: Decline only leaves the sheet
       onReject: _unanswered ? () => _answer(accept: false) : null,
@@ -957,7 +1037,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     final first = _first;
     final since = _since;
     if (contact != null && first != null && !_answered) {
-      return _accept(context, state, first, contact.records, contact.anchor);
+      return _accept(context, state, first, contact);
     }
     // A moved or joined space whose WebDAV copy this phone still syncs: a grant that hides passwords closes the copy
     final copyOpen = ref.watch(
@@ -982,6 +1062,18 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       sign: (entry) => source.run((connection, account) => source._sync(space, connection, account).actions().sign(entry)),
       reloadState: () => source.readChain(space),
       now: () => source._seconds,
+      loadUnopened: () async => unopenedSpaceItems(KmCache.fromJson(await source.loadValue(kmSpaceCacheKey(space)))),
+      deleteUnopened: (id, revision, hash) async {
+        final sync = ref.read(syncProvider.notifier);
+        try {
+          await source.run(
+            (connection, account) =>
+                source._sync(space, connection, account).deleteUnreadable(id, revision: revision, hash: hash, now: source._millis),
+          );
+        } finally {
+          sync.requestSync();
+        }
+      },
       loadHeld: () => source.run((connection, account) => source._sync(space, connection, account).heldItems(now: source._millis)),
       keepHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis)),
       deleteHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).deleteHeld(id, now: source._millis)),
@@ -989,6 +1081,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           source.run((connection, account) => source._sync(space, connection, account).heldContent(id, now: source._millis)),
       keepSeen: (id, seen) =>
           source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen)),
+      loadLost: () => source.run((connection, account) => source._sync(space, connection, account).lostVersions()),
+      forgetLost: (id) => source.run((connection, account) => source._sync(space, connection, account).forgetLost(id)),
+      saveLost: (version) async {
+        final entry = lostEntry(version);
+        return entry != null && mounted && await ref.read(vaultControllerProvider.notifier).saveLostVersion(entry);
+      },
+      canSaveLost: (version) {
+        final entry = lostEntry(version);
+        return entry != null && mounted && ref.read(vaultControllerProvider.notifier).canSaveLostVersion(entry);
+      },
       mayReveal: () async {
         if (!ref.read(prefsProvider).askBeforeSecret) return true;
         final reason = context.t('history.reveal.confirm');
@@ -1008,7 +1110,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       data: SpaceSheetData(
         spaceName: serverSpaceTitle(context, withKeptNames([widget.entry], names).single),
         collectionNames: _collectionNames,
-        memberNames: {..._inviterName, ..._members.names},
+        memberNames: {..._inviterName, ..._members.named(context.t('space.member.elsewhere'))},
         offers: _members.offers,
         reconfirm: _members.reconfirm,
         declined: _members.declined,
@@ -1027,6 +1129,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       loadUnderOldKey: (state) => source.itemsUnderOldKey(space, state),
       homeDown: source.homeDown?.call(),
       copyOpen: copyOpen,
+      signedOnly: switch (source.signedWritesRequired) {
+        final read? => () => read(space),
+        null => null,
+      },
+      // The engine signs the older changes it may before it asks, and says which are left
+      requireSignedOnly: () async {
+        final sync = ref.read(syncProvider.notifier);
+        await source.run((connection, account) => source._sync(space, connection, account).requireSignedWrites(now: source._millis));
+        sync.requestSync();
+      },
       ownBundle: _own,
       compared: _compared,
       returned: _returned,

@@ -1,7 +1,9 @@
 package com.arsslensoft.klavidor.devicekeys
 
 import java.math.BigInteger
+import java.security.KeyPairGenerator
 import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import org.junit.Assert.assertNull
@@ -55,8 +57,8 @@ class DeviceKeyFormatTest {
     @Test
     fun sendsTheCodesTheDartSideReads() {
         assertEquals(
-            listOf("unavailable", "missing", "failed"),
-            listOf(DeviceKeyError.Unavailable(), DeviceKeyError.Missing(), DeviceKeyError.Failed("x")).map { it.code },
+            listOf("unavailable", "missing", "failed", "cancelled"),
+            listOf(DeviceKeyError.Unavailable(), DeviceKeyError.Missing(), DeviceKeyError.Failed("x"), DeviceKeyError.Cancelled()).map { it.code },
         )
         assertEquals("Keystore said no", DeviceKeyError.Failed("Keystore said no").message)
     }
@@ -78,6 +80,27 @@ class DeviceKeyFormatTest {
         assertFalse(DeviceKeyFormat.asksForStrongBox(27))
         assertTrue(DeviceKeyFormat.asksForStrongBox(28))
         assertTrue(DeviceKeyFormat.asksForStrongBox(35))
+    }
+
+    @Test
+    fun onlyATrustedPhonesWrappingKeyAsksForThePerson() {
+        assertTrue(DeviceKeyFormat.asksForPresence("trust2.main.account"))
+        assertTrue(DeviceKeyFormat.asksForPresence("trust2.main.account.2"))
+        assertFalse(DeviceKeyFormat.asksForPresence("trust.main.account"))
+        assertFalse(DeviceKeyFormat.asksForPresence("dpop.main.account"))
+    }
+
+    @Test
+    fun wrapsForATrustedPhonesPublicHalfAndOnlyItsPrivateHalfOpensIt() {
+        val generator = KeyPairGenerator.getInstance("RSA").apply { initialize(DeviceKeyFormat.RSA_BITS) }
+        val pair = generator.generateKeyPair()
+        val key = ByteArray(32) { it.toByte() }
+
+        val wrapped = DeviceKeyFormat.wrapFor(pair.public, key)
+
+        assertEquals(DeviceKeyFormat.RSA_BITS / 8, wrapped.size)
+        val opener = Cipher.getInstance(DeviceKeyFormat.OAEP).apply { init(Cipher.DECRYPT_MODE, pair.private, DeviceKeyFormat.oaep()) }
+        assertArrayEquals(key, opener.doFinal(wrapped))
     }
 
     private fun aesKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(DeviceKeyFormat.WRAP_KEY_BITS) }.generateKey()

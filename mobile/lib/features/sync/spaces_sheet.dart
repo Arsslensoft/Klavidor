@@ -18,6 +18,7 @@ import '../spaces/space_move.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'certificate_trust.dart';
 import 'dav_fields.dart';
+import 'kemlock/km_api.dart' show KmError, KmLimit, kmLimitOf;
 import 'missing_file_choice.dart';
 import 'sync.dart';
 import 'sync_crypto.dart';
@@ -369,6 +370,15 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     } on SpaceMoveError catch (e) {
       if (mounted) {
         error = context.t('spaces.move.failed', {'problem': e.problem.name});
+      }
+    } on KmError catch (e) {
+      // A limit of the server is said as it is: trying again doesn't get past it
+      if (mounted) {
+        error = switch (kmLimitOf(e)) {
+          KmLimit.spaces => context.t('spaces.make.limit'),
+          KmLimit.serverStorage => context.t('spaces.make.serverStorage'),
+          _ => context.t('spaces.move.failed', {'problem': 'other'}),
+        };
       }
     } catch (_) {
       if (mounted) {

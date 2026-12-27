@@ -175,7 +175,7 @@ class CopyFormatTest {
         val pub = com.arsslensoft.klavidor.passkeys.P256.point(pair.public)
         val scalar = com.arsslensoft.klavidor.passkeys.P256.scalar(pair.private)
         val pkcs8 = com.arsslensoft.klavidor.passkeys.P256.pkcs8(scalar, pub)
-        val dek = AutofillDek(scalar, pkcs8, pub)
+        val dek = AutofillDek(scalar, pkcs8, pub, SoftwareBinder())
         val plain = "secret-autofill-copy".toByteArray()
 
         val sealed = dek.seal(plain)
@@ -185,7 +185,7 @@ class CopyFormatTest {
         val otherPair = com.arsslensoft.klavidor.passkeys.P256.newKeyPair()
         val otherPub = com.arsslensoft.klavidor.passkeys.P256.point(otherPair.public)
         val otherScalar = com.arsslensoft.klavidor.passkeys.P256.scalar(otherPair.private)
-        val otherDek = AutofillDek(otherScalar, com.arsslensoft.klavidor.passkeys.P256.pkcs8(otherScalar, otherPub), otherPub)
+        val otherDek = AutofillDek(otherScalar, com.arsslensoft.klavidor.passkeys.P256.pkcs8(otherScalar, otherPub), otherPub, SoftwareBinder())
         try {
             otherDek.open(sealed)
             org.junit.Assert.fail("another DEK opened the envelope")

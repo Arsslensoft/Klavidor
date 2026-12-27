@@ -1,6 +1,8 @@
 package com.arsslensoft.klavidor.passkeys
 
+import com.arsslensoft.klavidor.autofill.Bound
 import com.arsslensoft.klavidor.autofill.PasskeyEntry
+import com.arsslensoft.klavidor.autofill.SoftwareBinder
 import com.arsslensoft.klavidor.autofill.fixture
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -72,10 +74,11 @@ class PasskeyResponsesTest {
         val file = Inbox.seal(
             made,
             B64.decode(inbox.getJSONObject("key").getString("point")),
+            SoftwareBinder(),
             ephemeral = P256.privateKey(bytes(ephemeral, "privateKey")) to bytes(ephemeral, "point"),
-            nonce = bytes(inbox, "nonce"),
+            nonce = Bound.nonce("passkey"),
         )
-        assertEquals(inbox.getString("file"), file)
+        assertEquals(Bound.file("passkey"), file)
     }
 
     @Test

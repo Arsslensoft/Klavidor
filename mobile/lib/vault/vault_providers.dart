@@ -40,6 +40,18 @@ final vaultStoreProvider = Provider<VaultStore>(
 /// The system's biometric prompt. Tests override it with a fake.
 final biometricsProvider = Provider<Biometrics>((ref) => LocalAuthBiometrics());
 
+/// The vaults whose biometric entry of an earlier version the app's start deleted, leaving them no biometric unlock
+/// (`VaultStore.dropOldBiometricEntries`): the lock screen says why the button is gone, until the vault opens.
+final droppedBiometricsProvider = Provider<Set<String>>((ref) => <String>{});
+
+/// The vaults an older version of the app, put back for a while, saved where this one no longer looks
+/// (`FilePreferences.olderVaults`): the lock screen says so, until the person closes it.
+final olderVaultsProvider = Provider<Set<String>>((ref) => <String>{});
+
+/// Removes what such an older version saved (`FilePreferences.eraseEarlier`), with every vault; nothing where this
+/// phone has no old place.
+final eraseOlderVaultsProvider = Provider<Future<void> Function()>((ref) => () async {});
+
 /// What a lock calls before it wipes the open vault's key, for work already out that has to seal its answer with it.
 final beforeLockProvider = Provider<Set<void Function()>>((ref) => {});
 

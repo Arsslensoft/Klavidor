@@ -119,11 +119,19 @@ void main() {
     expect(files.saved, isEmpty);
   });
 
-  testWidgets('asks for an export password of at least 8 characters', (tester) async {
+  testWidgets('asks for an export password that is long and hard to guess', (tester) async {
     final files = FakeFiles();
     await _exportEncrypted(tester, 'short', files: files);
 
     expect(find.text(t('export.error.tooShort')), findsOneWidget);
+    expect(files.saved, isEmpty);
+
+    await tester.enterText(fieldLabelled('export.field.password'), 'passwordpassword');
+    await tester.enterText(fieldLabelled('export.field.confirm'), 'passwordpassword');
+    await tester.pump();
+    await tapOn(tester, find.text(t('export.button')));
+
+    expect(find.text(t('export.error.weak')), findsOneWidget);
     expect(files.saved, isEmpty);
   });
 

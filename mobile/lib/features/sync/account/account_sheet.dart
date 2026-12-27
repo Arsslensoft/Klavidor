@@ -1,7 +1,7 @@
 /// The Klavidor Server account area, opened from the sync sheet: who the account is, and the places its own settings are:
 /// the master password and the sign-in address, two-step login, passkeys, the Secret Key and Emergency Sheet, emergency
 /// access, breach monitoring of the account's email, and erasing the account (which Google Play asks to reach from the
-/// app). Each opens its own sheet; this one reads the profile and lists them.
+/// app). Each opens its own sheet; this one reads the profile and lists them, with the switch for signed changes only.
 library;
 
 import 'dart:async';
@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../kemlock/km_account_changes.dart';
+import '../kemlock_signed_changes.dart';
+import '../sync.dart' show kemlockScope;
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_credentials.dart';
@@ -19,6 +21,7 @@ import 'account_delete.dart';
 import 'account_email_breach.dart';
 import 'account_emergency_access.dart';
 import 'account_passkeys.dart';
+import 'account_rotation.dart';
 import 'account_secret_key.dart';
 import 'account_support.dart';
 import 'account_two_step.dart';
@@ -118,6 +121,13 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
               onTap: () => _open(context.t('kemlock.acct.secretKey.title'), (_) => KemlockSecretKeySheet(profile: profile)),
             ),
             AccountTile(
+              key: const ValueKey('account-rotation'),
+              icon: Icons.autorenew_rounded,
+              title: context.t('kemlock.rotate.title'),
+              subtitle: context.t('kemlock.rotate.hint'),
+              onTap: () => _open(context.t('kemlock.rotate.title'), (_) => const KemlockRotationSheet()),
+            ),
+            AccountTile(
               key: const ValueKey('account-emergency'),
               icon: Icons.health_and_safety_outlined,
               title: context.t('kemlock.acct.emergency.title'),
@@ -131,6 +141,18 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
               subtitle: context.t('kemlock.acct.breach.hint'),
               onTap: () => _open(context.t('kemlock.acct.breach.title'), (_) => KemlockEmailBreachSheet(email: profile.email)),
             ),
+            if (target != null)
+              KemlockSignedChanges(
+                key: const ValueKey('account-signed-only'),
+                read: () => ref.read(kemlockHostProvider)!.signedWritesRequired(target),
+                // The older changes of the vault are signed first, and the next run takes them in
+                require: () async {
+                  final sync = ref.read(syncProvider.notifier);
+                  final lastSyncAt = ref.read(syncProvider).status[kemlockScope]?.lastSyncAt;
+                  await ref.read(kemlockHostProvider)!.requireSignedWrites(target, lastSyncAt: lastSyncAt);
+                  sync.requestSync();
+                },
+              ),
             AccountTile(
               key: const ValueKey('account-delete'),
               icon: Icons.delete_forever_outlined,

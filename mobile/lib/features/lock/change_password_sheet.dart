@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
@@ -15,8 +16,9 @@ import '../settings/auto_lock.dart';
 import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
 import 'key_pin_sheet.dart';
-import 'master_password.dart';
 import 'password_checks.dart';
+import 'password_strength.dart';
+import 'replace_key_sheet.dart';
 
 /// Changes the open vault's master password, as `ChangePasswordDialog.tsx`
 /// did: the current password is checked first, the new one is typed twice
@@ -93,8 +95,18 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
       setState(() => _error = context.t('changePw.error.mismatch'));
       return;
     }
-    if (!masterPasswordLongEnough(next)) {
-      setState(() => _error = context.t('changePw.error.tooShort'));
+    final tooShort = context.t('changePw.error.tooShort');
+    final tooWeak = context.t('changePw.error.weak');
+    final unread = context.t('setup.strength.unavailable');
+    // Read at start-up; awaited here in case this form came first
+    final read = await readStrengthData();
+    if (!mounted || next != _next.text) return;
+    if (!read) {
+      setState(() => _error = unread);
+      return;
+    }
+    if (passwordRefusal(next) case final refusal?) {
+      setState(() => _error = refusal == PasswordRefusal.short ? tooShort : tooWeak);
       return;
     }
     // A space the member belongs to may ask for a longer one than the vault's own minimum
@@ -141,6 +153,16 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
       }
       controller.passwordChanged(changed);
       if (!mounted) return;
+      // A new password alone leaves a copy made before it open to whoever cracks the old one
+      ref
+          .read(toastsProvider.notifier)
+          .show(
+            context.t('changePw.done'),
+            actionLabel: context.t('changePw.replaceKey'),
+            onAction: () {
+              if (navigator.mounted) unawaited(showReplaceKeySheet(navigator.context));
+            },
+          );
       setState(() => _loading = false);
       navigator.pop();
     } catch (error) {

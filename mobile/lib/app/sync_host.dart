@@ -12,10 +12,13 @@ import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStor
 import '../features/spaces/space_policies_provider.dart';
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
+import '../features/sync/account/kemlock_secret_keys.dart';
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
 import '../features/sync/kemlock/km_host.dart' show KmHost;
+import '../features/sync/kemlock/km_models.dart' show KemlockTarget;
 import '../features/sync/kemlock/km_reads.dart';
+import '../features/sync/kemlock_home_change.dart';
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -23,6 +26,7 @@ import '../features/sync/kemlock_push.dart';
 import '../features/sync/kemlock_server_spaces.dart';
 import '../features/sync/sync_scheduler.dart';
 import '../features/sync/sync_store.dart';
+import '../i18n/messages.dart';
 import '../platform/device_keys.dart';
 import '../platform/network.dart';
 import '../vault/attachment_store.dart';
@@ -87,7 +91,12 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     });
     // A move that stopped resumes when the vault opens, once its sync settings are loaded
     ref.listenManual(syncProvider.select((s) => s.settings != null), (_, loaded) {
-      if (loaded) unawaited(ref.read(kemlockMoveProvider.notifier).resume());
+      if (!loaded) return;
+      unawaited(ref.read(kemlockMoveProvider.notifier).resume());
+      // A phone whose server moved before keys followed it finds them now
+      final session = ref.read(vaultControllerProvider).session;
+      final target = ref.read(syncProvider).settings?.kemlock;
+      if (session != null && target != null) unawaited(_carryKeys(session, target));
     }, fireImmediately: true);
     // Sync stops while the vault's key pair is replaced, and runs once after, with whichever key pair
     // the vault then has (openspec: replace-vault-key-pair, decision 6)
@@ -110,6 +119,17 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         _restart(session);
       }
     });
+  }
+
+  /// Brings the Secret Key and the pins of [target]'s account to the address of its home, when this phone kept them under
+  /// one it had before.
+  Future<void> _carryKeys(VaultSession session, KemlockTarget target) async {
+    try {
+      await VaultKmSecretKeyStore(VaultKmValues(ref.read(vaultStoreProvider), session))
+          .carry(Uri.parse(target.home.url), userId: target.accountId, email: target.email, listed: target.servers);
+    } catch (_) {
+      // A lock in the middle: nothing was taken from the old address, and the next unlock tries again
+    }
   }
 
   /// Stops the run of the vault that was open, and lets go of its host: it holds the account's tokens.
@@ -158,6 +178,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       clock: ref.read(clockProvider),
       reads: KmReads(clock: ref.read(clockProvider)),
       pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
+      confirmHomeChange: (change) async => mounted && await ref.read(kemlockHomeChangeProvider.notifier).ask(change),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
         final settings = ref.read(syncProvider).settings;
@@ -166,7 +187,19 @@ class _SyncHostState extends ConsumerState<SyncHost> {
           return;
         }
         final kept = current.copyWith(servers: next.servers, homeEpoch: next.homeEpoch);
-        unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: kept), session));
+        if (kept.home.url == current.home.url) {
+          unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: kept), session));
+          return;
+        }
+        // The server moved: what this phone keeps of the account comes to the new address before the settings name it
+        unawaited(
+          _carryKeys(session, kept).then((_) async {
+            final latest = ref.read(syncProvider).settings;
+            if (!mounted || latest?.kemlock?.accountId != kept.accountId) return;
+            final moved = latest!.kemlock!.copyWith(servers: kept.servers, homeEpoch: kept.homeEpoch);
+            await ref.read(syncProvider.notifier).saveSettings(latest.copyWith(kemlock: moved), session);
+          }),
+        );
       },
       onAway: (away) {
         if (mounted) ref.read(kemlockAwayProvider.notifier).set(away);
@@ -209,6 +242,11 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       serverSpaces: KmSpacesBackend(
         host: kemlock,
         chainCrypto: ref.read(spaceChainCryptoProvider),
+        unknownMember: () => mounted ? ref.read(messagesProvider).t('space.member.elsewhere') : '',
+        loadHead: (space) async => mounted ? controller.chainHeadOf(space) : null,
+        saveHead: (space, head) async {
+          if (mounted) await controller.keepChainHead(space, head);
+        },
         // Each chain a run of a space verified says which logins hide their password
         onChain: (space, account, chain, {collections}) {
           if (mounted) {

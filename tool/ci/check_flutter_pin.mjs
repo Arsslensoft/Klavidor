@@ -1,6 +1,7 @@
-// Checks the Flutter version this repository pins: every place that names it names the same one, and each
-// download of it is checked against the SHA-256 Flutter publishes for that version. The pull request checks
-// don't build the containers that download it, so a wrong checksum would show only at a release.
+// Checks the Flutter version this repository pins: every place that names it names the same one, each
+// download of it is checked against the SHA-256 Flutter publishes for that version, and the commit CI
+// clones is that release's. The pull request checks don't build the containers that download it, so a
+// wrong checksum would show only at a release.
 //
 //   node tool/ci/check_flutter_pin.mjs
 //
@@ -15,7 +16,7 @@ const RELEASES = "https://storage.googleapis.com/flutter_infra_release/releases/
 
 // Each file that names the version, and how many times
 const PLACES = {
-  ".github/actions/setup-flutter/action.yml": 5,
+  ".github/actions/setup-flutter/action.yml": 3,
   "CONTRIBUTING.md": 1,
   "docs/reproducible-builds.md": 1,
   "mobile/README.md": 1,
@@ -27,6 +28,8 @@ const DOWNLOADS = ["mobile/tool/docker/Containerfile", "mobile/tool/release/Cont
 
 const VERSION =
   /(?:flutter-|Flutter |Flutter SDK, version |--branch |kemlock-flutter:|flutter_linux_|flutter@)(\d+\.\d+\.\d+)/g;
+const ACTION = ".github/actions/setup-flutter/action.yml";
+const COMMIT = /FLUTTER_COMMIT: "([0-9a-f]{40})" # release (\d+\.\d+\.\d+)/g;
 const DOWNLOAD = /flutter_linux_(\d+\.\d+\.\d+)-stable\.tar\.xz[^"]*"([0-9a-f]{64}) {2}\/tmp\/flutter\.tar\.xz"/g;
 
 const problems = [];
@@ -53,6 +56,16 @@ for (const file of DOWNLOADS) {
     else if (release.sha256 !== sha256) {
       problems.push(`${file} expects ${sha256} for Flutter ${version}, and Flutter publishes ${release.sha256}`);
     }
+  }
+}
+
+const commits = [...readFileSync(ACTION, "utf8").matchAll(COMMIT)];
+if (commits.length !== 1) problems.push(`${ACTION} pins ${commits.length} Flutter commits, not 1`);
+for (const [, commit, version] of commits) {
+  if (!versions.has(version)) problems.push(`${ACTION} pins the commit of Flutter ${version}, another version than it installs`);
+  const release = releases.find((r) => r.channel === "stable" && r.version === version);
+  if (release && release.hash !== commit) {
+    problems.push(`${ACTION} pins commit ${commit} for Flutter ${version}, and Flutter publishes ${release.hash}`);
   }
 }
 

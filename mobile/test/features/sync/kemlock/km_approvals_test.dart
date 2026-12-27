@@ -49,6 +49,9 @@ FakeKemlockAccountServer _server(_Clock clock) => FakeKemlockAccountServer(userI
 /// The one-time public key of a new device, standing for the key it made.
 Uint8List _key(int value) => Uint8List.fromList(List.filled(1600, value));
 
+/// The words the device with the one-time key [publicKey] shows.
+List<String> _shown(Uint8List publicKey) => approvalPhrase(publicKey, _words).split(' ');
+
 /// An open phone: a session bound to its own key, over the fake server.
 ({KmApprovals approvals, KmConnection connection}) _openPhone(FakeKemlockAccountServer server, _Clock clock, {bool owner = true}) {
   final key = SoftwareDeviceKey.generate();
@@ -74,6 +77,8 @@ Uint8List _key(int value) => Uint8List.fromList(List.filled(1600, value));
     connection: connection,
     words: _words,
     account: _account(),
+    // Its own, as each test makes its requests again under the same ids
+    memory: MemoryKmApprovalMemory(),
     ownerCheck: (reason) async => owner,
     clock: clock.call,
   );
@@ -99,16 +104,17 @@ void main() {
   });
 
   group('the open phone', () {
-    test('lists a request with the phrase it computed itself, and the server\'s words agreeing', () async {
+    test('lists a request that all five words approve, and the server\'s words agreeing with its own', () async {
       final clock = _Clock();
       final server = _server(clock);
       _request(server, _key(1));
       final list = await _openPhone(server, clock).approvals.pending();
       expect(list, hasLength(1));
-      expect(list.single.phrase, 'slurp series primary ruined afraid', reason: 'the words of the all-1s key, from hand-derived vectors');
+      expect(approvalPhrase(_key(1), _words), 'slurp series primary ruined afraid', reason: 'from hand-derived vectors');
+      expect(list.single.triesLeft, approvalWordTries);
       expect(list.single.serverPhraseAgrees, isTrue);
       expect(list.single.canApprove, isTrue);
-      expect(list.single.request.deviceName, 'Firefox on Linux');
+      expect(list.single.deviceName, 'Firefox on Linux');
     });
 
     test('drops requests older than 15 minutes, and shows the newest first', () async {
@@ -128,9 +134,8 @@ void main() {
       final phone = _openPhone(server, clock);
       final pending = (await phone.approvals.pending()).single;
       expect(pending.serverPhraseAgrees, isFalse);
-      expect(pending.phrase, isNot('alpha bravo charlie delta echo'), reason: 'the server\'s words are never the ones shown');
       await expectLater(
-        phone.approvals.approve(pending, reason: 'approve'),
+        phone.approvals.approve(pending, reason: 'approve', words: const ['alpha', 'bravo', 'charlie', 'delta', 'echo']),
         throwsA(isA<KmApprovalError>().having((e) => e.issue, 'issue', KmApprovalIssue.phraseMismatch)),
       );
       expect(server.answers, isEmpty);
@@ -143,9 +148,9 @@ void main() {
       _request(server, _key(1));
       final phone = _openPhone(server, clock);
       final pending = (await phone.approvals.pending()).single;
-      expect(pending.phrase, isNull);
+      expect(pending.hasKey, isFalse);
       await expectLater(
-        phone.approvals.approve(pending, reason: 'approve'),
+        phone.approvals.approve(pending, reason: 'approve', words: const []),
         throwsA(isA<KmApprovalError>().having((e) => e.issue, 'issue', KmApprovalIssue.noKey)),
       );
     });
@@ -155,8 +160,9 @@ void main() {
       final server = _server(clock);
       _request(server, _key(1));
       final phone = _openPhone(server, clock, owner: false);
+      final pending = (await phone.approvals.pending()).single;
       await expectLater(
-        phone.approvals.approve((await phone.approvals.pending()).single, reason: 'approve'),
+        phone.approvals.approve(pending, reason: 'approve', words: _shown(_key(1))),
         throwsA(isA<KmApprovalError>().having((e) => e.issue, 'issue', KmApprovalIssue.ownerCheck)),
       );
       expect(server.answers, isEmpty);
@@ -169,7 +175,8 @@ void main() {
       final pair = await Kx1.generate();
       final request = _request(server, pair.publicKey);
       final phone = _openPhone(server, clock);
-      await phone.approvals.approve((await phone.approvals.pending()).single, reason: 'approve');
+      final pending = (await phone.approvals.pending()).single;
+      await phone.approvals.approve(pending, reason: 'approve', words: _shown(pair.publicKey));
       expect(server.answers.single['decision'], 'approve');
       expect(request.status, 'approved');
       final aad = approvalAad(_test.userId, request.id);

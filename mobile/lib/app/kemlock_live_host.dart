@@ -4,16 +4,23 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
+import '../core/toasts.dart';
+import '../crypto/account/encoding.dart' show uuidBytes;
 import '../features/sync/kemlock/km_failover.dart' show failoverFailures;
 import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
 import '../features/sync/kemlock/km_models.dart';
+import '../features/sync/kemlock/km_trust.dart' show KmTrustUnavailable, kmTrustTag;
 import '../features/sync/kemlock_approval.dart';
+import '../features/sync/kemlock_flow.dart' show kemlockTrustProvider;
 import '../features/sync/kemlock_nonces.dart';
 import '../features/sync/sync.dart' show SyncProblem, kemlockScope;
 import '../features/sync/sync_store.dart';
+import '../i18n/messages.dart';
+import '../platform/device_keys.dart';
 import '../platform/network.dart';
 import '../platform/pinned_http.dart' show CertificatePins;
+import '../vault/vault_controller.dart';
 
 /// Keeps Klavidor Server's live socket, `/kem/v1/live`, open while the app is in front with the vault unlocked and
 /// Klavidor Server sync on (add-kemlock-server-sync, design 13). The server's `sync` frame runs the scheduler as a
@@ -42,6 +49,9 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
 
   /// The attempts that failed since the socket was last open.
   var _lost = 0;
+
+  /// The host whose phone's trust was looked at, once each.
+  KmHost? _trustChecked;
 
   @override
   void initState() {
@@ -98,6 +108,10 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       _liveHost = host;
       _liveHome = target.home.url;
       _liveDevice = target.deviceId;
+      if (!identical(host, _trustChecked)) {
+        _trustChecked = host;
+        unawaited(_upgradeTrust(host, target));
+      }
       _live = KmLive(
         upgrade: () => _noticing(host.liveUpgrade(_currentTarget(target))),
         connect: (url, {headers = const {}, pin}) async {
@@ -119,6 +133,66 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
         onFrame: _frame,
         clock: ref.read(clockProvider),
       )..start();
+    }
+  }
+
+  /// Looks after this phone's trust while the account is open. A phone trusted by an earlier version holds a key that
+  /// asks for nothing: its copy of the account key moves to one that asks for the person, and the old key goes
+  /// (`KmTrust.upgrade`). A key that stopped working, as one does when the screen lock is removed, is made again with a
+  /// new copy. Only the home server holds that copy. A failure is tried again the next time the vault opens.
+  Future<void> _upgradeTrust(KmHost host, KemlockTarget target) async {
+    try {
+      final trust = ref.read(kemlockTrustProvider);
+      final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, target.accountId);
+      final older = await trust.needsUpgrade(tag);
+      // With a key that works there is nothing to ask the server about
+      if (!older && await kmTrustKeyUsable(ref.read(deviceKeysProvider), tag)) return;
+      var dead = false;
+      await host.withAccount<void>(target, (connection, account) async {
+        if (connection.server != Uri.parse(target.home.url)) return;
+        final accountId = uuidBytes(account.accountId);
+        final deviceId = uuidBytes(target.deviceId);
+        if (older) {
+          await connection.call(
+            (token) => trust.upgrade(
+              api: connection.api,
+              server: connection.server,
+              token: token,
+              tag: tag,
+              rootKey: account.rootKey,
+              accountId: accountId,
+              deviceId: deviceId,
+              keyVersion: account.keyVersion,
+            ),
+          );
+          return;
+        }
+        // Only a phone the server keeps a copy for was trusted
+        final copy = await connection.call((token) => connection.api.keyCopy(connection.server, token));
+        if (copy == null) return;
+        try {
+          await connection.call(
+            (token) => trust.trust(
+              api: connection.api,
+              server: connection.server,
+              token: token,
+              tag: tag,
+              rootKey: account.rootKey,
+              accountId: accountId,
+              deviceId: deviceId,
+              keyVersion: account.keyVersion,
+            ),
+          );
+        } on KmTrustUnavailable {
+          // No screen lock now: the copy stays, and the next open with one makes the key again
+          dead = true;
+        }
+      });
+      if (dead && mounted) {
+        ref.read(toastsProvider.notifier).show(ref.read(messagesProvider).t('kemlock.trust.dead'), severity: ToastSeverity.error);
+      }
+    } on Object catch (error) {
+      debugPrint('Looking after this phone’s trust failed: $error');
     }
   }
 

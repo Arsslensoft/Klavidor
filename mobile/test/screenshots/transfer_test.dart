@@ -44,11 +44,11 @@ void main() {
 
     testScreenshot('transfer: export, verified, $name', (tester) async {
       await _open(tester, brightness, showExportSheet);
-      await tester.enterText(fieldLabelled('export.field.password'), 'correct horse');
-      await tester.enterText(fieldLabelled('export.field.confirm'), 'correct horse');
+      await tester.enterText(fieldLabelled('export.field.password'), 'a long export password');
+      await tester.enterText(fieldLabelled('export.field.confirm'), 'a long export password');
       await tester.pump();
       await tapOn(tester, find.text(t('export.button')));
-      await tester.enterText(fieldLabelled('export.verify.field'), 'correct horse');
+      await tester.enterText(fieldLabelled('export.verify.field'), 'a long export password');
       await tester.pump();
       await tapOn(tester, find.text(t('export.verify.button')));
       await takeScreenshot(tester, 'transfer_export_verified_$name');
@@ -56,6 +56,7 @@ void main() {
 
     testScreenshot('transfer: qr export, password, $name', (tester) async {
       await _open(tester, brightness, showQrExportSheet);
+      await tapOn(tester, find.text(t('qrExport.phrase.own')));
       await tester.enterText(fieldLabelled('export.field.password'), 'correct horse');
       await takeScreenshot(tester, 'transfer_qr_export_password_$name');
     });

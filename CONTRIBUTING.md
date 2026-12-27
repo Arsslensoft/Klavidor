@@ -98,11 +98,35 @@ rm pubspec_overrides.yaml && git checkout pubspec.lock   # back to the store bui
    and the same with `:app:assembleDebug` alone after `tool/build/use_free.sh`. Read the diff to
    `android/gradle/verification-metadata.xml`: every new line is a file you are trusting.
 
-Dependabot's pull requests get these refreshed for them. A new dependency's licence must be one a
-AGPL-3.0-only program may use (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL 3, AGPL 3 and the like): the
-Licences check fails otherwise, and a reviewed exception goes in `tool/ci/license-overrides.json`
-with the reason. The free build may hold no closed or store-only code; `check_free.dart` checks the
-APK for it.
+Dependabot's pull requests get these refreshed for them, and merge by themselves. Before approving
+one, the auto-merge workflow runs the dependency guard (`.github/scripts/dependency-guard.mjs`, the
+copy on `main`), which reads what the pull request changes and runs none of it. It holds the pull
+request, with a comment that says why, when a package, an Action, an image or a toolchain version it
+brings in, the indirect ones included, is younger than 14 days (7 for a test or lint tool, 3 for the
+fix a GitHub advisory names), is reported as malware or has an advisory the version in use does not
+have, brings a new install script or build script, or does not match what the registry serves, and
+when the guard cannot check it. An npm or pub package also has to come from the publisher of the
+version in use (Gradle's libraries have no publisher to compare, and crates are cargo-vet's to
+judge), and an Action's commit has to be on the tag it names and on a release branch. Where a
+registry gives no date, the wait counts from the day the guard first sees a version, which it notes
+in the locked issue "Dependency guard: first sightings".
+
+Every day it looks at every open bot pull request again: it tries what was only too young, and takes
+back the approval of one that it now holds. The rest waits for the maintainer. A release runs the
+guard again over the lockfiles before it builds anything: malware anywhere stops it, and so does a
+known vulnerability in what ships, unless `osv-scanner.toml` sets it aside. One in a build or test
+tool, an Action or an older Gradle entry is a warning in the log.
+
+The guard compares a pub package's publisher with the one recorded in
+`.github/dependency-publishers.json`. One that is not recorded there is noted when the guard first
+sees it, and waits like a new version. After adding a package, or once you have looked at a new
+publisher, record them with `node .github/scripts/dependency-guard.mjs --record-publishers` and
+commit the file.
+
+A new dependency's licence must be one a AGPL-3.0-only program may use (MIT, BSD, Apache-2.0, ISC,
+MPL-2.0, LGPL, GPL 3, AGPL 3 and the like): the Licences check fails otherwise, and a reviewed
+exception goes in `tool/ci/license-overrides.json` with the reason. The free build may hold no
+closed or store-only code; `check_free.dart` checks the APK for it.
 
 ## Formats and fixtures: the rule that matters most
 
@@ -203,5 +227,21 @@ carry it.
 
 Releases are made by the owner. [release-please](https://github.com/googleapis/release-please)
 keeps a release pull request open on `main` that writes `CHANGELOG.md` from the commits and
-proposes the next version; merging it tags the version, which starts the release build described in
-[docs/reproducible-builds.md](docs/reproducible-builds.md). The signing keys are never in CI.
+proposes the next version; merging it drafts the release on GitHub with that changelog. The owner
+then pushes the tag, on the merged pull request's commit, before anything else is done with the
+draft:
+
+```bash
+git fetch origin && git push origin "$(gh release view vX.Y.Z --json targetCommitish --jq .targetCommitish):refs/tags/vX.Y.Z"
+```
+
+The tag starts the release build described in
+[docs/reproducible-builds.md](docs/reproducible-builds.md), which adds the unsigned APKs to the
+draft, and the store builds. Until the tag is there, release-please opens no new release pull
+request. The free build's signing key is never in CI.
+
+Do not publish the draft before the tag is pushed and the signed APKs are on it: publishing a draft
+without a tag makes GitHub create the tag and a public release with no APKs, and the release build
+then stops at its last job. To recover, make the release a draft again
+(`gh release edit vX.Y.Z --draft=true`) and run the failed job again. To give a release up instead,
+delete its draft and set the version in `.release-please-manifest.json` back to the last tagged one.

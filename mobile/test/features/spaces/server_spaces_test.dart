@@ -187,8 +187,10 @@ void main() {
     });
 
     test('a member who is only invited gets nothing and loses nothing, and one who was removed holds nothing', () async {
-      final chain = twoMembers()
-        ..invite(alice, carol)
+      final chain = twoMembers()..invite(alice, carol);
+      // Bob compared before he was removed, which is all a removed member's phone can have done
+      final compared = ChainAnchor.of(chain.state, chain.entries)!;
+      chain
         ..remove(alice, bob, replace: [spaceRef, everyoneRef])
         ..keys(alice, [spaceRef, everyoneRef]);
       final server = serverOf(chain);
@@ -201,7 +203,13 @@ void main() {
       expect(invited.lists.logins.map((login) => login.id), ['mine'], reason: 'nothing of the space came, and nothing of the device went');
       expect(server.items.keys, isNot(contains(serverItemUuid('mine', space))));
 
-      final removed = phone(server, bob, lists: Lists(logins: [login('l1')]));
+      final removed = phone(
+        server,
+        bob,
+        heads: {space: compared},
+        compared: {space},
+        lists: Lists(logins: [login('l1')]),
+      );
       await removed.run();
       expect(removed.lists.logins, isEmpty);
     });
@@ -1174,7 +1182,14 @@ class KmSpacePhone {
     if (comparedSpaces.contains(server.space)) {
       return;
     }
-    await scope.rememberAnchor((await scope.chainForContact()).anchor!);
+    final contact = await scope.chainForContact();
+    final maker = contact.records.first.entry.by;
+    if (maker == who.id) {
+      await scope.rememberAnchor(contact, without: KmUncompared.nobodyToCompare);
+      return;
+    }
+    final bundle = contact.state.member(maker)!.bundle!;
+    await scope.rememberAnchor(contact, bundle: bundle, fingerprint: bundle.fingerprintDigits);
   }
 
   /// Runs once and takes the merged document, as the scheduler does.

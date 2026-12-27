@@ -1,3 +1,4 @@
+import CryptoKit
 import Flutter
 import UIKit
 import UserNotifications
@@ -98,6 +99,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockCredentialExchange") {
       CredentialExchangeChannel.shared.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockVaultFiles") {
+      VaultFiles.register(with: registrar)
+    }
   }
 
   /// iOS takes the app switcher snapshot after the scene resigns active, so the codes are covered now.
@@ -116,5 +120,73 @@ import UserNotifications
   @objc private func uncoverCodes() {
     privacyCover?.removeFromSuperview()
     privacyCover = nil
+  }
+}
+
+/// The directory of the app's values (`FilePreferences`, lib/core/storage/preferences_backend.dart): the vaults and
+/// the settings, a file each. Its files can't be opened while the phone is locked, which UserDefaults, where earlier
+/// versions kept them, allows after the first unlock. They are in the phone's backups, as before.
+enum VaultFiles {
+  static var directory: URL? {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("values", isDirectory: true)
+  }
+
+  /// The value under [key] in [directory], or nil.
+  static func value(of key: String, in directory: URL) -> String? {
+    let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined() + ".json"
+    guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+      let stored = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+      stored["key"] as? String == key
+    else { return nil }
+    return stored["value"] as? String
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "kemlock/vault_files", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "directory" else { return result(FlutterMethodNotImplemented) }
+      // Launched behind a locked phone, by a push: the files can be read once it is unlocked, and Dart waits
+      guard !UIApplication.shared.isProtectedDataAvailable else { return prepare(result) }
+      whenUnlocked { prepare(result) }
+    }
+  }
+
+  /// [work] once, the first time the phone is found unlocked. The notification of that can be missed by an app iOS had
+  /// suspended, so coming to the front asks again.
+  static func whenUnlocked(
+    available: @escaping () -> Bool = { UIApplication.shared.isProtectedDataAvailable }, center: NotificationCenter = .default,
+    _ work: @escaping () -> Void
+  ) {
+    var observers: [NSObjectProtocol] = []
+    var done = false
+    let check: (Notification) -> Void = { _ in
+      guard !done, available() else { return }
+      done = true
+      observers.forEach(center.removeObserver)
+      observers = []
+      work()
+    }
+    let names = [
+      UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification,
+      UIApplication.willEnterForegroundNotification,
+    ]
+    observers = names.map { center.addObserver(forName: $0, object: nil, queue: .main, using: check) }
+  }
+
+  private static func prepare(_ result: FlutterResult) {
+    guard let directory else { return result(FlutterError(code: "failed", message: "No directory", details: nil)) }
+    let protection: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUnlessOpen]
+    do {
+      let files = FileManager.default
+      try files.createDirectory(at: directory, withIntermediateDirectories: true, attributes: protection)
+      try files.setAttributes(protection, ofItemAtPath: directory.path)
+      // One file that refuses doesn't keep the app from the others: it has the class it was made with
+      for name in try files.contentsOfDirectory(atPath: directory.path) {
+        try? files.setAttributes(protection, ofItemAtPath: directory.appendingPathComponent(name).path)
+      }
+      result(directory.path)
+    } catch {
+      result(FlutterError(code: "failed", message: error.localizedDescription, details: nil))
+    }
   }
 }

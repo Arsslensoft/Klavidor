@@ -73,7 +73,6 @@ final _request = KmPendingApproval(
     createdAt: DateTime(2026, 11, 22),
     expiresAt: DateTime(2026, 11, 23),
   ),
-  phrase: 'slurp series primary ruined afraid',
   age: const Duration(minutes: 1),
   serverPhraseAgrees: true,
 );
@@ -190,7 +189,7 @@ void main() {
     final reads = <int>[];
     final waiting = <KmPendingApproval>[];
     final opened = await _open(tester, overrides: [kemlockApprovalsProvider.overrideWith(() => _FakeApprovals(reads, waiting))]);
-    final title = t('kemlock.approval.title', {'device': 'Firefox on Linux'});
+    final title = t('kemlock.approval.from.other');
     opened.kit.vault.lock();
     await tester.pumpAndSettle();
     reads.clear();

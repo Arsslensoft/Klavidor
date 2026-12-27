@@ -25,6 +25,14 @@ class BackupRulesTest {
     }
 
     @Test
+    fun android7And8BackNothingUpAsTheyKnowNoRuleThatAsksForEncryption() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("""android:allowBackup="@bool/allow_backup""""))
+        assertTrue(File("src/main/res/values/backup.xml").readText().contains("""<bool name="allow_backup">false</bool>"""))
+        assertTrue(File("src/main/res/values-v28/backup.xml").readText().contains("""<bool name="allow_backup">true</bool>"""))
+    }
+
+    @Test
     fun obscuredTouchesRefusesFullyAndPartiallyObscuredEvents() {
         assertTrue(ObscuredTouches.isObscured(ObscuredTouches.FLAG_OBSCURED))
         assertTrue(ObscuredTouches.isObscured(ObscuredTouches.FLAG_PARTIALLY_OBSCURED))

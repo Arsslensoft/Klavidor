@@ -258,7 +258,8 @@ class SyncScheduler {
   /// told by the server, leaves out the server spaces it didn't touch ([SpaceRuns]).
   Future<void> run({bool changed = false}) async {
     final settings = store.snapshot.settings;
-    if (_disposed || settings == null) return;
+    // Held: what lets go asks for a full sync
+    if (_disposed || settings == null || store.held) return;
     final kemlock = this.kemlock;
     // WebDAV and Klavidor Server both holding the vault's own entries: neither syncs until the sheet
     // has asked which keeps them. The vault's spaces go on.

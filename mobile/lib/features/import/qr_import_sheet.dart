@@ -62,7 +62,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
   final Map<int, String> _chunks = {};
   int? _total;
 
-  /// Whether the codes are `BMC1` (encrypted) rather than `BMCP` (plain); null until one is in.
+  /// Whether the codes are encrypted (`BMC2`, or `BMC1` from an older app) rather than `BMCP` (plain); null until one is in.
   bool? _encrypted;
 
   /// When each code's text was last taken.

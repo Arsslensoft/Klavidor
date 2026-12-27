@@ -232,8 +232,9 @@ void main() {
       // The account and the note of the space both stay out: the codes carry notes now
       expect(find.text(t('export.space.unknown', {'count': 2})), findsOneWidget);
 
-      await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
-      await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
+      await tapOn(tester, find.text(t('qrExport.phrase.own')));
+      await tester.enterText(fieldLabelled('export.field.password'), 'zebra quartz lantern 94 violin');
+      await tester.enterText(fieldLabelled('export.field.confirm'), 'zebra quartz lantern 94 violin');
       await tester.pump();
       await tapOn(tester, find.text(t('qrExport.generate')));
       await pumpUntilFound(tester, find.text(t('qrExport.ready', {'total': 1})));

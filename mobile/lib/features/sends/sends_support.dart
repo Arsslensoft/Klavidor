@@ -1,11 +1,12 @@
 /// Words and formats the Sends sheets share: what a refusal says, dates, day counts and sizes.
 library;
 
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock_text.dart';
 import '../../i18n/messages.dart';
+import '../../ui/ui.dart' show showAppDialog;
 import '../notes/note_files.dart' show fileSizeText;
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_failover.dart';
@@ -27,7 +28,14 @@ String sendsErrorText(BuildContext context, Object error) {
         SendsInvalid.deletion => context.t('sends.error.deletion'),
         SendsInvalid.expiry => context.t('sends.error.expiry'),
         SendsInvalid.maxAccess => context.t('sends.error.maxAccess', {'min': 1}),
+        SendsInvalid.passwordNeeded => context.t('sends.error.passwordNeeded'),
+        SendsInvalid.filePassword => context.t('sends.error.filePassword'),
+        SendsInvalid.downloadOnlyPassword => context.t('sends.password.downloadOnly'),
       };
+    case SendsLinkUncertain():
+      return context.t('sends.error.linkUncertain');
+    case SendsPasswordUncertain():
+      return context.t('sends.error.passwordUncertain');
     case SendsUploadFailed():
       return context.t('sends.error.upload');
     case SendsError(:final problem, :final detail, :final maxSize):
@@ -44,6 +52,11 @@ String sendsErrorText(BuildContext context, Object error) {
         SendsProblem.storage => context.t('sends.error.storage'),
         SendsProblem.notFound => context.t('sends.error.notFound'),
         SendsProblem.rateLimited => context.t('kemlock.problem.rateLimited'),
+        SendsProblem.wrongPassword => context.t('sends.received.wrongPassword'),
+        SendsProblem.sendLimit => context.t('sends.error.sendLimit'),
+        SendsProblem.serverStorage => context.t('sends.error.serverStorage'),
+        SendsProblem.incompleteLink => context.t('sends.received.incompleteLink'),
+        SendsProblem.newerLink => context.t('sends.received.newerLink'),
         _ => context.t('sends.error.server'),
       };
     case KmHomeAway(:final since):
@@ -78,3 +91,53 @@ bool isNotAvailable(Object error) => error is SendsError && error.problem == Sen
 
 /// Whether [error] is a link that opens nothing: a payload that isn't the Send's own.
 bool isDoesntOpen(Object error) => error is SendsDoesntOpen;
+
+/// Asks for the current password of a Send that only its password reads; null when the person closes the question.
+Future<String?> askSendPassword(BuildContext context) => showAppDialog<String>(context, builder: (_) => const _SendPasswordDialog());
+
+class _SendPasswordDialog extends StatefulWidget {
+  const _SendPasswordDialog();
+
+  @override
+  State<_SendPasswordDialog> createState() => _SendPasswordDialogState();
+}
+
+class _SendPasswordDialogState extends State<_SendPasswordDialog> {
+  final _password = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_password.text.isNotEmpty) Navigator.of(context).pop(_password.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(context.t('sends.current.title')),
+    content: TextField(
+      key: const ValueKey('send-current-password'),
+      enableIMEPersonalizedLearning: false,
+      controller: _password,
+      autofocus: true,
+      obscureText: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      onSubmitted: (_) => _done(),
+      decoration: InputDecoration(
+        labelText: context.t('sends.current.label'),
+        helperText: context.t('sends.current.hint'),
+        helperMaxLines: 3,
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('changePw.cancel'))),
+      FilledButton(onPressed: _done, child: Text(context.t('sends.current.ok'))),
+    ],
+  );
+}

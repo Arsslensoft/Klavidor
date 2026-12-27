@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/account/password_wrap.dart';
+import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/hkdf.dart';
@@ -76,6 +78,20 @@ http.Response problemResponse(int status, String slug) => http.Response(
   status,
   headers: {'content-type': 'application/problem+json'},
 );
+
+/// What `GET /config` answers, with [features] beside those every server names: as given, a server that replaces a vault
+/// key safely, and with none, one that has to be updated first.
+Map<String, Object?> configJson([List<String> features = const ['rotation-2', 'secret-key', 'prf-wrap-2']]) => {
+  'server': 'kemlock-server',
+  'apiVersions': ['v1'],
+  'version': '0.6.0',
+  'serverId': '00000000-0000-4000-8000-0000000000a1',
+  'domain': 'https://kem.example.com',
+  'setup': 'complete',
+  'signupsAllowed': false,
+  'features': ['opaque', 'dpop', 'sync', 'account-keys', ...features],
+  'vaults': <Object?>[],
+};
 
 /// What `GET /account/profile` answers, with [overrides] over a password account with no second step.
 Map<String, Object?> profileJson([Map<String, Object?> overrides = const {}]) => {
@@ -292,18 +308,23 @@ void answerPasskeyProofOptions(AccountRoutes routes) {
 }
 
 /// Makes [routes] answer the fresh OPAQUE login of a password account (`profile`, `prelogin`, `opaque/start`), the way a master
-/// password is proved again. Returns the `finalization` the proof sends for [password], base64url.
+/// password is proved again. Returns the `finalization` the proof sends for [password], base64url. [secretKey] is the
+/// account's Secret Key, when it has one.
 Future<String> answerPasswordProof(
   AccountRoutes routes, {
   String password = 'the password',
   Map<String, Object?> profile = const {},
+  KmSecretKeyV2? secretKey,
 }) async {
-  final record = FakeKmOpaque.record(await deriveMasterKey(password, fakeSalt, runner: cheapArgon2));
+  final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
+  final record = FakeKmOpaque.record(
+    secretKey == null ? master : derive2skdAuthSecretV3(passwordKey: master, secretKey: secretKey.bytes, salt: fakeSalt),
+  );
   routes
-    ..on('GET /account/profile', profileJson(profile))
+    ..on('GET /account/profile', profileJson({if (secretKey != null) 'secretKeyVersion': 2, ...profile}))
     ..on('POST /auth/prelogin', {
       'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
-      'secretKeyVersion': 0,
+      'secretKeyVersion': secretKey == null ? 0 : 2,
       'authProtocolVersion': 1,
     })
     ..on('POST /auth/opaque/start', {'response': b64urlEncode(FakeKmOpaque.response(record)), 'loginState': 'LS'});

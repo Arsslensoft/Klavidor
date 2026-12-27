@@ -18,7 +18,6 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.PublicKey
-import java.security.SecureRandom
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
@@ -32,53 +31,41 @@ import javax.crypto.spec.SecretKeySpec
 class KeyInvalidatedException : Exception("The autofill key was invalidated")
 
 /**
- * Pure-JVM ECIES envelope (ephemeral P-256 + HKDF-SHA-256 + AES-256-GCM) used to seal and open
- * autofill copies, picks and created passkeys under a single software DEK key pair whose private
- * scalar is wrapped once under the `CryptoObject`-bound Keystore key ([AutofillKey]).
+ * The envelope autofill copies, picks and created passkeys are sealed in: to a single software DEK
+ * key pair, whose private scalar is wrapped once under the `CryptoObject`-bound Keystore key
+ * ([AutofillKey]), and to the phone's binder key ([BoundSeal]), so the DEK alone opens nothing.
+ * Version 2 took the DEK alone: it is still opened, and written again as version 3.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 object AutofillEnvelope {
-    const val VERSION = 2
-    private const val INFO = "kemlock-autofill-v2"
-    private val random = SecureRandom()
+    const val VERSION = 3
+    const val OLD_VERSION = 2
+    private const val INFO = "kemlock-autofill-v3"
+    private const val OLD_INFO = "kemlock-autofill-v2"
 
-    fun sealTo(publicPoint: ByteArray, plain: ByteArray): String {
-        val ephemeral = P256.newKeyPair()
-        val epk = P256.point(ephemeral.public)
-        val nonce = ByteArray(12).also(random::nextBytes)
-        val shared = P256.sharedSecret(ephemeral.private, publicPoint)
-        val aes = try {
-            Inbox.hkdf(shared, salt = epk + publicPoint, info = INFO.toByteArray(Charsets.UTF_8))
-        } finally {
-            shared.fill(0)
-        }
-        val ct = try {
-            Cipher.getInstance("AES/GCM/NoPadding").run {
-                init(Cipher.ENCRYPT_MODE, SecretKeySpec(aes, "AES"), GCMParameterSpec(128, nonce))
-                doFinal(plain)
-            }
-        } finally {
-            aes.fill(0)
-        }
-        val b64 = Base64.getEncoder()
-        return JSONObject()
-            .put("v", VERSION)
-            .put("epk", b64.encodeToString(epk))
-            .put("nonce", b64.encodeToString(nonce))
-            .put("ct", b64.encodeToString(ct))
-            .toString()
-    }
+    fun sealTo(
+        publicPoint: ByteArray,
+        plain: ByteArray,
+        binder: SealBinder,
+        ephemeral: Pair<PrivateKey, ByteArray>? = null,
+        nonce: ByteArray? = null,
+    ): String = BoundSeal.seal(plain, publicPoint, INFO, VERSION, binder, ephemeral = ephemeral, nonce = nonce)
 
-    fun openWith(privateKey: PrivateKey, publicPoint: ByteArray, envelope: String): ByteArray {
+    /** Whether [envelope] was sealed by an earlier version, so it is to be written again. */
+    fun isOld(envelope: String): Boolean = runCatching { JSONObject(envelope).optInt("v") == OLD_VERSION }.getOrDefault(false)
+
+    fun openWith(privateKey: PrivateKey, publicPoint: ByteArray, envelope: String, binder: SealBinder): ByteArray =
+        if (isOld(envelope)) openOld(privateKey, publicPoint, envelope) else BoundSeal.open(privateKey, publicPoint, envelope, INFO, VERSION, binder)
+
+    private fun openOld(privateKey: PrivateKey, publicPoint: ByteArray, envelope: String): ByteArray {
         val o = JSONObject(envelope)
-        if (o.optInt("v") != VERSION) throw UnsupportedFormatException("Envelope ${o.optInt("v")}")
         val b64 = Base64.getDecoder()
         val epk = b64.decode(o.getString("epk"))
         val nonce = b64.decode(o.getString("nonce"))
         val ct = b64.decode(o.getString("ct"))
         val shared = P256.sharedSecret(privateKey, epk)
         val aes = try {
-            Inbox.hkdf(shared, salt = epk + publicPoint, info = INFO.toByteArray(Charsets.UTF_8))
+            Inbox.hkdf(shared, salt = epk + publicPoint, info = OLD_INFO.toByteArray(Charsets.UTF_8))
         } finally {
             shared.fill(0)
         }
@@ -102,12 +89,13 @@ class AutofillDek(
     private val scalar: ByteArray,
     private val pkcs8: ByteArray,
     val publicPoint: ByteArray,
+    private val binder: SealBinder,
 ) : AutoCloseable {
     private val privateKey: PrivateKey = P256.privateKey(pkcs8)
 
-    fun open(envelope: String): ByteArray = AutofillEnvelope.openWith(privateKey, publicPoint, envelope)
+    fun open(envelope: String): ByteArray = AutofillEnvelope.openWith(privateKey, publicPoint, envelope, binder)
 
-    fun seal(plain: ByteArray): String = AutofillEnvelope.sealTo(publicPoint, plain)
+    fun seal(plain: ByteArray): String = AutofillEnvelope.sealTo(publicPoint, plain, binder)
 
     override fun close() {
         scalar.fill(0)
@@ -267,13 +255,13 @@ object AutofillKey {
             scalar.fill(0)
             throw e
         }
-        return AutofillDek(scalar, pkcs8, pub)
+        return AutofillDek(scalar, pkcs8, pub, KeystoreSealBinder)
     }
 
-    /** [plain] sealed to the DEK public key in [dir]; requires no biometric prompt. */
+    /** [plain] sealed to the DEK public key in [dir] and the phone's binder key; requires no biometric prompt. */
     fun seal(dir: File, plain: ByteArray): String {
         val pub = Base64.getDecoder().decode(dekPubFile(dir).readText().trim())
-        return AutofillEnvelope.sealTo(pub, plain)
+        return AutofillEnvelope.sealTo(pub, plain, KeystoreSealBinder)
     }
 
     private fun writeAtomically(target: File, text: String) {

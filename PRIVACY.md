@@ -1,6 +1,6 @@
 # Klavidor privacy policy
 
-Last updated: 22 December 2026
+Last updated: 26 December 2026
 
 This policy covers the Klavidor app for Android and iOS, in every build: Google Play, the App Store,
 F-Droid and the releases on GitHub. Klavidor is free and open source software, made by Arsslen Idadi.
@@ -21,9 +21,16 @@ password. We never receive a copy of it, of your master password, or of any key 
 
 If your phone backs itself up, the backup can hold a copy of the encrypted vault and of the app's
 settings. On Android 9 and later, the cloud backup gets them only when it is end-to-end encrypted,
-and attached files are left out. On an iPhone, iCloud Backup and backups to a computer hold the
-attached files too. The vault in a backup stays encrypted under your master password, and we have no
-access to your backups.
+and attached files are left out. On Android 7 and 8 nothing of Klavidor is backed up. On an iPhone,
+iCloud Backup and backups to a computer hold the attached files too. The vault in a backup stays
+encrypted under your master password, and we have no access to your backups.
+
+If you turn on AutoFill, a copy of your codes, and of your logins if you turn passwords on, is kept
+on the phone for it, outside backups. That copy is not encrypted the way your vault is: it uses the
+classic algorithms the phone's secure hardware offers, together with a second key that stays on this
+phone, so the files alone don't open without it. What you save while Klavidor is locked waits on the
+phone, encrypted the same way, until you open the vault; on an iPhone those waiting files are part of
+its backups, and they open only on the same phone.
 
 The camera, photos, Face ID or fingerprint, NFC and the local network are used only on the device, for
 what you ask: scanning a QR code, reading a picture you pick, unlocking, talking to a security key you
@@ -42,7 +49,8 @@ IP address and the request itself, and its own privacy policy applies.
 - **A Klavidor Server account** holds your email address, your name if you give one, the names of your
   devices ("Klavidor on iPhone" or "Klavidor on Android"), the email addresses of the people you invite,
   share with or name as emergency contacts, and for each encrypted item its kind, size and dates.
-  Your master password is never sent. If you turn on duplicate matching, which is off by default, the
+  Your master password and your Secret Key are never sent. The server can keep a copy of the Secret
+  Key encrypted so that only your own vault key opens it. If you turn on duplicate matching, which is off by default, the
   app also sends keyed fingerprints of your logins, from which the server can't read a site, a name or
   a password.
 - **Signing in with single sign-on or a passkey** opens the server's page, and your identity

@@ -22,6 +22,7 @@ import '../notes/note_files.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
 import '../sync/attachment_downloads.dart';
+import '../sync/attachment_names.dart';
 import 'file_added.dart';
 import 'file_edit_sheet.dart';
 import 'file_size.dart';
@@ -83,7 +84,9 @@ class _FileSheetState extends ConsumerState<FileSheet> {
 
   Future<void> _look(NoteAttachment file) async {
     if (!_asked.add(file.id)) return;
-    final here = await ref.read(attachmentStoreProvider).exists(ref.read(vaultControllerProvider).vault.id, file.id);
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = ref.read(vaultControllerProvider).vault.id;
+    final here = await store.exists(vaultId, await attachmentName(store, vaultId, file, _item?.spaceId));
     if (mounted) setState(() => _stored[file.id] = here);
   }
 
@@ -96,8 +99,13 @@ class _FileSheetState extends ConsumerState<FileSheet> {
 
   void _error(String id) => ref.read(toastsProvider.notifier).show(context.t(id), severity: ToastSeverity.error);
 
-  Future<Uint8List> _plain(NoteAttachment file) =>
-      _decrypted[file.id] ??= ref.read(attachmentStoreProvider).read(ref.read(vaultControllerProvider).vault.id, file.id, unb64(file.key));
+  Future<Uint8List> _plain(NoteAttachment file) => _decrypted[file.id] ??= _read(file);
+
+  Future<Uint8List> _read(NoteAttachment file) async {
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = ref.read(vaultControllerProvider).vault.id;
+    return store.read(vaultId, await attachmentName(store, vaultId, file, _item?.spaceId), unb64(file.key));
+  }
 
   Future<MemoryImage> _image(NoteAttachment file) async {
     final bytes = await _plain(file);

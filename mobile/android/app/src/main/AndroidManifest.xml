@@ -6,13 +6,14 @@
          set by the two rule files and by them alone: the vault's storage (CapacitorStorage.xml, already encrypted
          under the master passwords) and nothing else, to an end-to-end encrypted cloud backup or a direct
          transfer to a new phone (security audit 2026-11-21, I6). No Keystore-bound file, cache or attachment is
-         included; BackupRulesTest keeps it so. -->
+         included; BackupRulesTest keeps it so. Android 7 and 8 know no rule that asks for encryption, so
+         nothing of theirs is backed up (values/backup.xml, values-v28/backup.xml). -->
     <application
         android:label="Klavidor"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:allowBackup="true"
+        android:allowBackup="@bool/allow_backup"
         android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

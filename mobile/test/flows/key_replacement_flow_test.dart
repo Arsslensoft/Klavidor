@@ -45,9 +45,14 @@ void main() {
     });
     app.store.setItem('backmycodes_locale', 'en');
 
-    // The lock screen's automatic prompt moves the old entry to the hardware and opens the vault
+    // The lock screen's automatic prompt deletes the old entry unopened and asks for the password
     await startApp(tester, app);
+    await pumpUntil(tester, find.text(t('unlock.biometric.passwordNeeded')));
+    expect(app.store.getItem(keyNativeBio), isNull);
+    await submitPassword(tester, masterPassword);
     await pumpUntil(tester, find.byType(ReplaceKeySheet));
+    // Nothing is offered over it: biometric unlock set up now would go with the key that is replaced
+    expect(buttonLabelled(t('enableBiometric.enable', {'label': t('enableBiometric.platform.android.label')})), findsNothing);
     expect(find.text(t('replaceKey.exposed')), findsOneWidget);
 
     await tester.enterText(find.descendant(of: find.byType(ReplaceKeySheet), matching: find.byType(TextField)), masterPassword);
