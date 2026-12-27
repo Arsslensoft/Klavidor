@@ -9,8 +9,11 @@ import WidgetKit
 final class CallVerifyChannel {
   static let shared = CallVerifyChannel()
 
+  private static let launchTtlSeconds: TimeInterval = 60
+
   private var channel: FlutterMethodChannel?
   private var pendingCodeId: String?
+  private var pendingCodeExpiresAt: Date?
   private var asked = false
   private var wordlistAssetKey: String?
   private var activeObserver: NSObjectProtocol?
@@ -46,12 +49,15 @@ final class CallVerifyChannel {
     }
   }
 
-  /// Handles `klavidor://call-verify?id=<safeCodeId>` opened from a widget,
-  /// Lock Screen widget, Control Center control or Action Button.
+  /// Handles `klavidor://call-verify?id=<safeCodeId>&t=<launchToken>` opened from
+  /// a Lock Screen accessory widget. Rejects any URL without a valid App Group
+  /// launch token so external apps and webpages cannot trigger Call Verify.
   @discardableResult
   func handleURL(_ url: URL) -> Bool {
     guard url.scheme?.lowercased() == "klavidor", url.host?.lowercased() == "call-verify" else { return false }
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    let token = components?.queryItems?.first(where: { $0.name == "t" })?.value
+    guard store.verifyLaunchToken(token) else { return true }
     let id = components?.queryItems?.first(where: { $0.name == "id" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
     deliverCodeId(id?.isEmpty == false ? id! : "__any__")
     return true
@@ -59,12 +65,24 @@ final class CallVerifyChannel {
 
   func deliverCodeId(_ id: String) {
     DispatchQueue.main.async {
+      // Clear any persisted pending launch file so didBecomeActiveNotification cannot double-deliver.
+      self.store.clearPendingLaunchCodeId()
       if self.asked, let ch = self.channel {
         ch.invokeMethod("openSafeCode", arguments: id)
       } else {
         self.pendingCodeId = id
+        self.pendingCodeExpiresAt = Date().addingTimeInterval(Self.launchTtlSeconds)
       }
     }
+  }
+
+  private func consumeInMemoryPending() -> String? {
+    let id = pendingCodeId
+    let exp = pendingCodeExpiresAt
+    pendingCodeId = nil
+    pendingCodeExpiresAt = nil
+    guard let id, let exp, exp > Date() else { return nil }
+    return id
   }
 
   private func resolveWordlistURL() -> URL? {
@@ -146,8 +164,7 @@ final class CallVerifyChannel {
       }
     case "initialLaunchCodeId":
       asked = true
-      let id = pendingCodeId ?? store.consumePendingLaunchCodeId()
-      pendingCodeId = nil
+      let id = consumeInMemoryPending() ?? store.consumePendingLaunchCodeId()
       result(id)
     default:
       result(FlutterMethodNotImplemented)

@@ -62,15 +62,17 @@ struct SelectSafeCodeIntent: WidgetConfigurationIntent {
   var layout: SafeCodeLayoutStyle
 }
 
-/// Interactive Tap-to-Verify intent used in opt-in Instant Reveal mode: reveals
-/// the chosen Safe Code in place for 60 seconds without switching apps, then
-/// WidgetKit's second timeline entry automatically hides it again.
+/// Interactive Tap-to-Verify intent used in opt-in Instant Reveal mode: requires
+/// an unlocked device (`requiresLocalDeviceAuthentication`) and verifies active
+/// Keychain/secret readability before writing `reveal.state.json`, then hides
+/// automatically after 60 seconds and flushes the timeline snapshot.
 @available(iOS 18.0, *)
 struct RevealSafeCodeIntent: AppIntent {
   static var title: LocalizedStringResource = "Reveal Safe Code"
   static var description = IntentDescription("Shows the live family verification code in the widget for 60 seconds.")
   static var openAppWhenRun: Bool = false
   static var isDiscoverable: Bool = false
+  static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
   @Parameter(title: "Safe Code ID")
   var codeId: String
@@ -80,7 +82,14 @@ struct RevealSafeCodeIntent: AppIntent {
 
   func perform() async throws -> some IntentResult {
     let store = CallVerifyStore.shared()
-    guard let index = store.readIndex(), index.instantReveal else { return .result() }
+    // Verify unlocked Keychain and secret copy access before arming reveal.state.json
+    // so a locked Today View / StandBy tap can never arm a pending reveal.
+    guard let index = store.readIndex(), index.instantReveal, var secrets = store.readSecrets(), !secrets.isEmpty else {
+      return .result()
+    }
+    for i in secrets.indices {
+      secrets[i].wipe()
+    }
     let expiresAt = Date().addingTimeInterval(60).timeIntervalSince1970
     store.saveRevealState(CallVerifyStore.RevealState(codeId: codeId, expiresAt: expiresAt))
     WidgetCenter.shared.reloadAllTimelines()
@@ -110,6 +119,7 @@ struct SafeCodeEntry: TimelineEntry {
   let instantReveal: Bool
   let layout: SafeCodeLayoutStyle
   let items: [CallVerifyStore.IndexEntry]
+  let launchToken: String?
   let revealedName: String?
   let revealedWords: String?
   let revealedDigits: String?
@@ -129,6 +139,7 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
       instantReveal: false,
       layout: .largeSingle,
       items: [CallVerifyStore.IndexEntry(id: "placeholder", name: "Family", period: 300, wordlist: "eff_en")],
+      launchToken: nil,
       revealedName: nil,
       revealedWords: nil,
       revealedDigits: nil,
@@ -150,12 +161,11 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
 
     let visibleItems = orderedItems(index.entries, primaryId: configuration.primary?.id)
     let isHomeScreen = context.family == .systemSmall || context.family == .systemMedium
+    let token = store.readLaunchToken()
 
     // If opt-in Instant Reveal was just tapped on a Home Screen widget showing this code,
-    // emit the live entry now and auto-hide at expiry (<= 60s). Do NOT delete reveal.state.json
-    // here because WidgetKit invokes timeline() independently for each widget instance (including
-    // Lock Screen widgets); reveal.state.json expires automatically via expiresAt and is cleared
-    // by HideSafeCodeIntent and write().
+    // emit the live entry now, auto-hide at expiry (<= 60s), and request a fresh hidden
+    // reload right after hideAt to flush the temporary code from WidgetKit's timeline cache.
     if isHomeScreen,
       index.instantReveal,
       let reveal = store.readRevealState(now: now),
@@ -191,6 +201,7 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
           instantReveal: true,
           layout: configuration.layout,
           items: visibleItems,
+          launchToken: token,
           revealedName: secret.name,
           revealedWords: snap.formattedWords,
           revealedDigits: snap.formattedDigits,
@@ -198,7 +209,7 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
           previousHint: prevHint
         )
         let resetEntry = hiddenEntry(for: configuration, date: hideAt)
-        return Timeline(entries: [liveEntry, resetEntry], policy: .never)
+        return Timeline(entries: [liveEntry, resetEntry], policy: .after(hideAt.addingTimeInterval(2)))
       }
     }
 
@@ -206,7 +217,8 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
   }
 
   private func hiddenEntry(for configuration: SelectSafeCodeIntent, date: Date) -> SafeCodeEntry {
-    let index = CallVerifyStore.shared().readIndex()
+    let store = CallVerifyStore.shared()
+    let index = store.readIndex()
     let entries = orderedItems(index?.entries ?? [], primaryId: configuration.primary?.id)
     return SafeCodeEntry(
       date: date,
@@ -214,6 +226,7 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
       instantReveal: index?.instantReveal ?? false,
       layout: configuration.layout,
       items: entries,
+      launchToken: store.readLaunchToken(),
       revealedName: nil,
       revealedWords: nil,
       revealedDigits: nil,
@@ -240,12 +253,17 @@ struct SafeCodeWidgetView: View {
   @Environment(\.widgetFamily) private var family
   let entry: SafeCodeEntry
 
-  private func openURL(for id: String) -> URL {
+  /// Lock Screen accessory URL authenticated by the App Group launch token.
+  private func accessoryOpenURL(for id: String) -> URL? {
+    guard let token = entry.launchToken else { return nil }
     var components = URLComponents()
     components.scheme = "klavidor"
     components.host = "call-verify"
-    components.queryItems = [URLQueryItem(name: "id", value: id)]
-    return components.url ?? URL(string: "klavidor://call-verify?id=__any__")!
+    components.queryItems = [
+      URLQueryItem(name: "id", value: id),
+      URLQueryItem(name: "t", value: token),
+    ]
+    return components.url
   }
 
   var body: some View {
@@ -256,7 +274,7 @@ struct SafeCodeWidgetView: View {
         Image(systemName: "checkmark.shield.fill")
           .font(.title3)
       }
-      .widgetURL(openURL(for: entry.items.first?.id ?? "__any__"))
+      .widgetURL(accessoryOpenURL(for: entry.items.first?.id ?? "__any__"))
       .privacySensitive()
       .containerBackground(for: .widget) { Color.clear }
 
@@ -269,12 +287,13 @@ struct SafeCodeWidgetView: View {
           .font(.caption)
           .foregroundStyle(.secondary)
       }
-      .widgetURL(openURL(for: entry.items.first?.id ?? "__any__"))
+      .widgetURL(accessoryOpenURL(for: entry.items.first?.id ?? "__any__"))
       .privacySensitive()
       .containerBackground(for: .widget) { Color.clear }
 
     default:
       homeScreenBody
+        .privacySensitive()
         .containerBackground(for: .widget) {
           Color(red: 22 / 255, green: 24 / 255, blue: 29 / 255)
         }
@@ -284,19 +303,22 @@ struct SafeCodeWidgetView: View {
   @ViewBuilder
   private var homeScreenBody: some View {
     if !entry.configured || entry.items.isEmpty {
-      VStack(spacing: 6) {
-        Image(systemName: "checkmark.shield")
-          .font(.title2)
-          .foregroundStyle(.secondary)
-        Text("Klavidor Safe Code")
-          .font(.headline)
-          .foregroundStyle(.white)
-        Text("Enable Call Verify in Settings")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
+      Button(intent: OpenCallVerifyIntent(codeId: "__any__")) {
+        VStack(spacing: 6) {
+          Image(systemName: "checkmark.shield")
+            .font(.title2)
+            .foregroundStyle(.secondary)
+          Text("Klavidor Safe Code")
+            .font(.headline)
+            .foregroundStyle(.white)
+          Text("Enable Call Verify in Settings")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      .widgetURL(openURL(for: "__any__"))
+      .buttonStyle(.plain)
     } else if let digits = entry.revealedDigits {
       revealedView(digits: digits)
     } else if family == .systemMedium && entry.layout == .multiList && entry.items.count > 1 {
@@ -326,7 +348,9 @@ struct SafeCodeWidgetView: View {
         Button(intent: RevealSafeCodeIntent(codeId: primary.id)) { content }
           .buttonStyle(.plain)
       } else {
-        content.widgetURL(openURL(for: primary.id))
+        // Bundle-bound AppIntent avoids custom URL scheme hijacking on Home Screen widgets.
+        Button(intent: OpenCallVerifyIntent(codeId: primary.id)) { content }
+          .buttonStyle(.plain)
       }
     }
   }
@@ -343,9 +367,10 @@ struct SafeCodeWidgetView: View {
           }
           .buttonStyle(.plain)
         } else {
-          Link(destination: openURL(for: item.id)) {
+          Button(intent: OpenCallVerifyIntent(codeId: item.id)) {
             rowLabel(item.name)
           }
+          .buttonStyle(.plain)
         }
       }
     }

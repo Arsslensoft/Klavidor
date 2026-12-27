@@ -8,16 +8,17 @@ import Security
 /// Strictly separate from the main ML-KEM vault and from `AutofillStore`.
 ///
 /// Security model:
+/// - All App Group files use `.completeFileProtection` and propagate
+///   `isExcludedFromBackup = true` errors (never backed up to iCloud/Finder,
+///   never readable while locked).
 /// - Default mode (`instantReveal == false`): ONLY the non-secret index
-///   (`active.index.json`) is stored in the App Group. No Safe Code secrets and
-///   no Keychain sealing key exist in the extension container; tapping a widget
-///   or Control Center control opens the main app to authenticate and reveal.
+///   (`active.index.json`) and a random Lock Screen launch token (`launch.token`)
+///   are stored in the App Group. No Safe Code secrets and no Keychain sealing
+///   key exist in the extension container.
 /// - Opt-in instant reveal mode (`instantReveal == true`): secrets are sealed
 ///   under a dedicated AES-256-GCM key in the shared Keychain access group with
-///   `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (never synced to iCloud,
-///   never readable while the iPhone is locked), written with
-///   `.completeFileProtection`, and wiped immediately when instant reveal is
-///   turned off or the vault is removed/hidden.
+///   `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, wiped immediately when
+///   instant reveal is turned off or the vault is removed/hidden.
 struct CallVerifyStore {
   static let appGroup = "group.com.arsslensoft.kemlock"
   static let formatVersion = 1
@@ -100,6 +101,7 @@ struct CallVerifyStore {
   var indexURL: URL { folder.appendingPathComponent("active.index.json") }
   var revealURL: URL { folder.appendingPathComponent("reveal.state.json") }
   var pendingLaunchURL: URL { folder.appendingPathComponent("pending.launch.json") }
+  var launchTokenURL: URL { folder.appendingPathComponent("launch.token") }
   var wordlistURL: URL { folder.appendingPathComponent("eff_wordlist.txt") }
 
   private func ensureFolder() throws {
@@ -107,20 +109,20 @@ struct CallVerifyStore {
     var values = URLResourceValues()
     values.isExcludedFromBackup = true
     var mutable = folder
-    try? mutable.setResourceValues(values)
+    try mutable.setResourceValues(values)
   }
 
   private func atomicWrite(
     _ data: Data,
     to url: URL,
-    protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+    protection: Data.WritingOptions = .completeFileProtection
   ) throws {
     try ensureFolder()
     try data.write(to: url, options: [.atomic, protection])
     var values = URLResourceValues()
     values.isExcludedFromBackup = true
     var mutable = url
-    try? mutable.setResourceValues(values)
+    try mutable.setResourceValues(values)
   }
 
   // ─── Keychain AES-256 key ──────────────────────────────────────────────────
@@ -131,7 +133,7 @@ struct CallVerifyStore {
     return out
   }
 
-  private static func loadKey() -> SymmetricKey? {
+  private static func loadKey() -> (key: SymmetricKey?, status: OSStatus) {
     let base: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keyService,
@@ -143,15 +145,26 @@ struct CallVerifyStore {
     if status == errSecMissingEntitlement {
       status = SecItemCopyMatching(base as CFDictionary, &item)
     }
-    guard status == errSecSuccess, var data = item as? Data, data.count == 32 else { return nil }
-    defer { data.resetBytes(in: 0..<data.count) }
-    return SymmetricKey(data: data)
+    guard status == errSecSuccess else { return (nil, status) }
+    guard let cfData = item, CFGetTypeID(cfData) == CFDataGetTypeID() else { return (nil, errSecSuccess) }
+    let raw = cfData as! CFData
+    let count = CFDataGetLength(raw)
+    guard count == 32, let ptr = CFDataGetBytePtr(raw) else { return (nil, errSecSuccess) }
+    let key = SymmetricKey(data: UnsafeRawBufferPointer(start: ptr, count: count))
+    return (key, errSecSuccess)
   }
 
   private static func getOrCreateKey() throws -> SymmetricKey {
-    if let existing = loadKey() { return existing }
-    // Clear any stale or corrupt entry before adding a fresh key.
-    _ = deleteKey()
+    let loaded = loadKey()
+    if let existing = loaded.key { return existing }
+    // Only recreate if the key is genuinely missing or corrupt; never delete a healthy
+    // key on errSecInteractionNotAllowed (locked device) or transient Keychain errors.
+    guard loaded.status == errSecItemNotFound || loaded.status == errSecSuccess else {
+      throw NSError(domain: NSOSStatusErrorDomain, code: Int(loaded.status))
+    }
+    if loaded.status == errSecSuccess {
+      _ = deleteKey()
+    }
     let key = SymmetricKey(size: .bits256)
     var raw = key.withUnsafeBytes { Data($0) }
     defer { raw.resetBytes(in: 0..<raw.count) }
@@ -182,11 +195,34 @@ struct CallVerifyStore {
     let s1 = SecItemDelete(withGroup(base) as CFDictionary)
     let s2 = SecItemDelete(base as CFDictionary)
     let ok1 = s1 == errSecSuccess || s1 == errSecItemNotFound || s1 == errSecMissingEntitlement
-    let ok2 = s2 == errSecSuccess || s2 == errSecItemNotFound
+    let ok2 = s2 == errSecSuccess || s2 == errSecItemNotFound || s2 == errSecMissingEntitlement
     return ok1 && ok2
   }
 
-  // ─── Copy, index, wordlist, ephemeral reveal state ─────────────────────────
+  // ─── Copy, index, launch token, wordlist, ephemeral reveal state ──────────
+
+  private static func generateLaunchToken() -> String {
+    var bytes = [UInt8](repeating: 0, count: 16)
+    _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+    return bytes.map { String(format: "%02x", $0) }.joined()
+  }
+
+  func readLaunchToken() -> String? {
+    guard let text = try? String(contentsOf: launchTokenURL, encoding: .utf8) else { return nil }
+    let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    return token.count >= 32 ? token : nil
+  }
+
+  func verifyLaunchToken(_ candidate: String?) -> Bool {
+    guard let expected = readLaunchToken(), let candidate, expected.utf8.count == candidate.utf8.count else {
+      return false
+    }
+    var diff: UInt8 = 0
+    for (a, b) in zip(expected.utf8, candidate.utf8) {
+      diff |= a ^ b
+    }
+    return diff == 0
+  }
 
   func write(copyJson: String, indexJson: String, instantReveal: Bool) -> Bool {
     do {
@@ -203,7 +239,10 @@ struct CallVerifyStore {
         try? FileManager.default.removeItem(at: copyURL)
         Self.deleteKey()
       }
-      try atomicWrite(Data(indexJson.utf8), to: indexURL)
+      if readLaunchToken() == nil {
+        try atomicWrite(Data(Self.generateLaunchToken().utf8), to: launchTokenURL, protection: .completeFileProtection)
+      }
+      try atomicWrite(Data(indexJson.utf8), to: indexURL, protection: .completeFileProtection)
       try? FileManager.default.removeItem(at: revealURL)
       return true
     } catch {
@@ -214,7 +253,7 @@ struct CallVerifyStore {
   func ensureWordlistCopied(from source: URL) {
     guard !FileManager.default.fileExists(atPath: wordlistURL.path) else { return }
     guard let data = try? Data(contentsOf: source), !data.isEmpty else { return }
-    try? atomicWrite(data, to: wordlistURL)
+    try? atomicWrite(data, to: wordlistURL, protection: .completeFileProtection)
   }
 
   func loadWordlist() -> [String] {
@@ -258,7 +297,7 @@ struct CallVerifyStore {
       let env = try? JSONDecoder().decode(Envelope.self, from: data),
       env.v == Self.formatVersion,
       let combined = Data(base64Encoded: env.combined),
-      let key = Self.loadKey(),
+      let key = Self.loadKey().key,
       let box = try? AES.GCM.SealedBox(combined: combined),
       var plain = try? AES.GCM.open(box, using: key)
     else { return nil }
@@ -301,8 +340,13 @@ struct CallVerifyStore {
   func savePendingLaunchCodeId(_ codeId: String, now: Date = Date()) {
     let state = RevealState(codeId: codeId, expiresAt: now.addingTimeInterval(60).timeIntervalSince1970)
     if let data = try? JSONEncoder().encode(state) {
-      try? atomicWrite(data, to: pendingLaunchURL)
+      try? atomicWrite(data, to: pendingLaunchURL, protection: .completeFileProtection)
     }
+  }
+
+  /// Clears any pending launch target without reading it.
+  func clearPendingLaunchCodeId() {
+    try? FileManager.default.removeItem(at: pendingLaunchURL)
   }
 
   /// Reads and immediately clears any fresh pending Safe Code launch target.
@@ -321,7 +365,7 @@ struct CallVerifyStore {
   @discardableResult
   func removeVault(_ vaultId: String) -> (removed: Bool, ok: Bool) {
     let fm = FileManager.default
-    let hasAny = [copyURL, indexURL, revealURL].contains { fm.fileExists(atPath: $0.path) }
+    let hasAny = fm.fileExists(atPath: folder.path)
     if !hasAny { return (false, true) }
     if let index = readIndex(), !index.vaultId.isEmpty, index.vaultId != vaultId {
       return (false, true)
@@ -329,19 +373,22 @@ struct CallVerifyStore {
     return (true, removeAll())
   }
 
-  /// Removes all Call Verify files and Keychain key, returning true only if
-  /// every file is gone and Keychain deletion succeeded.
+  /// Removes the entire Call Verify directory (including wordlist and launch token)
+  /// and Keychain key, returning true only if every artifact is gone and Keychain
+  /// deletion succeeded.
   @discardableResult
   func removeAll() -> Bool {
     let fm = FileManager.default
-    let targets = [copyURL, indexURL, revealURL, pendingLaunchURL]
-    for url in targets {
-      if fm.fileExists(atPath: url.path) {
-        try? fm.removeItem(at: url)
-      }
+    if fm.fileExists(atPath: folder.path) {
+      try? fm.removeItem(at: folder)
     }
+    Self.wordlistLock.lock()
+    Self.cachedWordlistPath = nil
+    Self.cachedWordlist = []
+    Self.wordlistLock.unlock()
+
     let keyDeleted = Self.deleteKey()
-    let filesGone = targets.allSatisfy { !fm.fileExists(atPath: $0.path) }
-    return keyDeleted && filesGone
+    let folderGone = !fm.fileExists(atPath: folder.path)
+    return keyDeleted && folderGone
   }
 }
