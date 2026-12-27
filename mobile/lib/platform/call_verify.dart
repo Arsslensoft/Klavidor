@@ -68,11 +68,11 @@ Future<bool> removeCallVerifyVaultReliably(
   try {
     await platform.removeVault(vaultId);
     clearCallVerifyRemoval(store, vaultId);
-    onDone?.call();
-    return true;
   } catch (_) {
     return false;
   }
+  onDone?.call();
+  return true;
 }
 
 /// Native status of Call Verify widget support on this device.
@@ -253,7 +253,9 @@ class CallVerifySyncRevision extends Notifier<int> {
   @override
   int build() => 0;
 
-  void bump() => state = state + 1;
+  void bump() {
+    if (ref.mounted) state = state + 1;
+  }
 }
 
 final callVerifySyncRevisionProvider = NotifierProvider<CallVerifySyncRevision, int>(CallVerifySyncRevision.new);

@@ -101,15 +101,11 @@ class _CallVerifySettingsSheet extends ConsumerWidget {
                             if (!on) {
                               final platform = ref.read(callVerifyPlatformProvider);
                               final store = ref.read(keyValueStoreProvider);
+                              final revision = ref.read(callVerifySyncRevisionProvider.notifier);
                               final toasts = ref.read(toastsProvider.notifier);
                               final errorMsg = context.t('callVerify.removeFailed');
                               unawaited(
-                                removeCallVerifyVaultReliably(
-                                  platform,
-                                  store,
-                                  vault.id,
-                                  onDone: () => ref.read(callVerifySyncRevisionProvider.notifier).bump(),
-                                ).then((ok) {
+                                removeCallVerifyVaultReliably(platform, store, vault.id, onDone: revision.bump).then((ok) {
                                   if (!ok) toasts.show(errorMsg, severity: ToastSeverity.error);
                                 }),
                               );

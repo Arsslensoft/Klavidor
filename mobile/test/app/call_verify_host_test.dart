@@ -213,4 +213,22 @@ void main() {
 
     expect(app.container.read(pendingCallVerifyCodeProvider.notifier).take(), isNull);
   });
+
+  testWidgets('removeCallVerifyVaultReliably keeps revision bump safe after container disposal and isolates onDone errors', (tester) async {
+    await setUpApp(tester);
+    await app.unlock(tester, 'pw');
+    final revision = app.container.read(callVerifySyncRevisionProvider.notifier);
+
+    // onDone throwing must not be misreported as native removal failure.
+    await expectLater(
+      removeCallVerifyVaultReliably(app.callVerify, app.store, mainVault, onDone: () => throw StateError('disposed')),
+      throwsStateError,
+    );
+    expect(pendingCallVerifyRemovals(app.store), isEmpty);
+
+    // Capturing the notifier before async completion remains safe even if bumped after disposal.
+    final ok = await removeCallVerifyVaultReliably(app.callVerify, app.store, mainVault, onDone: revision.bump);
+    expect(ok, isTrue);
+    expect(app.container.read(callVerifySyncRevisionProvider), greaterThan(0));
+  });
 }
