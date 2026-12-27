@@ -33,6 +33,7 @@
 			<array>
 				<string>otpauth</string>
 				<string>otpauth-migration</string>
+				<string>klavidor</string>
 			</array>
 		</dict>
 	</array>

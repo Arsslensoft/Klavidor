@@ -8,6 +8,7 @@ class SceneDelegate: FlutterSceneDelegate {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     connectionOptions.urlContexts.forEach { SetupLinks.shared.arrived($0.url) }
     connectionOptions.urlContexts.forEach { SharedItemsChannel.shared.arrived($0.url) }
+    connectionOptions.urlContexts.forEach { CallVerifyChannel.shared.handleURL($0.url) }
     connectionOptions.userActivities.forEach { CredentialExchangeChannel.shared.arrived($0) }
   }
 
@@ -16,6 +17,7 @@ class SceneDelegate: FlutterSceneDelegate {
     super.scene(scene, openURLContexts: URLContexts)
     URLContexts.forEach { SetupLinks.shared.arrived($0.url) }
     URLContexts.forEach { SharedItemsChannel.shared.arrived($0.url) }
+    URLContexts.forEach { CallVerifyChannel.shared.handleURL($0.url) }
   }
 
   /// Another app's export, on iOS 26 and later, while the app runs: the system continues the activity that holds
