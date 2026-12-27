@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app_shell.dart';
 import 'app/autofill_host.dart';
-import 'app/call_verify_host.dart';
 import 'features/accounts/accounts_page.dart';
 import 'features/generator/generator_page.dart';
 import 'features/lock/lock_screen.dart';
@@ -71,9 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state, child) => NoTransitionPage<void>(
           key: state.pageKey,
           child: AutofillHost(
-            child: CallVerifyHost(
-              child: AppShell(location: state.matchedLocation, child: child),
-            ),
+            child: AppShell(location: state.matchedLocation, child: child),
           ),
         ),
         routes: [

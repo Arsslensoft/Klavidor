@@ -35,7 +35,7 @@ enum QrItemKind {
     keys => exportable.keys.length,
     passkeys => hidden.withoutHiddenKeys(exportable.passkeys).length,
     QrItemKind.contacts => contacts.length,
-    safeCodes => exportable.safeCodes.length,
+    safeCodes => hidden.withoutHiddenSafeCodes(exportable.safeCodes).length,
   };
 }
 
@@ -63,5 +63,5 @@ QrItems qrItemsOf(ExportableVault exportable, List<Contact> contacts, HiddenPass
   keys: exportable.keys,
   passkeys: hidden.withoutHiddenKeys(exportable.passkeys),
   contacts: contacts,
-  safeCodes: exportable.safeCodes,
+  safeCodes: hidden.withoutHiddenSafeCodes(exportable.safeCodes),
 );

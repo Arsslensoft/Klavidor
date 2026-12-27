@@ -25,6 +25,7 @@ import '../features/duplicates/dedup_store.dart' show DedupStore;
 import '../features/duplicates/duplicate_merge.dart';
 import '../features/duplicates/duplicate_rules.dart' show contactTagInput;
 import '../features/duplicates/follow_ids.dart';
+import '../features/export/space_export.dart';
 import '../features/keys/key_bridge.dart' show combinedPgpKey, grownPgpKey, keyIdentity;
 import '../features/keys/key_reminders.dart';
 import '../features/links/link_account.dart';
@@ -1631,11 +1632,14 @@ class VaultController extends Notifier<VaultState> {
       _updateItem(_safeCodes, code, from: from, opened: opened, collection: collection);
 
   /// Replaces a Safe Code's shared secret immediately and records [SafeCode.rotatedAt].
-  Future<bool> rotateSafeCode(SafeCode code, String newSecret) => _updateItem(
-    _safeCodes,
-    code.copyWith(secret: newSecret, rotatedAt: _now),
-    from: code,
-  );
+  Future<bool> rotateSafeCode(SafeCode code, String newSecret) {
+    if (ref.read(hiddenPasswordsProvider).hides(code)) return Future.value(false);
+    return _updateItem(
+      _safeCodes,
+      code.copyWith(secret: newSecret, rotatedAt: _now),
+      from: code,
+    );
+  }
 
   /// Moves a Safe Code to the Trash, with Undo in the toast for a few seconds.
   Future<void> deleteSafeCode(SafeCode code) => _trashItem(_safeCodes, code);
@@ -2363,6 +2367,15 @@ class VaultController extends Notifier<VaultState> {
     }
     // Both ends of a move between spaces: leaving one and entering another are each a write
     if (_refusesWrite(updated, pick: collection) || _refusesWrite(before)) return false;
+    // A Safe Code cannot leave a space whose policy forbids export, is unverified, or hides secrets.
+    if (before is SafeCode && (before.spaceId ?? '').isNotEmpty && (updated.spaceId ?? '') != (before.spaceId ?? '')) {
+      final hidden = ref.read(hiddenPasswordsProvider);
+      final exportRule = ref.read(spaceExportRuleProvider);
+      if (hidden.hides(before) || exportRule.forbids(before.spaceId) || exportRule.unknown(before.spaceId)) {
+        _toast('safeCodes.move.blocked', const {}, ToastSeverity.error);
+        return false;
+      }
+    }
     if (from != null) updated = rebasedEdit(original: from, opened: opened ?? from, edited: updated, current: before);
     // Another device may have moved the item to the Trash while the person had it open: saved in there, what they typed would
     // be seen by nobody and purged with it. A restored version is left where it is, the Trash's own page restores those

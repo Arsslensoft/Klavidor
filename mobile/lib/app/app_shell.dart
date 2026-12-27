@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/toasts.dart';
 import '../features/accounts/add_account_sheet.dart';
 import '../features/export/android_export.dart';
 import '../features/export/credential_export_sheet.dart';
+import '../features/export/space_export.dart';
 import '../features/import/credential_exchange.dart';
 import '../features/import/import_sheet.dart';
 import '../features/keys/key_reminders.dart';
@@ -22,6 +24,7 @@ import '../features/security/security_report.dart';
 import '../features/sends/received_send_sheet.dart';
 import '../features/settings/prefs.dart';
 import '../features/share/share_flow.dart';
+import '../features/spaces/hidden_passwords.dart';
 import '../features/vault/add_to_vault_sheet.dart';
 import '../features/vault/shown_filter.dart';
 import '../i18n/messages.dart';
@@ -108,6 +111,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (pending == null) return;
         if (parseSafeCodeUri(pending) case final safeCode?) {
           unawaited(showSafeCodeEditSheet(context, imported: safeCode));
+        } else if (isSafeCodeLinkCandidate(pending)) {
+          ref.read(toastsProvider.notifier).show(context.t('safeCodes.import.invalidLink'), severity: ToastSeverity.error);
         } else {
           unawaited(showAddAccountSheet(context, link: pending));
         }
@@ -119,13 +124,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final pending = mounted ? ref.read(pendingCallVerifyCodeProvider.notifier).take() : null;
         if (pending == null) return;
-        final vaultState = ref.read(vaultControllerProvider);
-        if (vaultState.vault.hidden || !ref.read(prefsProvider).callVerify) return;
-        final codes = vaultState.safeCodes;
-        if (codes.isEmpty) return;
-        final match = pending == '__any__' ? codes.first : codes.where((c) => c.id == pending).firstOrNull;
-        if (match == null) return;
-        unawaited(showSafeCodeSheet(context, match));
+        unawaited(_openCallVerifyFromLaunch(pending));
       });
     }, fireImmediately: true);
     // A Send link another app shared: it opens the Send, with no account (plan add-sends, design 9).
@@ -249,6 +248,27 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCallVerifyFromLaunch(String pending) async {
+    final vaultState = ref.read(vaultControllerProvider);
+    final session = vaultState.session;
+    if (session == null || vaultState.vault.hidden || !ref.read(prefsProvider).callVerify) return;
+    final status = await ref.read(callVerifyPlatformProvider).status();
+    if (!mounted) return;
+    final current = ref.read(vaultControllerProvider);
+    if (!identical(current.session, session) || current.vault.hidden || !ref.read(prefsProvider).callVerify) return;
+    if (status.activeVaultId != null && status.activeVaultId != current.vault.id) return;
+    final hidden = ref.read(hiddenPasswordsProvider);
+    final exportRule = ref.read(spaceExportRuleProvider);
+    final eligible = [
+      for (final c in current.safeCodes)
+        if (!hidden.hides(c) && !exportRule.forbids(c.spaceId) && !exportRule.unknown(c.spaceId)) c,
+    ];
+    if (eligible.isEmpty) return;
+    final match = pending == '__any__' ? eligible.first : eligible.where((c) => c.id == pending).firstOrNull;
+    if (match == null) return;
+    unawaited(showSafeCodeSheet(context, match));
   }
 
   @override

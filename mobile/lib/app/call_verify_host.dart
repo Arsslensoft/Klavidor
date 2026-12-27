@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart';
 import '../features/export/space_export.dart';
 import '../features/safe_codes/call_verify_copy.dart';
 import '../features/settings/prefs.dart';
@@ -16,13 +17,15 @@ import '../vault/vault_controller.dart';
 /// Keeps the phone's isolated Call Verify widget copy (`call_verify.copy`) in
 /// step with the active non-hidden vault's eligible Safe Codes and settings.
 ///
-/// Mirrors [AutofillHost]:
-/// - Writes only while the vault is unlocked and opted in (`prefs.callVerify`).
+/// Mounted at the root app scope (above [ShellRoute]) so it survives vault lock:
+/// - Always drains persistent pending removal markers ([keyPendingCallVerifyRemovals])
+///   even while locked or on cold start.
+/// - Writes only while a non-hidden vault is unlocked and opted in (`prefs.callVerify`).
 /// - Strictly excludes hidden vaults and Safe Codes in Shared Spaces whose
 ///   policy forbids export, hides secrets, or is unverified (fail-closed).
 /// - Short-circuits via [_madeOf] so unrelated vault/pref edits never rebuild.
-/// - Stores only a SHA-256 digest in [_lastDigest] (never plaintext secrets)
-///   and clears cached state when the vault locks.
+/// - Re-verifies session & vault identity after every `await` and clears cached
+///   digests on lock so no secret-derived state lingers.
 class CallVerifyHost extends ConsumerStatefulWidget {
   const CallVerifyHost({super.key, required this.child});
 
@@ -67,10 +70,33 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
     return true;
   }
 
+  Future<void> _drainPendingRemovals() async {
+    if (!mounted) return;
+    final store = ref.read(keyValueStoreProvider);
+    final pending = pendingCallVerifyRemovals(store);
+    if (pending.isEmpty) return;
+    final platform = ref.read(callVerifyPlatformProvider);
+    for (final vaultId in pending) {
+      if (!mounted) return;
+      await removeCallVerifyVaultReliably(
+        platform,
+        store,
+        vaultId,
+        onDone: () {
+          if (mounted) ref.read(callVerifySyncRevisionProvider.notifier).bump();
+        },
+      );
+    }
+  }
+
   Future<void> _sync() async {
     if (!mounted) return;
+    await _drainPendingRemovals();
+    if (!mounted) return;
+
     final state = ref.read(vaultControllerProvider);
-    if (state.session == null) {
+    final session = state.session;
+    if (session == null) {
       // Clear cached state on lock so nothing lingers in memory.
       _lastDigest = null;
       _madeOf = null;
@@ -95,19 +121,30 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
     if (_sameInputs(inputs)) return;
 
     final platform = ref.read(callVerifyPlatformProvider);
+    final store = ref.read(keyValueStoreProvider);
 
-    // Hidden vaults never publish to the widget; disabling removes this vault's copy.
+    // Hidden vaults never publish to the widget; disabling removes this vault's copy reliably.
     if (vault.hidden || !prefs.callVerify) {
       final offDigest = 'off:${vault.id}';
       if (_lastDigest == offDigest) {
         _madeOf = inputs;
         return;
       }
-      await platform.removeVault(vault.id);
+      final removed = await removeCallVerifyVaultReliably(
+        platform,
+        store,
+        vault.id,
+        onDone: () {
+          if (mounted) ref.read(callVerifySyncRevisionProvider.notifier).bump();
+        },
+      );
       if (!mounted) return;
-      _lastDigest = offDigest;
-      _madeOf = inputs;
-      ref.read(callVerifySyncRevisionProvider.notifier).bump();
+      final nowState = ref.read(vaultControllerProvider);
+      if (!identical(nowState.session, session) || nowState.vault.id != vault.id) return;
+      if (removed) {
+        _lastDigest = offDigest;
+        _madeOf = inputs;
+      }
       return;
     }
 
@@ -125,6 +162,8 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
       _madeOf = inputs;
       return;
     }
+    // Clear any stale removal marker for this vault since it is explicitly opted in now.
+    clearCallVerifyRemoval(store, vault.id);
     final written = await platform.write(
       vaultId: vault.id,
       vaultName: vaultName,
@@ -133,6 +172,8 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
       instantReveal: prefs.callVerifyInstant,
     );
     if (!mounted) return;
+    final nowState = ref.read(vaultControllerProvider);
+    if (!identical(nowState.session, session) || nowState.vault.id != vault.id) return;
     if (written) {
       _lastDigest = digest;
       _madeOf = inputs;

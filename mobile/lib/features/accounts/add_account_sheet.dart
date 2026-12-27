@@ -106,6 +106,14 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
       if (root.mounted) unawaited(showSafeCodeEditSheet(root, imported: safeCode));
       return;
     }
+    if (isSafeCodeLinkCandidate(data)) {
+      setState(() {
+        _scanned = null;
+        _migration = null;
+        _scanError = context.t('safeCodes.import.invalidLink');
+      });
+      return;
+    }
     if (_migrationLink.hasMatch(data)) {
       final result = parseGoogleMigration(data);
       setState(() {

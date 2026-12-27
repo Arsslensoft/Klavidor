@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../platform/call_verify.dart';
 import '../../ui/ui.dart';
@@ -89,10 +91,29 @@ class _CallVerifySettingsSheet extends ConsumerWidget {
                         control: Switch(
                           value: prefs.callVerify,
                           onChanged: (on) {
-                            if (on) _clearOtherVaults(ref, vault.id);
+                            if (on) {
+                              _clearOtherVaults(ref, vault.id);
+                              clearCallVerifyRemoval(ref.read(keyValueStoreProvider), vault.id);
+                            }
                             prefsNotifier.update(
                               (cur) => cur.copyWith(callVerify: on, callVerifyInstant: on ? cur.callVerifyInstant : false),
                             );
+                            if (!on) {
+                              final platform = ref.read(callVerifyPlatformProvider);
+                              final store = ref.read(keyValueStoreProvider);
+                              final toasts = ref.read(toastsProvider.notifier);
+                              final errorMsg = context.t('callVerify.removeFailed');
+                              unawaited(
+                                removeCallVerifyVaultReliably(
+                                  platform,
+                                  store,
+                                  vault.id,
+                                  onDone: () => ref.read(callVerifySyncRevisionProvider.notifier).bump(),
+                                ).then((ok) {
+                                  if (!ok) toasts.show(errorMsg, severity: ToastSeverity.error);
+                                }),
+                              );
+                            }
                           },
                         ),
                       ),

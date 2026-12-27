@@ -189,13 +189,15 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
                 if (readOnly)
                   const SpaceReadOnlyNotice()
                 else ...[
-                  OutlinedButton.icon(
-                    style: largeButtonStyle,
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: () => unawaited(_rotate(code)),
-                    label: Text(context.t('safeCodes.rotate')),
-                  ),
-                  const SizedBox(height: 8),
+                  if (!secretHidden) ...[
+                    OutlinedButton.icon(
+                      style: largeButtonStyle,
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: () => unawaited(_rotate(code)),
+                      label: Text(context.t('safeCodes.rotate')),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   OutlinedButton(
                     style: largeButtonStyle,
                     onPressed: () => unawaited(showSafeCodeEditSheet(context, safeCode: code)),
@@ -239,8 +241,8 @@ class _LiveSafeCodeCardState extends ConsumerState<_LiveSafeCodeCard> {
   Timer? _ticker;
   int _nowSec = 0;
 
-  // Cached HMAC outputs for the active (secret, period, counter, wordlistLen, showPrev) tuple.
-  String? _cacheKey;
+  // Non-secret cache key for active HMAC outputs (never duplicates plaintext secret on the heap).
+  (String, int?, int?, int, int, int, bool)? _cacheKey;
   SafeCodeSnapshot? _cached;
 
   @override
@@ -264,7 +266,7 @@ class _LiveSafeCodeCardState extends ConsumerState<_LiveSafeCodeCard> {
     final counter = safeCodeCounter(code.period, _nowSec);
     final showPrev = showPreviousSafeCode(code, _nowSec);
     final remaining = safeCodeSecondsRemaining(code.period, _nowSec);
-    final key = '${code.secret}:${code.period}:$counter:${wordlist.length}:$showPrev';
+    final key = (code.id, code.rotatedAt, code.updatedAt, code.period, counter, wordlist.length, showPrev);
     final hit = _cached;
     if (_cacheKey == key && hit != null) {
       return SafeCodeSnapshot(

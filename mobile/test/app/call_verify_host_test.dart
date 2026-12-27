@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/export/qr_items.dart';
 import 'package:kemlock/features/export/space_export.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/platform/call_verify.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 
 import '../helpers/app_harness.dart';
@@ -148,5 +150,67 @@ void main() {
 
     expect(entryIds(app.callVerify.activeCopy), unorderedEquals(['local', 'allowed']));
     expect(entryIds(app.callVerify.activeIndex), unorderedEquals(['local', 'allowed']));
+  });
+
+  testWidgets('drains persistent pending Call Verify removal markers on launch even while locked', (tester) async {
+    app = TestApp();
+    await app.createVault('pw');
+    app.callVerify.activeVaultId = mainVault;
+    markCallVerifyRemoval(app.store, mainVault);
+
+    await app.pump(tester);
+
+    expect(app.callVerify.calls, contains('remove $mainVault'));
+    expect(app.callVerify.activeVaultId, isNull);
+    expect(pendingCallVerifyRemovals(app.store), isEmpty);
+  });
+
+  testWidgets('excludes hidden-secret Safe Codes from QR transfers and blocks leaving restricted spaces or rotating', (tester) async {
+    final codes = [
+      safeCode('local', name: 'Personal'),
+      safeCode('noexp', name: 'NoExport', spaceId: 'sp-noexp'),
+      safeCode('hidden', name: 'Hidden', spaceId: 'sp-hidden'),
+    ];
+    final rule = SpaceExportRule(blocked: const {'sp-noexp'}, known: const {'sp-noexp', 'sp-hidden'}, isServerSpace: (_) => true);
+    const hidden = HiddenPasswords({}, {'sp-noexp'});
+    await setUpApp(
+      tester,
+      codes: codes,
+      extraOverrides: [
+        spaceExportRuleProvider.overrideWithValue(rule),
+        hiddenPasswordsProvider.overrideWith(() => _FixedHiddenPasswords(hidden)),
+      ],
+    );
+    await app.unlock(tester, 'pw');
+
+    // QR transfer filtering excludes both noExport and hidesSecrets Safe Codes.
+    final exportable = ExportableVault.of(app.state, rule);
+    final qr = qrItemsOf(exportable, app.state.contacts, hidden);
+    expect(qr.safeCodes.map((c) => c.id), ['local']);
+    expect(QrItemKind.safeCodes.countIn(exportable, hidden, app.state.contacts), 1);
+
+    // Moving a Safe Code out of a noExport space to Just me is refused.
+    final noExp = app.state.safeCodes.firstWhere((c) => c.id == 'noexp');
+    final moved = await app.controller.updateSafeCode(noExp.copyWith(spaceId: null), from: noExp);
+    expect(moved, isFalse);
+    expect(app.state.safeCodes.firstWhere((c) => c.id == 'noexp').spaceId, 'sp-noexp');
+
+    // Rotating a Safe Code under hidesSecrets is refused.
+    final hid = app.state.safeCodes.firstWhere((c) => c.id == 'hidden');
+    final rotated = await app.controller.rotateSafeCode(hid, 'MFRGGZDFMZTWQ2LKNNWG23QAAAAAAAAA');
+    expect(rotated, isFalse);
+  });
+
+  testWidgets('PendingCallVerifyCode expires after 60-second TTL', (tester) async {
+    var clock = DateTime.utc(2026, 12, 27, 12, 0, 0);
+    app = TestApp(now: () => clock);
+    await app.createVault('pw');
+    await app.pump(tester);
+
+    app.callVerify.sendLaunchCodeId('sc1');
+    await tester.pump();
+    clock = clock.add(const Duration(seconds: 61));
+
+    expect(app.container.read(pendingCallVerifyCodeProvider.notifier).take(), isNull);
   });
 }

@@ -206,6 +206,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     final logins = ref.read(hiddenPasswordsProvider).withoutHidden(exportable.logins);
     // And a passkey of a space whose grants hide passwords from this member, or that closed its passkeys: the file would carry the key
     final passkeys = ref.read(hiddenPasswordsProvider).withoutHiddenKeys(exportable.passkeys);
+    // And a Safe Code whose secret a space hides from this member: the file would carry its shared secret
+    final safeCodes = ref.read(hiddenPasswordsProvider).withoutHiddenSafeCodes(exportable.safeCodes);
     final store = ref.read(vaultStoreProvider);
     final deriveKey = ref.read(exportDeriveKeyProvider);
     final files = ref.read(fileServiceProvider);
@@ -229,7 +231,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           cards: exportable.cards,
           identities: exportable.identities,
           files: exportable.files,
-          safeCodes: exportable.safeCodes,
+          safeCodes: safeCodes,
           recoveryKey: recoveryKey,
           deriveKey: deriveKey,
           now: now,
@@ -247,7 +249,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           cards: exportable.cards,
           identities: exportable.identities,
           files: exportable.files,
-          safeCodes: exportable.safeCodes,
+          safeCodes: safeCodes,
           now: now,
         );
       }

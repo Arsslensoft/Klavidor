@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -8,51 +9,74 @@ import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../models/safe_code.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
 import '../export/space_export.dart';
 import '../generator/word_list.dart';
 import '../spaces/hidden_passwords.dart';
 import 'safe_code_otp.dart';
-import 'safe_code_sheet.dart' show formatRemainingTime;
 
-/// In-person QR sharing sheet for a [SafeCode]: computes the QR URI once so
-/// `QrImageView` never rebuilds on the 1-second live verification ticker, and
-/// enforces Shared Space export/secret-hiding policies defensively.
+/// Displays the in-person QR code for sharing a [SafeCode] alongside a live
+/// preview of the current words and 6-digit code so both people verify their
+/// screens match immediately.
 Future<void> showSafeCodeShareSheet(BuildContext context, SafeCode safeCode) => showAppBottomSheet<void>(
   context,
   label: context.t('safeCodes.share.title'),
-  builder: (_) => SafeCodeShareSheet(safeCode: safeCode),
+  builder: (_) => SafeCodeShareSheet(safeCodeId: safeCode.id),
 );
 
 class SafeCodeShareSheet extends ConsumerStatefulWidget {
-  const SafeCodeShareSheet({super.key, required this.safeCode});
+  const SafeCodeShareSheet({super.key, required this.safeCodeId});
 
-  final SafeCode safeCode;
+  final String safeCodeId;
 
   @override
   ConsumerState<SafeCodeShareSheet> createState() => _SafeCodeShareSheetState();
 }
 
 class _SafeCodeShareSheetState extends ConsumerState<SafeCodeShareSheet> {
-  late final String? _uri;
+  // Memoize URI only when unblocked, keyed on non-secret metadata so live updates/rotations
+  // refresh immediately and blocked sheets never build or pin the secret URI.
+  (String, int?, int?, int, String, String)? _uriKey;
+  String? _uri;
 
-  @override
-  void initState() {
-    super.initState();
-    String? built;
+  String? _uriFor(SafeCode code) {
+    final key = (code.id, code.rotatedAt, code.updatedAt, code.period, code.name, code.wordlist);
+    if (_uriKey == key) return _uri;
+    _uriKey = key;
     try {
-      built = buildSafeCodeUri(widget.safeCode);
+      _uri = buildSafeCodeUri(code);
     } on FormatException {
-      built = null;
+      _uri = null;
     }
-    _uri = built;
+    return _uri;
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final code = widget.safeCode;
+    final code = ref.watch(vaultControllerProvider.select((s) => s.safeCodes.firstWhereOrNull((c) => c.id == widget.safeCodeId)));
+    if (code == null) {
+      _uriKey = null;
+      _uri = null;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DialogHeading(icon: const Icon(Icons.qr_code_2_rounded), title: context.t('safeCodes.share.title')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: AppAlert(severity: AlertSeverity.warning, child: Text(context.t('safeCodes.missing'))),
+          ),
+        ],
+      );
+    }
     final exportRule = ref.watch(spaceExportRuleProvider);
     final blocked = hidesSecretsOf(ref, code) || exportRule.forbids(code.spaceId) || exportRule.unknown(code.spaceId);
+    final uri = blocked ? null : _uriFor(code);
+    if (blocked) {
+      _uriKey = null;
+      _uri = null;
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -62,28 +86,23 @@ class _SafeCodeShareSheetState extends ConsumerState<SafeCodeShareSheet> {
         Flexible(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-            child: blocked || _uri == null
+            child: blocked || uri == null
                 ? AppAlert(severity: AlertSeverity.warning, child: Text(context.t('safeCodes.share.blocked')))
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        context.t('safeCodes.share.intro', {'name': code.name}),
-                        style: AppType.body2.copyWith(color: p.textSecondary),
-                        textAlign: TextAlign.center,
-                      ),
+                      Text(context.t('safeCodes.share.intro', {'name': code.name}), style: AppType.body2.copyWith(color: p.textSecondary)),
                       const SizedBox(height: 16),
                       Center(
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                           child: QrImageView(
-                            data: _uri,
+                            data: uri,
                             version: QrVersions.auto,
-                            size: 220,
+                            size: 230,
                             backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+                            errorCorrectionLevel: QrErrorCorrectLevel.M,
                           ),
                         ),
                       ),
@@ -105,6 +124,7 @@ class _SafeCodeShareSheetState extends ConsumerState<SafeCodeShareSheet> {
   }
 }
 
+/// Isolated 1-second ticking preview so [QrImageView] never repaints every second.
 class _LiveSharePreview extends ConsumerStatefulWidget {
   const _LiveSharePreview({required this.code});
 
@@ -138,16 +158,14 @@ class _LiveSharePreviewState extends ConsumerState<_LiveSharePreview> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final code = widget.code;
     final wordlist = ref.watch(wordListProvider).value ?? const <String>[];
-    final snapshot = safeCodeSnapshotAt(code, _nowSec, wordlist);
-    final mono = AppType.mono();
+    final snap = safeCodeSnapshotAt(widget.code, _nowSec, wordlist);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: p.paper,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: p.divider),
       ),
       child: Column(
@@ -158,20 +176,16 @@ class _LiveSharePreviewState extends ConsumerState<_LiveSharePreview> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
-          if (snapshot.formattedWords case final words?)
+          if (snap.formattedWords case final words?)
             Text(
               words,
               style: AppType.h3.copyWith(color: p.text, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center,
             ),
           const SizedBox(height: 4),
           Text(
-            snapshot.formattedDigits,
-            style: mono.copyWith(fontSize: 22, fontWeight: FontWeight.w600, color: p.primary),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            context.t('safeCodes.renewsIn', {'time': formatRemainingTime(snapshot.secondsRemaining, period: code.period)}),
-            style: mono.copyWith(fontSize: 12, color: p.textSecondary),
+            snap.formattedDigits,
+            style: AppType.mono().copyWith(fontSize: 20, color: p.primary, fontWeight: FontWeight.w600),
           ),
         ],
       ),

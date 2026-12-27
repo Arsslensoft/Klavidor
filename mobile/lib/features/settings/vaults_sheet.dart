@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart' show StorageWriteError;
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
@@ -92,7 +93,22 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
       if (ref.read(prefsProvider).callVerify || ref.read(prefsProvider).callVerifyInstant) {
         ref.read(prefsProvider.notifier).update((p) => p.copyWith(callVerify: false, callVerifyInstant: false));
       }
-      unawaited(ref.read(callVerifyPlatformProvider).removeVault(current.id).catchError((Object _) {}));
+      final platform = ref.read(callVerifyPlatformProvider);
+      final store = ref.read(keyValueStoreProvider);
+      final toasts = ref.read(toastsProvider.notifier);
+      final errorMsg = context.t('callVerify.removeFailed');
+      unawaited(
+        removeCallVerifyVaultReliably(
+          platform,
+          store,
+          current.id,
+          onDone: () {
+            if (mounted) ref.read(callVerifySyncRevisionProvider.notifier).bump();
+          },
+        ).then((ok) {
+          if (!ok) toasts.show(errorMsg, severity: ToastSeverity.error);
+        }),
+      );
     }
     ref.read(vaultRegistryProvider).setListed(current.id, listed);
     ref.read(vaultControllerProvider.notifier).vaultChanged();

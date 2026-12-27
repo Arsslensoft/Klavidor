@@ -1,7 +1,79 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/providers.dart';
+import '../core/storage/key_value_store.dart';
+import '../vault/vault_controller.dart';
+
+/// Persistent list of vault IDs whose Call Verify copy removal is pending or
+/// previously failed, retried on startup even while the vault is locked.
+/// The `::` keeps the key out of any vault's own keys.
+const keyPendingCallVerifyRemovals = 'backmycodes_callverify::pending_removals';
+
+/// Maximum age of an incoming Call Verify widget / Control Center / URL launch
+/// request before it expires so stale external triggers never pop up on a later unlock.
+const callVerifyLaunchTtl = Duration(seconds: 60);
+
+/// Returns vault IDs awaiting Call Verify copy removal.
+Set<String> pendingCallVerifyRemovals(KeyValueStore store) {
+  final raw = store.getItem(keyPendingCallVerifyRemovals);
+  if (raw == null || raw.isEmpty) return const {};
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const {};
+    return {
+      for (final item in decoded)
+        if (item is String && item.isNotEmpty) item,
+    };
+  } on FormatException {
+    return const {};
+  }
+}
+
+void _savePendingRemovals(KeyValueStore store, Set<String> ids) {
+  if (ids.isEmpty) {
+    store.removeItem(keyPendingCallVerifyRemovals);
+  } else {
+    store.setItem(keyPendingCallVerifyRemovals, jsonEncode(ids.toList()..sort()));
+  }
+}
+
+/// Persists [vaultId] as requiring Call Verify removal until native deletion succeeds.
+void markCallVerifyRemoval(KeyValueStore store, String vaultId) {
+  if (vaultId.isEmpty) return;
+  final ids = {...pendingCallVerifyRemovals(store), vaultId};
+  _savePendingRemovals(store, ids);
+}
+
+/// Clears [vaultId] from the pending Call Verify removal list.
+void clearCallVerifyRemoval(KeyValueStore store, String vaultId) {
+  final current = pendingCallVerifyRemovals(store);
+  if (!current.contains(vaultId)) return;
+  _savePendingRemovals(store, {...current}..remove(vaultId));
+}
+
+/// Marks [vaultId] for removal first so a crash, lock, or transient native
+/// failure leaves a retry marker on disk, then invokes `removeVault`. Returns
+/// true when native removal succeeds.
+Future<bool> removeCallVerifyVaultReliably(
+  CallVerifyPlatform platform,
+  KeyValueStore store,
+  String vaultId, {
+  void Function()? onDone,
+}) async {
+  markCallVerifyRemoval(store, vaultId);
+  try {
+    await platform.removeVault(vaultId);
+    clearCallVerifyRemoval(store, vaultId);
+    onDone?.call();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// Native status of Call Verify widget support on this device.
 class CallVerifyStatus {
@@ -186,24 +258,44 @@ class CallVerifySyncRevision extends Notifier<int> {
 
 final callVerifySyncRevisionProvider = NotifierProvider<CallVerifySyncRevision, int>(CallVerifySyncRevision.new);
 
-/// Pending Safe Code id requested from a widget or Control Center control.
+/// Pending Safe Code id requested from a widget or Control Center control,
+/// bounded by [callVerifyLaunchTtl] so stale triggers never fire on a later unlock.
 class PendingCallVerifyCode extends Notifier<String?> {
+  DateTime? _receivedAt;
+
   @override
   String? build() {
     final platform = ref.watch(callVerifyPlatformProvider);
-    final sub = platform.incomingLaunchCodeIds.listen((id) => state = id);
+    final sub = platform.incomingLaunchCodeIds.listen(_receive);
     ref.onDispose(sub.cancel);
+    // Clear any unconsumed launch target when an open vault locks.
+    ref.listen(vaultControllerProvider.select((s) => s.isUnlocked), (was, now) {
+      if (was == true && !now) {
+        _receivedAt = null;
+        state = null;
+      }
+    });
     unawaited(
       platform.initialLaunchCodeId().then((id) {
-        if (id != null) state = id;
+        if (id != null && ref.mounted) _receive(id);
       }),
     );
     return null;
   }
 
+  void _receive(String id) {
+    _receivedAt = ref.read(clockProvider)();
+    state = id;
+  }
+
   String? take() {
     final id = state;
+    final at = _receivedAt;
     state = null;
+    _receivedAt = null;
+    if (id == null || at == null) return null;
+    final age = ref.read(clockProvider)().difference(at);
+    if (age.isNegative || age > callVerifyLaunchTtl) return null;
     return id;
   }
 }

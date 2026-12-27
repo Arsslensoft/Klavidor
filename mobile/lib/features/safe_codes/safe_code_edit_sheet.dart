@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,13 +14,16 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/otp.dart';
 import '../accounts/tag_input.dart';
+import '../export/space_export.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
 import '../generator/word_list.dart';
+import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
+import '../vault/owner_check.dart';
 import 'safe_code_otp.dart';
 import 'safe_code_share_sheet.dart';
 
@@ -104,10 +108,24 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
 
   bool _unsaved() => _collection != null || _snapshotJson(_buildDraft()) != _initialSnapshot;
 
-  SafeCode _buildDraft() {
-    final existing = widget.safeCode;
+  SafeCode? _liveExisting() {
+    final seed = widget.safeCode;
+    if (seed == null) return null;
+    return ref.read(vaultControllerProvider).safeCodes.firstWhereOrNull((c) => c.id == seed.id) ?? seed;
+  }
+
+  bool _spaceLockedFor(SafeCode? live) {
+    if (live == null || (live.spaceId ?? '').isEmpty) return false;
+    final exportRule = ref.read(spaceExportRuleProvider);
+    return ref.read(hiddenPasswordsProvider).hides(live) || exportRule.forbids(live.spaceId) || exportRule.unknown(live.spaceId);
+  }
+
+  SafeCode _buildDraft({SafeCode? live}) {
+    final existing = live ?? _liveExisting();
     final trimmedNote = _note.text.trim();
     final period = _compatMode ? safeCodeCompatibilityPeriod : safeCodeDefaultPeriod;
+    final locked = _spaceLockedFor(existing);
+    final effectiveSpaceId = locked ? existing!.spaceId : _spaceId;
     if (existing != null) {
       return existing.copyWith(
         name: _name.text.trim(),
@@ -115,7 +133,7 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
         wordlist: _wordlist,
         note: trimmedNote.isEmpty ? unset : trimmedNote,
         tags: _tags.isEmpty ? unset : _tags,
-        spaceId: _spaceId ?? unset,
+        spaceId: effectiveSpaceId ?? unset,
         fields: _customFields,
       );
     }
@@ -127,7 +145,7 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
       wordlist: _wordlist,
       note: trimmedNote.isEmpty ? null : trimmedNote,
       tags: _tags.isEmpty ? null : _tags,
-      spaceId: _spaceId,
+      spaceId: effectiveSpaceId,
       addedAt: 0,
       fields: _customFields,
     );
@@ -135,19 +153,27 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
 
   Future<void> _save() async {
     if (_saving || _invalidImportedSecret) return;
-    final draft = _buildDraft();
+    final live = _liveExisting();
+    final spaceLocked = _spaceLockedFor(live);
+    final draft = _buildDraft(live: live);
     if (!draft.isComplete) return;
     setState(() => _saving = true);
     try {
       final vault = ref.read(vaultControllerProvider.notifier);
       final ok = _isEditing
-          ? await vault.updateSafeCode(draft, from: widget.safeCode, opened: _opened, collection: _collection)
+          ? await vault.updateSafeCode(draft, from: live, opened: _opened, collection: spaceLocked ? null : _collection)
           : await vault.addSafeCode(draft, collection: _collection);
       if (!ok || !mounted) return;
       final root = Navigator.of(context, rootNavigator: true).context;
+      final shouldOfferShare = !_isEditing && !_isImported && (_spaceId == null || _spaceId!.isEmpty);
+      var allowShare = shouldOfferShare;
+      if (shouldOfferShare && ref.read(prefsProvider).askBeforeSecret) {
+        allowShare = await ref.read(ownerCheckProvider)(context, ref, context.t('safeCodes.share.revealConfirm'));
+        if (!mounted) return;
+      }
       closeSaved(context);
-      // Right after creating a new Safe Code locally, offer the QR share sheet immediately.
-      if (!_isEditing && !_isImported && (_spaceId == null || _spaceId!.isEmpty) && root.mounted) {
+      // Right after creating a new Safe Code locally, offer the QR share sheet (honoring askBeforeSecret).
+      if (allowShare && root.mounted) {
         unawaited(showSafeCodeShareSheet(root, draft));
       }
     } finally {
@@ -157,7 +183,17 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final draft = _buildDraft();
+    final live = widget.safeCode == null
+        ? null
+        : ref.watch(vaultControllerProvider.select((s) => s.safeCodes.firstWhereOrNull((c) => c.id == widget.safeCode!.id))) ??
+              widget.safeCode;
+    final exportRule = ref.watch(spaceExportRuleProvider);
+    final secretHidden = live != null && hidesSecretsOf(ref, live);
+    final spaceLocked =
+        live != null &&
+        (live.spaceId ?? '').isNotEmpty &&
+        (secretHidden || exportRule.forbids(live.spaceId) || exportRule.unknown(live.spaceId));
+    final draft = _buildDraft(live: live);
     final changed = _unsaved();
     final allTags = {for (final c in ref.watch(vaultControllerProvider.select((s) => s.safeCodes))) ...?c.tags}.toList()..sort();
 
@@ -229,11 +265,11 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
                     kind: KmKind.safeCode,
                     fields: _customFields,
                     onChanged: (next) => setState(() => _customFields = next),
-                    hideSecrets: widget.safeCode != null && hidesSecretsOf(ref, widget.safeCode!),
+                    hideSecrets: secretHidden,
                   ),
-                  if (widget.safeCode == null || !hidesSecretsOf(ref, widget.safeCode!))
+                  if (!spaceLocked)
                     SpacePicker(
-                      entryId: widget.safeCode?.id,
+                      entryId: live?.id,
                       value: _spaceId,
                       picked: _collection,
                       onChanged: (id, picked) => setState(() {

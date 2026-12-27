@@ -175,6 +175,7 @@ Set<String> _itemIds(VaultState vault) => {
   for (final item in vault.allKeys) item.id,
   for (final item in vault.allPasskeys) item.id,
   for (final item in vault.allFiles) item.id,
+  for (final item in vault.allSafeCodes) item.id,
   for (final item in vault.contacts) item.id,
   for (final item in vault.keyAccounts) item.id,
 };
