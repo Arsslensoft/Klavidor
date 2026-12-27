@@ -277,6 +277,7 @@
             android:name=".callverify.CallVerifyConfigureActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:theme="@style/Theme.AppCompat.DayNight">
             <intent-filter>

@@ -1,7 +1,6 @@
 package com.arsslensoft.klavidor.callverify
 
 import android.app.AlarmManager
-import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -9,11 +8,14 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import com.arsslensoft.klavidor.R
+import java.util.Collections
 
 /**
  * Shared Tap-to-Verify widget controller for both Small (2×2) and Medium (4×2)
@@ -26,7 +28,8 @@ import com.arsslensoft.klavidor.R
  * - Opt-in instant reveal mode while unlocked: dispatches to the non-exported
  *   [CallVerifyActionReceiver], decrypts `active.instant.copy` in place,
  *   renders live spoken words + 6-digit code + native `Chronometer` countdown,
- *   and schedules an automatic hide via `AlarmManager.setWindow`.
+ *   schedules a Doze-safe `AlarmManager.setAndAllowWhileIdle` auto-hide, and
+ *   listens for `ACTION_SCREEN_OFF` to clear revealed widgets immediately on lock.
  */
 object CallVerifyWidgets {
     const val ACTION_REVEAL = "com.arsslensoft.klavidor.callverify.ACTION_REVEAL"
@@ -35,14 +38,56 @@ object CallVerifyWidgets {
     const val EXTRA_CODE_ID = "code_id"
     const val EXTRA_IS_MEDIUM = "is_medium"
     private const val AUTO_HIDE_MS = 60_000L
-    private const val AUTO_HIDE_WINDOW_MS = 5_000L
+
+    private val revealedWidgets = Collections.synchronizedSet(HashSet<Int>())
+    private var screenOffReceiver: BroadcastReceiver? = null
+    private val receiverLock = Any()
+
+    private fun registerScreenOffCleaner(context: Context) {
+        val appContext = context.applicationContext
+        synchronized(receiverLock) {
+            if (screenOffReceiver != null) return
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) {
+                    if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                        refreshAll(ctx)
+                    }
+                }
+            }
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                appContext.registerReceiver(receiver, filter)
+            }
+            screenOffReceiver = receiver
+        }
+    }
+
+    private fun unregisterScreenOffCleanerIfIdle(context: Context) {
+        if (revealedWidgets.isNotEmpty()) return
+        val appContext = context.applicationContext
+        synchronized(receiverLock) {
+            if (revealedWidgets.isNotEmpty()) return
+            screenOffReceiver?.let {
+                try {
+                    appContext.unregisterReceiver(it)
+                } catch (_: Exception) {
+                    // Already unregistered
+                }
+                screenOffReceiver = null
+            }
+        }
+    }
 
     fun refreshAll(context: Context) {
+        revealedWidgets.clear()
         val manager = AppWidgetManager.getInstance(context)
         val smallIds = manager.getAppWidgetIds(ComponentName(context, CallVerifySmallWidgetProvider::class.java))
         for (id in smallIds) updateHidden(context, manager, id, isMedium = false)
         val mediumIds = manager.getAppWidgetIds(ComponentName(context, CallVerifyMediumWidgetProvider::class.java))
         for (id in mediumIds) updateHidden(context, manager, id, isMedium = true)
+        unregisterScreenOffCleanerIfIdle(context)
     }
 
     fun updateHidden(
@@ -52,7 +97,9 @@ object CallVerifyWidgets {
         isMedium: Boolean,
         forceAuthTap: Boolean = false,
     ) {
+        revealedWidgets.remove(widgetId)
         cancelAutoHide(context, widgetId, isMedium)
+        unregisterScreenOffCleanerIfIdle(context)
         val index = CallVerifyStore.readIndex(context)
         val config = CallVerifyStore.readWidgetConfig(context, widgetId)
         val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
@@ -117,8 +164,7 @@ object CallVerifyWidgets {
     fun handleReveal(context: Context, widgetId: Int, codeId: String?, isMedium: Boolean) {
         val manager = AppWidgetManager.getInstance(context)
         val index = CallVerifyStore.readIndex(context)
-        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (index == null || !index.instantReveal || km?.isKeyguardLocked == true) {
+        if (index == null || !index.instantReveal || CallVerifyStore.isDeviceLocked(context)) {
             // Never call startActivity from a BroadcastReceiver (Android 10+ BAL restriction):
             // switch the widget click action to launch CallVerifyRevealActivity directly instead.
             updateHidden(context, manager, widgetId, isMedium, forceAuthTap = true)
@@ -167,6 +213,8 @@ object CallVerifyWidgets {
             views.setOnClickPendingIntent(R.id.widget_root, hidePendingIntent(context, widgetId, isMedium))
 
             manager.updateAppWidget(widgetId, views)
+            revealedWidgets.add(widgetId)
+            registerScreenOffCleaner(context)
             scheduleAutoHide(context, widgetId, isMedium, minOf(AUTO_HIDE_MS, snap.secondsRemaining * 1000L))
         } finally {
             for (s in secrets) s.wipe()
@@ -239,15 +287,14 @@ object CallVerifyWidgets {
     private fun scheduleAutoHide(context: Context, widgetId: Int, isMedium: Boolean, delayMs: Long) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val triggerAt = SystemClock.elapsedRealtime() + delayMs.coerceAtLeast(1_000L)
-        am.setWindow(
+        am.setAndAllowWhileIdle(
             AlarmManager.ELAPSED_REALTIME_WAKEUP,
             triggerAt,
-            AUTO_HIDE_WINDOW_MS,
             hidePendingIntent(context, widgetId, isMedium),
         )
     }
 
-    private fun cancelAutoHide(context: Context, widgetId: Int, isMedium: Boolean) {
+    fun cancelAutoHide(context: Context, widgetId: Int, isMedium: Boolean) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         am.cancel(hidePendingIntent(context, widgetId, isMedium))
     }
@@ -283,7 +330,14 @@ abstract class CallVerifyWidgetBase(private val isMedium: Boolean) : AppWidgetPr
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        CallVerifyStore.deleteWidgetConfigs(context, appWidgetIds)
+        // Ignore forged ACTION_APPWIDGET_DELETED broadcasts naming still-active widgets.
+        val active = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, javaClass)).toHashSet()
+        val genuinelyDeleted = appWidgetIds.filter { it !in active }.toIntArray()
+        if (genuinelyDeleted.isEmpty()) return
+        for (id in genuinelyDeleted) {
+            CallVerifyWidgets.cancelAutoHide(context, id, isMedium)
+        }
+        CallVerifyStore.deleteWidgetConfigs(context, genuinelyDeleted)
     }
 }
 

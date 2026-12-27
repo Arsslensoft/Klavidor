@@ -39,8 +39,18 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
             return
         }
 
+        if (CallVerifyStore.isDeviceLocked(this)) {
+            finish()
+            return
+        }
+
         val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)
-        val providerClass = info?.provider?.className
+        val provider = info?.provider
+        if (provider == null || provider.packageName != packageName) {
+            finish()
+            return
+        }
+        val providerClass = provider.className
         if (providerClass != CallVerifySmallWidgetProvider::class.java.name &&
             providerClass != CallVerifyMediumWidgetProvider::class.java.name
         ) {

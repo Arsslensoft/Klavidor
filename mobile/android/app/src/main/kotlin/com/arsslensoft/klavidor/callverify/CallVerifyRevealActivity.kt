@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -22,17 +23,17 @@ import com.arsslensoft.klavidor.ObscuredTouches
 import com.arsslensoft.klavidor.R
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import javax.crypto.Cipher
 
 /**
  * Lightweight transparent native reveal sheet opened by the Call Verify
  * Home Screen widgets or Quick Settings tile.
  *
  * Enforces `FLAG_SECURE` and `HIDE_OVERLAY_WINDOWS` (via [ObscuredTouches]),
- * authenticates via strong biometrics or device PIN/passcode (supporting older
- * phones without strong biometrics, with decryption bound to Android Keystore
- * user authentication), displays oversized spoken words + 6-digit TOTP with a
- * live countdown and 45s rollover grace hint, and auto-closes after 60 seconds
- * or on backgrounding once revealed.
+ * binds strong-biometric decryption per operation via `BiometricPrompt.CryptoObject`
+ * (falling back to device PIN/passcode via `KEY_ALIAS_CRED` when needed),
+ * uses monotonic `SystemClock.elapsedRealtime()` for the 60-second auto-hide,
+ * and wipes immediately on `onPause()` / `onStop()` once revealed.
  */
 class CallVerifyRevealActivity : AppCompatActivity() {
 
@@ -41,9 +42,19 @@ class CallVerifyRevealActivity : AppCompatActivity() {
     private var secrets: List<CallVerifyStore.SecretEntry> = emptyList()
     private var selectedId: String? = null
     private var wordlist: List<String> = emptyList()
-    private var revealedAtMs: Long = 0L
+    private var revealedAtElapsedMs: Long = 0L
     private var authenticating = false
     private var pendingAllowInstantFallback = false
+
+    private lateinit var titleView: TextView
+    private lateinit var wordsView: TextView
+    private lateinit var digitsView: TextView
+    private lateinit var countdownView: TextView
+    private lateinit var previousView: TextView
+    private lateinit var progressView: ProgressBar
+    private lateinit var chipsContainer: LinearLayout
+    private lateinit var emptyView: TextView
+    private lateinit var contentContainer: View
 
     private val confirmCredentialLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -56,20 +67,10 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         }
     }
 
-    private lateinit var titleView: TextView
-    private lateinit var wordsView: TextView
-    private lateinit var digitsView: TextView
-    private lateinit var countdownView: TextView
-    private lateinit var previousView: TextView
-    private lateinit var progressView: ProgressBar
-    private lateinit var chipsContainer: LinearLayout
-    private lateinit var emptyView: TextView
-    private lateinit var contentContainer: View
-
     private val ticker = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
-            if (System.currentTimeMillis() - revealedAtMs >= AUTO_HIDE_MS) {
+            if (SystemClock.elapsedRealtime() - revealedAtElapsedMs >= AUTO_HIDE_MS) {
                 finishAndWipe()
                 return
             }
@@ -105,16 +106,11 @@ class CallVerifyRevealActivity : AppCompatActivity() {
             return
         }
 
-        if (index.instantReveal && !isDeviceLocked()) {
+        if (index.instantReveal && !CallVerifyStore.isDeviceLocked(this)) {
             unlockAndReveal(allowInstant = true)
         } else {
             authenticate(allowInstantFallback = index.instantReveal)
         }
-    }
-
-    private fun isDeviceLocked(): Boolean {
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        return km?.isKeyguardLocked == true
     }
 
     private fun authenticate(allowInstantFallback: Boolean) {
@@ -122,78 +118,45 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         val bm = BiometricManager.from(this)
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val hasDeviceCred = km?.isDeviceSecure == true
+        val hasStrongBio = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            if (bm.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-                if (allowInstantFallback) {
+        // Prepare CryptoObject cipher off the main thread so strong biometrics are bound per operation.
+        worker.execute {
+            val bioCipher = if (hasStrongBio && !allowInstantFallback) CallVerifyStore.prepareBioDecrypter(applicationContext) else null
+            val hasCred = hasDeviceCred && (allowInstantFallback || CallVerifyStore.hasCredFallback(applicationContext))
+            handler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (bioCipher != null) {
+                    promptStrongBiometric(bioCipher, canFallbackToPin = hasCred, km = km)
+                } else if (hasCred) {
+                    promptDeviceCredential(km)
+                } else if (allowInstantFallback) {
                     unlockAndReveal(allowInstant = true)
                 } else {
                     showEmpty(getString(R.string.call_verify_no_lock))
                 }
-                return
             }
-            val prompt = BiometricPrompt(
-                this,
-                ContextCompat.getMainExecutor(this),
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        authenticating = false
-                        if (!isFinishing && !isDestroyed) {
-                            unlockAndReveal(allowInstant = allowInstantFallback)
-                        }
-                    }
+        }
+    }
 
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        authenticating = false
-                        finishAndWipe()
-                    }
-                },
-            )
-            val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.call_verify_prompt_title))
-                .setSubtitle(getString(R.string.call_verify_prompt_subtitle))
-                .setAllowedAuthenticators(authenticators)
-                .build()
-            authenticating = true
-            try {
-                prompt.authenticate(info)
-            } catch (_: Exception) {
-                authenticating = false
-                finishAndWipe()
-            }
-            return
-        }
-
-        // API 24–29: never accept BIOMETRIC_WEAK (Class 2 face unlock cannot open the Keystore auth
-        // validity window). Require BIOMETRIC_STRONG or fall back directly to ConfirmDeviceCredential.
-        val hasStrongBio = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-        if (!hasStrongBio && !hasDeviceCred) {
-            if (allowInstantFallback) {
-                unlockAndReveal(allowInstant = true)
-            } else {
-                showEmpty(getString(R.string.call_verify_no_lock))
-            }
-            return
-        }
-        if (!hasStrongBio) {
-            launchDeviceCredentialConfirm(km)
-            return
-        }
+    private fun promptStrongBiometric(cipher: Cipher, canFallbackToPin: Boolean, km: KeyguardManager?) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     authenticating = false
-                    if (!isFinishing && !isDestroyed) {
-                        unlockAndReveal(allowInstant = allowInstantFallback)
+                    val authorized = result.cryptoObject?.cipher
+                    if (authorized != null && !isFinishing && !isDestroyed) {
+                        unlockAndReveal(allowInstant = false, authorizedBioCipher = authorized)
+                    } else {
+                        finishAndWipe()
                     }
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON && hasDeviceCred) {
-                        launchDeviceCredentialConfirm(km)
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON && canFallbackToPin) {
+                        promptDeviceCredential(km)
                     } else {
                         authenticating = false
                         finishAndWipe()
@@ -206,19 +169,52 @@ class CallVerifyRevealActivity : AppCompatActivity() {
             .setSubtitle(getString(R.string.call_verify_prompt_subtitle))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setNegativeButtonText(
-                getString(if (hasDeviceCred) R.string.call_verify_use_pin else R.string.call_verify_close),
+                getString(if (canFallbackToPin) R.string.call_verify_use_pin else R.string.call_verify_close),
             )
             .build()
         authenticating = true
         try {
-            prompt.authenticate(info)
+            prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
         } catch (_: Exception) {
             authenticating = false
-            finishAndWipe()
+            if (canFallbackToPin) promptDeviceCredential(km) else finishAndWipe()
         }
     }
 
-    private fun launchDeviceCredentialConfirm(km: KeyguardManager?) {
+    private fun promptDeviceCredential(km: KeyguardManager?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val prompt = BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        authenticating = false
+                        if (!isFinishing && !isDestroyed) {
+                            unlockAndReveal(allowInstant = pendingAllowInstantFallback)
+                        }
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        authenticating = false
+                        finishAndWipe()
+                    }
+                },
+            )
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.call_verify_prompt_title))
+                .setSubtitle(getString(R.string.call_verify_prompt_subtitle))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+            authenticating = true
+            try {
+                prompt.authenticate(info)
+            } catch (_: Exception) {
+                authenticating = false
+                finishAndWipe()
+            }
+            return
+        }
+
         @Suppress("DEPRECATION")
         val confirmIntent = km?.createConfirmDeviceCredentialIntent(
             getString(R.string.call_verify_prompt_title),
@@ -238,9 +234,13 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         }
     }
 
-    private fun unlockAndReveal(allowInstant: Boolean) {
+    private fun unlockAndReveal(allowInstant: Boolean, authorizedBioCipher: Cipher? = null) {
         worker.execute {
-            val loaded = CallVerifyStore.readSecrets(applicationContext, allowInstant = allowInstant)
+            val loaded = CallVerifyStore.readSecrets(
+                applicationContext,
+                allowInstant = allowInstant,
+                authorizedBioCipher = authorizedBioCipher,
+            )
             val words = if (loaded.isNullOrEmpty()) emptyList() else SafeCodeOtp.loadWordlist(applicationContext)
             handler.post {
                 if (isFinishing || isDestroyed) {
@@ -256,7 +256,7 @@ class CallVerifyRevealActivity : AppCompatActivity() {
                 if (selectedId == null || secrets.none { it.id == selectedId }) {
                     selectedId = secrets.first().id
                 }
-                revealedAtMs = System.currentTimeMillis()
+                revealedAtElapsedMs = SystemClock.elapsedRealtime()
                 emptyView.visibility = View.GONE
                 contentContainer.visibility = View.VISIBLE
                 buildChips()
@@ -336,9 +336,17 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         if (!isFinishing) finish()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Immediately hide & wipe if another window takes focus (split-screen / multi-window).
+        if (!authenticating && secrets.isNotEmpty()) {
+            finishAndWipe()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
-        // Keep the activity alive while system DEVICE_CREDENTIAL PIN/pattern prompt is in front;
+        // Keep the activity alive while system PIN/pattern prompt is in front;
         // never leave decrypted Safe Codes alive behind another app or lock screen.
         if (!authenticating || secrets.isNotEmpty()) {
             finishAndWipe()

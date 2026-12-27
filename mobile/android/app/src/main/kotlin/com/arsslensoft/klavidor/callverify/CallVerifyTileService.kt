@@ -13,6 +13,12 @@ class CallVerifyTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         val tile = qsTile ?: return
+        if (isLocked) {
+            // Do not disclose whether Call Verify is configured on the lock screen.
+            tile.state = Tile.STATE_INACTIVE
+            tile.updateTile()
+            return
+        }
         val index = CallVerifyStore.readIndex(this)
         tile.state = if (index != null && index.entries.isNotEmpty()) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
