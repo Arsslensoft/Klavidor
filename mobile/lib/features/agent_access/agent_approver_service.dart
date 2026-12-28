@@ -53,9 +53,14 @@ const keyAgentReplayState = 'backmycodes_agent_replay_state';
 /// Encrypted vault storage key for durable Agent Access controller state per vault.
 const keyAgentControllerState = 'backmycodes_agent_state';
 
-/// Biometric-gated hardware wrapping key tag (`trust2.` triggers native biometric/presence
-/// confirmation on both Android Keystore and iOS Secure Enclave).
-String agentBioWrapTag(String vaultId, String approverId) => 'trust2.agent.$vaultId.$approverId';
+/// Strong-biometric-only hardware wrapping key tag (`agentbio.` enforces Class 3
+/// `BIOMETRIC_STRONG` + `setInvalidatedByBiometricEnrollment(true)` + per-use `CryptoObject`
+/// on Android, and `.biometryCurrentSet` + `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`
+/// on iOS — never passcode fallback or weak biometrics).
+String agentBioWrapTag(String vaultId, String approverId) => 'agentbio.agent.$vaultId.$approverId';
+
+/// Legacy presence-tier wrapping key tag used prior to `agentbio.` migration (cleaned up on delete).
+String _legacyAgentBioWrapTag(String vaultId, String approverId) => 'trust2.agent.$vaultId.$approverId';
 
 /// App-unlock-only hardware wrapping key tag for `lease_sig` + `approver_kx`.
 String agentAppWrapTag(String vaultId, String approverId) => 'agent.app.$vaultId.$approverId';
@@ -300,16 +305,20 @@ abstract interface class BiometricGate {
   Future<bool> authenticate(String reason);
 }
 
-/// Production [BiometricGate] backed by Klavidor's hardware Class 3 [OwnerBiometrics].
+/// Production [BiometricGate] backed by Klavidor's hardware Class 3 [OwnerBiometrics],
+/// verifying against the open vault's existing hardware unlock key (never an ephemeral key).
 class OwnerBiometricsGate implements BiometricGate {
-  const OwnerBiometricsGate(this._biometrics);
+  const OwnerBiometricsGate(this._biometrics, {required this.hardwareBiometricEntry});
 
   final OwnerBiometrics _biometrics;
+  final HardwareBiometricEntry? Function() hardwareBiometricEntry;
 
   @override
   Future<bool> authenticate(String reason) async {
+    final entry = hardwareBiometricEntry();
+    if (entry == null) return false;
     try {
-      return await _biometrics.confirm(reason);
+      return await _biometrics.confirm(reason, vault: entry.vault, wrap: entry.wrap);
     } on Object {
       return false;
     }
@@ -439,6 +448,10 @@ final class ApproverKeyMaterial {
 /// Abstract split hardware-backed key store keeping biometric-gated `approver_sig`
 /// logically and cryptographically separated from app-unlock-only `lease_sig` & `approver_kx`.
 abstract interface class ApproverKeyStore {
+  /// True when [loadBiometricApproverSigKey] directly enforces strong hardware biometric
+  /// authentication during key unwrap (so callers do not show a redundant pre-prompt).
+  bool get hardwareEnforcesBiometrics;
+
   Future<void> saveBundle(ApproverKeyMaterial keys);
 
   /// Loads public metadata + non-biometric `lease_sig` and `approver_kx` seeds on app unlock.
@@ -478,6 +491,9 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
   final VaultRegistry _vaults;
   final VaultSession? Function() _session;
 
+  @override
+  bool get hardwareEnforcesBiometrics => true;
+
   VaultSession _requireSession() {
     final s = _session();
     if (s == null) throw StateError('vault must be unlocked to access hardware approver keys');
@@ -514,7 +530,7 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
     final bioTag = agentBioWrapTag(vaultId, keys.approverId);
     final appTag = agentAppWrapTag(vaultId, keys.approverId);
 
-    // 1) Wrap biometric-gated approverSigSk under hardware `trust2.` wrapping key (fail closed).
+    // 1) Wrap biometric-gated approverSigSk under hardware `agentbio.` strong-biometric wrapping key (fail closed).
     try {
       await _deviceKeys.create(bioTag, DeviceKeyUse.wrapping);
     } on DeviceKeyError catch (e) {
@@ -660,6 +676,11 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
     if (rec == null) return null;
     final vaultId = _vaults.active;
     final bioTag = rec['bioTag']! as String;
+    if (!bioTag.startsWith('agentbio.')) {
+      throw const HardwareApproverKeyUnavailableException(
+        'This phone’s biometric approver key uses an older format and must be re-enrolled.',
+      );
+    }
     final wrappedBioDek = b64urlDecode(rec['wrappedBioDek']! as String);
     final bioBlob = b64urlDecode(rec['bioSkBlob']! as String);
     Uint8List? bioDek;
@@ -670,8 +691,10 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
         if (e.problem == DeviceKeyProblem.cancelled) {
           throw BiometricRequiredException(reason ?? 'Biometric confirmation cancelled');
         }
-        if (e.problem == DeviceKeyProblem.unavailable) {
-          throw const HardwareApproverKeyUnavailableException();
+        if (e.problem == DeviceKeyProblem.unavailable || e.problem == DeviceKeyProblem.missing) {
+          throw const HardwareApproverKeyUnavailableException(
+            'Biometric approver key is unavailable or was invalidated by a biometric change. Re-enroll this phone.',
+          );
         }
         rethrow;
       }
@@ -696,10 +719,12 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
   Future<void> deleteBundle(String approverId) async {
     final vaultId = _vaults.active;
     final bioTag = agentBioWrapTag(vaultId, approverId);
+    final legacyBioTag = _legacyAgentBioWrapTag(vaultId, approverId);
     final appTag = agentAppWrapTag(vaultId, approverId);
     _vaultStore.removeEncryptedValue(keyAgentApproverBundle);
-    await _removeTags(vaultId, [bioTag, appTag]);
+    await _removeTags(vaultId, [bioTag, legacyBioTag, appTag]);
     await _deviceKeys.delete(bioTag).catchError((Object _) {});
+    await _deviceKeys.delete(legacyBioTag).catchError((Object _) {});
     await _deviceKeys.delete(appTag).catchError((Object _) {});
     await _vaultStore.flush();
   }
@@ -710,6 +735,9 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
 final class InMemoryApproverKeyStore implements ApproverKeyStore {
   final _bundles = <String, ApproverKeyMaterial>{};
   String? _activeId;
+
+  @override
+  bool get hardwareEnforcesBiometrics => false;
 
   @override
   Future<void> saveBundle(ApproverKeyMaterial keys) async {
@@ -906,6 +934,15 @@ final class VaultAgentSecretResolver implements AgentSecretResolver {
     required CapabilityGrant? grant,
     required DateTime now,
   }) async {
+    if (request.actionKind == ActionKind.passkeyAssert ||
+        request.actionKind == ActionKind.sshLogin ||
+        request.actionKind == ActionKind.gitSign ||
+        request.actionKind == ActionKind.mtlsHandshake ||
+        request.securityClass == SecurityClass.classA) {
+      throw UnauthorizedAgentRequestException(
+        'Class A action ${request.actionKind.name} requires on-phone signing and cannot export raw vault secrets',
+      );
+    }
     if (request.actionKind == ActionKind.profilePin) {
       return Uint8List(0);
     }
@@ -1762,8 +1799,10 @@ class AgentApproverService {
         standby.matchesChildRequest(standbyChildRequest, _nowUtc());
 
     if (!canUseStandby) {
-      final passed = await _biometricGate.authenticate(biometricReason);
-      if (!passed) throw BiometricRequiredException(biometricReason);
+      if (!_keyStore.hardwareEnforcesBiometrics) {
+        final passed = await _biometricGate.authenticate(biometricReason);
+        if (!passed) throw BiometricRequiredException(biometricReason);
+      }
       final sk = await _keyStore.loadBiometricApproverSigKey(_activeApproverId!, reason: biometricReason);
       if (sk == null) throw StateError('biometric approver_sig key not found for $_activeApproverId');
       try {
@@ -2079,12 +2118,23 @@ class AgentApproverService {
     required Uint8List accountBundleFingerprint,
     required Uint8List approverSetSigned,
     required String accountDisplayName,
+    String? expectedServerOrigin,
     int ttlSec = 180,
     int? qrCreatedAt,
     bool uploadToServer = true,
     String biometricReason = 'Start pairing computer runner',
   }) async {
     _requireAppUnlocked();
+    final requiredOrigin = (expectedServerOrigin ?? pinnedServerOrigin ?? api?.serverOrigin ?? '').trim();
+    if (requiredOrigin.isEmpty) {
+      throw const MalformedException('expectedServerOrigin is required to pair a runner');
+    }
+    if (qr.serverOrigin != requiredOrigin) {
+      throw CorruptedException('pairing QR serverOrigin ${qr.serverOrigin} does not match pinned origin $requiredOrigin');
+    }
+    if (accountBundleFingerprint.length != 64 || accountBundleFingerprint.every((b) => b == 0)) {
+      throw const MalformedException('accountBundleFingerprint must be a non-zero 64-byte fingerprint');
+    }
     final phone = _activePhone!;
     final accountBytes = uuidBytes(accountId);
     final keys = PairingKeys.derive(qr.pairingSecret);
@@ -2238,6 +2288,13 @@ class AgentApproverService {
     String biometricReason = 'Start camera-less runner pairing',
   }) async {
     _requireAppUnlocked();
+    final requiredOrigin = (pinnedServerOrigin ?? api?.serverOrigin ?? '').trim();
+    if (requiredOrigin.isNotEmpty && serverOrigin != requiredOrigin) {
+      throw CorruptedException('SAS serverOrigin $serverOrigin does not match pinned origin $requiredOrigin');
+    }
+    if (accountBundleFingerprint.length != 64 || accountBundleFingerprint.every((b) => b == 0)) {
+      throw const MalformedException('accountBundleFingerprint must be a non-zero 64-byte fingerprint');
+    }
     final phone = _activePhone!;
     final accountBytes = uuidBytes(accountId);
     final now = _nowSec();
@@ -2479,23 +2536,37 @@ class AgentApproverService {
       throw UnauthorizedAgentRequestException('agent ${agent.label} is currently paused');
     }
 
-    // Grant & target host authorization (fail closed).
+    // Grant, action-kind/security-class binding, and target host authorization (fail closed).
     final matchingGrant = grants.where((g) => g.handle == body.grantHandle && g.allowedAgentIds.contains(agentId)).firstOrNull;
+    final requiredGrantClass = _requiredGrantSecurityClassFor(body.actionKind);
     if (body.actionKind == ActionKind.browserCreateLogin) {
       if (!agent.allowCreateLogin) {
         throw UnauthorizedAgentRequestException('agent ${agent.label} is not allowed to create website logins');
       }
-      if (matchingGrant != null && !matchingGrant.allowsTargetHost(body.verifiedTarget)) {
-        throw UnauthorizedAgentRequestException('target ${body.verifiedTarget} is outside grant hosts');
+      if (!agent.allowedClasses.contains(SecurityClass.classB)) {
+        throw UnauthorizedAgentRequestException('agent ${agent.label} is not authorized for security class classB');
       }
-    } else if (body.actionKind != ActionKind.profilePin) {
+      if (matchingGrant != null) {
+        if (matchingGrant.securityClass != SecurityClass.classB) {
+          throw UnauthorizedAgentRequestException(
+            'grant "${matchingGrant.handle}" (${matchingGrant.securityClass.name}) is incompatible with ${body.actionKind.name}',
+          );
+        }
+        if (!matchingGrant.allowsTargetHost(body.verifiedTarget)) {
+          throw UnauthorizedAgentRequestException('target ${body.verifiedTarget} is outside grant hosts');
+        }
+      }
+    } else {
       if (matchingGrant == null) {
         throw UnauthorizedAgentRequestException('grant "${body.grantHandle}" is not assigned to agent ${agent.label}');
       }
-      if (!agent.allowedClasses.contains(matchingGrant.securityClass)) {
+      if (matchingGrant.securityClass != requiredGrantClass) {
         throw UnauthorizedAgentRequestException(
-          'agent ${agent.label} is not authorized for security class ${matchingGrant.securityClass.name}',
+          'action ${body.actionKind.name} requires ${requiredGrantClass.name} grant, but "${matchingGrant.handle}" is ${matchingGrant.securityClass.name}',
         );
+      }
+      if (!agent.allowedClasses.contains(requiredGrantClass)) {
+        throw UnauthorizedAgentRequestException('agent ${agent.label} is not authorized for security class ${requiredGrantClass.name}');
       }
       if (!matchingGrant.allowsTargetHost(body.verifiedTarget)) {
         throw UnauthorizedAgentRequestException('target "${body.verifiedTarget}" is not in grant "${matchingGrant.handle}" allowed hosts');
@@ -2516,8 +2587,8 @@ class AgentApproverService {
       }
     }
 
-    // Never downgrade `profileRun` below Class C when no explicit grant specifies otherwise.
-    final securityClass = matchingGrant?.securityClass ?? _defaultSecurityClassFor(body.actionKind);
+    // Bind securityClass strictly to the validated action kind (never downgraded by a mismatched grant).
+    final securityClass = _defaultSecurityClassFor(body.actionKind);
     final isFirstTime = !agent.hasSeenTarget(body.verifiedTarget);
 
     return PendingApprovalRequest(
@@ -3073,6 +3144,16 @@ class AgentApproverService {
     return (notice: notice, receipt: receipt);
   }
 
+  static SecurityClass _requiredGrantSecurityClassFor(ActionKind kind) => switch (kind) {
+    ActionKind.passkeyAssert || ActionKind.sshLogin || ActionKind.gitSign || ActionKind.mtlsHandshake => SecurityClass.classA,
+    ActionKind.profileRun || ActionKind.profilePin => SecurityClass.classC,
+    ActionKind.httpTask ||
+    ActionKind.httpOnce ||
+    ActionKind.browserSignIn ||
+    ActionKind.browserCreateLogin ||
+    ActionKind.totpCode => SecurityClass.classB,
+  };
+
   static SecurityClass _defaultSecurityClassFor(ActionKind kind) => switch (kind) {
     ActionKind.passkeyAssert || ActionKind.sshLogin || ActionKind.gitSign || ActionKind.mtlsHandshake => SecurityClass.classA,
     // Fail-safe: never downgrade local command execution below Class C.
@@ -3137,7 +3218,12 @@ final agentReplayStoreProvider = Provider<AgentReplayStore>((ref) {
 });
 
 /// Biometric confirmation gate provider (overridable in tests).
-final agentBiometricGateProvider = Provider<BiometricGate>((ref) => OwnerBiometricsGate(ref.watch(ownerBiometricsProvider)));
+final agentBiometricGateProvider = Provider<BiometricGate>(
+  (ref) => OwnerBiometricsGate(
+    ref.watch(ownerBiometricsProvider),
+    hardwareBiometricEntry: () => readHardwareBiometricEntry(ref.read(keyValueStoreProvider), ref.read(vaultRegistryProvider)),
+  ),
+);
 
 /// Vault credential resolver provider (fail-closed; overridable in tests).
 final agentSecretResolverProvider = Provider<AgentSecretResolver>(
@@ -3263,15 +3349,14 @@ class AgentAccessController extends Notifier<AgentAccessState> {
         await worker.verifyInitialApproverSet(signedBytes);
       } else {
         final signer = body.findActive(body.signerApproverId);
-        if (signer != null) {
-          final ok = await worker.verify(
-            publicKey: signer.approverSigPk,
-            context: SignContext.agentApproverSet,
-            message: unpacked.body,
-            signature: unpacked.signature,
-          );
-          if (!ok) return;
-        }
+        if (signer == null) return;
+        final ok = await worker.verify(
+          publicKey: signer.approverSigPk,
+          context: SignContext.agentApproverSet,
+          message: unpacked.body,
+          signature: unpacked.signature,
+        );
+        if (!ok) return;
       }
       if (_loadedVaultId != vaultId || ref.read(vaultControllerProvider).session != session) return;
 

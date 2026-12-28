@@ -19,6 +19,14 @@ struct SharedItemFile {
   /// How long a shared item waits before it is deleted unread.
   static let maxAge: TimeInterval = 10 * 60
 
+  /// Hard cap on shared file size copied into the App Group (100 MiB).
+  static let maxFileSize: Int64 = 100 * 1024 * 1024
+
+  /// Hard cap on shared UTF-8 text size written into the App Group (10 MiB).
+  static let maxTextBytes: Int = 10 * 1024 * 1024
+
+  private static let copyChunkSize = 64 * 1024
+
   /// The scheme of the link that opens the app on an item: `kemlock://share/<id>`.
   static let scheme = "kemlock"
 
@@ -87,11 +95,13 @@ struct SharedItemFile {
   // MARK: The extension's side
 
   /// Writes [text] and its description; gives the item's id. Throws, leaving neither file.
-  func write(text: String, now: Date = Date(), id: String = UUID().uuidString) throws -> String {
+  func write(text: String, now: Date = Date(), id: String = UUID().uuidString, maxTextBytes: Int = SharedItemFile.maxTextBytes) throws -> String {
+    let payload = Data(text.utf8)
+    guard payload.count <= maxTextBytes else { throw Problem.unreadable }
     try prepare()
     let item = itemURL(id)
     do {
-      try Data(text.utf8).write(to: item, options: [.completeFileProtection, .withoutOverwriting])
+      try payload.write(to: item, options: [.completeFileProtection, .withoutOverwriting])
       try finish(id, Meta(kind: "text", name: nil, type: "text/plain", at: Self.millis(now)), now: now)
       return id
     } catch {
@@ -100,14 +110,50 @@ struct SharedItemFile {
     }
   }
 
-  /// Copies the file at [source] on disk, never into memory, with its [name] and media [type];
+  /// Copies the regular file at [source] in bounded chunks into a newly created `.complete`-protected,
+  /// backup-excluded file (never preserving symlinks or directories and enforcing [maxFileSize]);
   /// gives the item's id. Throws, leaving neither file.
-  func write(fileAt source: URL, name: String, type: String?, now: Date = Date(), id: String = UUID().uuidString) throws -> String {
+  func write(
+    fileAt source: URL,
+    name: String,
+    type: String?,
+    now: Date = Date(),
+    id: String = UUID().uuidString,
+    maxFileSize: Int64 = SharedItemFile.maxFileSize
+  ) throws -> String {
     try prepare()
     let item = itemURL(id)
     do {
-      try FileManager.default.copyItem(at: source, to: item)
-      // The copy keeps the original's dates; its age is counted from now
+      guard Self.isRegularNonSymlink(source) else { throw Problem.unreadable }
+      let sourceValues = try source.resourceValues(forKeys: [.fileSizeKey])
+      if let reportedSize = sourceValues.fileSize, Int64(reportedSize) > maxFileSize {
+        throw Problem.unreadable
+      }
+
+      // Create the destination with complete protection and backup exclusion BEFORE writing any bytes.
+      guard FileManager.default.createFile(
+        atPath: item.path,
+        contents: nil,
+        attributes: [.protectionKey: FileProtectionType.complete, .modificationDate: now]
+      ) else {
+        throw Problem.unreadable
+      }
+      var itemValues = URLResourceValues()
+      itemValues.isExcludedFromBackup = true
+      var mutableItem = item
+      try mutableItem.setResourceValues(itemValues)
+
+      let reader = try FileHandle(forReadingFrom: source)
+      defer { try? reader.close() }
+      let writer = try FileHandle(forWritingTo: item)
+      defer { try? writer.close() }
+
+      var copied: Int64 = 0
+      while let chunk = try reader.read(upToCount: Self.copyChunkSize), !chunk.isEmpty {
+        copied += Int64(chunk.count)
+        if copied > maxFileSize { throw Problem.unreadable }
+        try writer.write(contentsOf: chunk)
+      }
       try FileManager.default.setAttributes(
         [.protectionKey: FileProtectionType.complete, .modificationDate: now], ofItemAtPath: item.path)
       try finish(id, Meta(kind: "file", name: Self.safeName(name), type: type, at: Self.millis(now)), now: now)
@@ -118,9 +164,30 @@ struct SharedItemFile {
     }
   }
 
+  /// Verifies [url] is a regular file and not a symbolic link (via both URL resource values and `lstat`).
+  private static func isRegularNonSymlink(_ url: URL) -> Bool {
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+      (attrs[.type] as? FileAttributeType) == .typeRegular
+    else { return false }
+    guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+      values.isRegularFile == true,
+      values.isSymbolicLink != true
+    else { return false }
+    return true
+  }
+
   private func prepare() throws {
     do {
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try FileManager.default.createDirectory(
+        at: folder,
+        withIntermediateDirectories: true,
+        attributes: [.protectionKey: FileProtectionType.complete]
+      )
+      try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      var mutableFolder = folder
+      try mutableFolder.setResourceValues(values)
     } catch {
       throw Self.problem(error)
     }
@@ -149,16 +216,29 @@ struct SharedItemFile {
     else { return nil }
     switch meta.kind {
     case "text":
-      guard let bytes = try? Data(contentsOf: itemURL(id)), let text = String(data: bytes, encoding: .utf8) else {
+      let item = itemURL(id)
+      guard Self.isRegularNonSymlink(item),
+        let size = (try? FileManager.default.attributesOfItem(atPath: item.path)[.size] as? NSNumber)?.int64Value,
+        size <= Int64(Self.maxTextBytes),
+        let bytes = try? Data(contentsOf: item),
+        let text = String(data: bytes, encoding: .utf8)
+      else {
         return .refused(.unreadable)
       }
       return .text(text, at: meta.at)
     case "file":
+      let item = itemURL(id)
+      guard Self.isRegularNonSymlink(item),
+        let sourceSize = (try? FileManager.default.attributesOfItem(atPath: item.path)[.size] as? NSNumber)?.int64Value,
+        sourceSize <= Self.maxFileSize
+      else {
+        return .refused(.unreadable)
+      }
       let directory = root.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
       let target = directory.appendingPathComponent(Self.safeName(meta.name ?? "shared"))
       do {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: itemURL(id), to: target)
+        try FileManager.default.moveItem(at: item, to: target)
         try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: target.path)
         let size = (try FileManager.default.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.int64Value ?? 0
         return .file(path: target.path, name: target.lastPathComponent, size: size, type: meta.type, at: meta.at)

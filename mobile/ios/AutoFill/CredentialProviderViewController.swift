@@ -456,10 +456,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   @available(iOS 26.2, *)
   private func decide(_ request: ASSavePasswordRequest) -> LoginProvider.Save? {
     let service = request.serviceIdentifier
+    let site = HostMatch.websites(of: [service]).first
+    let appIdentifier = site == nil ? service.identifier.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     let names = store.loginNames()
     return LoginProvider.save(
-      site: HostMatch.websites(of: [service]).first,
+      site: site,
       appName: service.displayName ?? request.title ?? service.identifier,
+      appIdentifier: appIdentifier,
       username: request.credential.user,
       password: request.credential.password,
       generatedFilled: request.event == .generatedPasswordFilled,

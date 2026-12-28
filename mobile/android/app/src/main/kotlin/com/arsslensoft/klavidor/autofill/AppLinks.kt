@@ -2,6 +2,7 @@ package com.arsslensoft.klavidor.autofill
 
 import android.content.Context
 import com.arsslensoft.klavidor.passkeys.AssetLinks
+import com.arsslensoft.klavidor.passkeys.AssetLinksNotFoundException
 import com.arsslensoft.klavidor.passkeys.AssetLinksSource
 import com.arsslensoft.klavidor.passkeys.Caller
 import com.arsslensoft.klavidor.passkeys.HttpsAssetLinksSource
@@ -158,7 +159,7 @@ class AppLinks(
             } catch (_: Exception) {
                 return@repeat
             }
-            if (yes) linked += host
+            if (yes) linked += host else linked -= host
         }
         return linked
     }
@@ -172,6 +173,10 @@ class AppLinks(
             listed
         } catch (_: OfflineException) {
             // Not asked, so nothing is learned: it is asked again once offline mode is off
+            false
+        } catch (_: AssetLinksNotFoundException) {
+            // Authoritative 404/410 removal of /.well-known/assetlinks.json immediately revokes any cached link
+            cache.put(key, LinkEntry(linked = false, ok = true, at = clock()))
             false
         } catch (_: IOException) {
             failed(key)
@@ -197,7 +202,7 @@ class AppLinks(
         const val FAILED_TTL_MS = 30 * 60 * 1000L
 
         /** How long a positive answer is served after it needs asking again, while it is being refreshed. */
-        const val STALE_MAX_MS = 30 * 24 * 60 * 60 * 1000L
+        const val STALE_MAX_MS = 3 * 24 * 60 * 60 * 1000L
 
         /** Whether the file keeps [entry] at [now]: a positive answer for [STALE_MAX_MS], any other for a day. */
         fun keeps(entry: LinkEntry, now: Long): Boolean = now - entry.at <= (if (entry.linked && entry.ok) STALE_MAX_MS else OK_TTL_MS)

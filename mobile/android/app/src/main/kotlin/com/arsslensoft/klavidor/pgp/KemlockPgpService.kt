@@ -141,12 +141,13 @@ class KemlockPgpService : Service() {
     ): Intent {
         // The API's parcelables, AutocryptPeerUpdate and OpenPgpDecryptionResult among them, read with this app's classes
         val extras = PgpIntents.read(data.extras, classLoader)
+        val allowlisted = PgpRequest.extras(extras)
         val id = PgpRequest.newId()
         val request = mapOf(
             "requestId" to id,
             "resentFrom" to extras[PgpRequest.EXTRA_REQUEST] as? String,
             "action" to data.action.orEmpty(),
-            "extras" to PgpRequest.extras(extras),
+            "extras" to allowlisted,
             "caller" to caller.toMap(),
         )
         val channel = onMain { KemlockEngine.channels(this).mail }
@@ -174,7 +175,7 @@ class KemlockPgpService : Service() {
             if (bytes != null && outputAsked && !wroteAll(output, bytes)) return PgpIntents.error(getString(R.string.pgp_error_output))
             val intent = PgpIntents.result(result)
             if (PgpRequest.resultCode(result) == OpenPgpApi.RESULT_CODE_USER_INTERACTION_REQUIRED) {
-                pending.put(id, uid, PendingMail(caller, Intent(data)))
+                pending.put(id, uid, PendingMail(caller, data.action, allowlisted))
                 intent.putExtra(OpenPgpApi.RESULT_INTENT, requestScreen(id))
             }
             return intent
@@ -206,8 +207,8 @@ class KemlockPgpService : Service() {
         return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
     }
 
-    /** A request waiting for the person: who asked, and the Intent it came with, to hand back. */
-    class PendingMail(val caller: PgpCaller, val request: Intent)
+    /** A request waiting for the person: who asked, its action, and its allowlisted extras only (no caller Intent). */
+    class PendingMail(val caller: PgpCaller, val action: String?, val extras: Map<String, Any?>)
 
     companion object {
         /** 50 MB, decision 10's assumption, to correct by what a phone measures. */

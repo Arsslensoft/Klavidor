@@ -96,7 +96,7 @@ class FakeDeviceKeys implements DeviceKeys {
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) async {
     calls.add('unwrap $tag');
-    if (tag.startsWith('trust2.')) reasons.add(reason);
+    if (tag.startsWith('trust2.') || tag.startsWith('agentbio.')) reasons.add(reason);
     _maybeFail();
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);

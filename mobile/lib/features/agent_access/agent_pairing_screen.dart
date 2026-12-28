@@ -9,12 +9,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kemlock_core/crypto/account/agent1.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_account.dart' show KmAccount;
+import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockAccount;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../app/shell_page.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
+import '../../vault/vault_providers.dart' show vaultStoreProvider;
 import '../generator/word_list.dart';
 import '../scan/qr_viewfinder.dart';
 import 'agent_approver_service.dart';
@@ -187,6 +191,26 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
 
   String _formatCheckCode(String code) => code.length == 10 ? '${code.substring(0, 5)} ${code.substring(5)}' : code;
 
+  /// Loads the signed-in account's real 64-byte key-bundle fingerprint and key version
+  /// from the open vault (failing closed if unavailable) and immediately wipes secret keys.
+  Future<({Uint8List bundleFingerprint, int keyVersion})> _loadAccountBundleInfo() async {
+    final session = ref.read(vaultControllerProvider).session;
+    if (session == null) {
+      throw StateError('Unlock your vault before pairing a computer.');
+    }
+    final raw = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKemlockAccount, session);
+    if (raw is! Map<String, Object?>) {
+      throw StateError('Sign in to Klavidor Server before pairing a computer.');
+    }
+    final account = KmAccount.fromJson(raw);
+    try {
+      final bundle = account.publicBundle;
+      return (bundleFingerprint: bundle.fingerprint, keyVersion: bundle.keyVersion);
+    } finally {
+      account.wipeSecrets();
+    }
+  }
+
   // ── End-to-End QR Runner Pairing (§4.3) ───────────────────────────────
 
   Future<void> _startQrPairing(String raw) async {
@@ -206,12 +230,13 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
       if (!service.isUnlocked || approverSetSigned == null || accountId.isEmpty) {
         throw StateError('Enable and unlock Agent Access before pairing a computer.');
       }
+      final accountInfo = await _loadAccountBundleInfo();
       final parsed = service.parsePairingQr(trimmed);
       final opened = await service.createPhonePairInit(
         qr: parsed,
         accountId: accountId,
-        accountKeyVersion: controller.currentApproverSet?.accountKeyVersion ?? 1,
-        accountBundleFingerprint: Uint8List(64),
+        accountKeyVersion: accountInfo.keyVersion,
+        accountBundleFingerprint: accountInfo.bundleFingerprint,
         approverSetSigned: approverSetSigned,
         accountDisplayName: 'Klavidor Account',
         uploadToServer: service.api != null,
@@ -330,13 +355,17 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
       if (sasId.length != 32) {
         throw const MalformedException('SAS session ID must decode to 32 bytes');
       }
-      final origin = service.api?.serverOrigin ?? service.pinnedServerOrigin ?? 'https://klavidor.invalid';
+      final origin = (service.api?.serverOrigin ?? service.pinnedServerOrigin ?? '').trim();
+      if (origin.isEmpty) {
+        throw StateError('Sign in to Klavidor Server before pairing a computer.');
+      }
+      final accountInfo = await _loadAccountBundleInfo();
       final started = await service.startSasPhoneCommit(
         sasId: sasId,
         serverOrigin: origin,
         accountId: accountId,
-        accountKeyVersion: controller.currentApproverSet?.accountKeyVersion ?? 1,
-        accountBundleFingerprint: Uint8List(64),
+        accountKeyVersion: accountInfo.keyVersion,
+        accountBundleFingerprint: accountInfo.bundleFingerprint,
         approverSetSigned: approverSetSigned,
         accountDisplayName: 'Klavidor Account',
         uploadToServer: service.api != null,

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/providers.dart' show keyValueStoreProvider;
 import '../../i18n/messages.dart';
 import '../../platform/owner_biometrics.dart';
 import '../../platform/unlock_keys_interface.dart';
@@ -63,11 +64,16 @@ class OwnerCheckMisses extends Notifier<int> {
 /// plain, the file and the Credential Exchange one.
 Future<bool> checkOwner(BuildContext context, WidgetRef ref, String reason) async {
   final store = ref.read(vaultStoreProvider);
-  if (store.hasBiometricUnlock()) {
+  final hardwareBio = store.hasBiometricUnlock()
+      ? readHardwareBiometricEntry(ref.read(keyValueStoreProvider), ref.read(vaultRegistryProvider))
+      : null;
+  if (hardwareBio != null) {
     try {
-      return await ref.read(autoLockHoldsProvider).withHeld(() => ref.read(ownerBiometricsProvider).confirm(reason));
+      return await ref
+          .read(autoLockHoldsProvider)
+          .withHeld(() => ref.read(ownerBiometricsProvider).confirm(reason, vault: hardwareBio.vault, wrap: hardwareBio.wrap));
     } on UnlockKeyError {
-      // The strong prompt can't run now: the password does instead
+      // The strong prompt can't run now (e.g. biometrics changed -> invalidated): the password does instead
     }
     if (!context.mounted) return false;
   }

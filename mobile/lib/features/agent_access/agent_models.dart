@@ -811,21 +811,60 @@ class CapabilityGrant {
     return false;
   }
 
+  static final _hostLabelPattern = RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$');
+  static final _portPattern = RegExp(r'^\d{1,5}$');
+
   /// Extracts a canonical lowercased host from a verified target (`api.github.com`,
-  /// `api.github.com:443`, or `https://api.github.com/path`). Returns null if empty/malformed.
+  /// `api.github.com:443`, `https://api.github.com/path`, or absolute program path `/usr/bin/aws`).
+  /// Rejects plaintext `http://`, URLs with `userInfo`, embedded `@`/`/`/`?`/`#`/whitespace,
+  /// and invalid hostnames or ports. Returns null if empty/malformed.
   static String? normalizeTargetHost(String target) {
     final trimmed = target.trim();
-    if (trimmed.isEmpty) return null;
-    if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
-      final parsed = Uri.tryParse(trimmed);
-      if (parsed == null || parsed.host.isEmpty) return null;
-      return parsed.host.toLowerCase();
+    if (trimmed.isEmpty || trimmed.contains(RegExp(r'\s'))) return null;
+
+    // Absolute program paths (Class C profile targets like `/usr/bin/aws`).
+    if (trimmed.startsWith('/')) {
+      if (trimmed.contains('@') || trimmed.contains('?') || trimmed.contains('#')) return null;
+      return trimmed.toLowerCase();
     }
-    // Strip optional :port for host:port targets (ignore raw filesystem paths like /usr/bin/aws).
-    if (trimmed.startsWith('/')) return trimmed.toLowerCase();
+
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('http://')) return null;
+    if (lower.contains('://')) {
+      if (!lower.startsWith('https://')) return null;
+      final parsed = Uri.tryParse(trimmed);
+      if (parsed == null || parsed.scheme != 'https' || parsed.host.isEmpty || parsed.userInfo.isNotEmpty) {
+        return null;
+      }
+      if (parsed.hasPort && (parsed.port < 1 || parsed.port > 65535)) return null;
+      return _validateHostname(parsed.host.toLowerCase());
+    }
+
+    if (trimmed.contains('@') || trimmed.contains('/') || trimmed.contains('?') || trimmed.contains('#') || trimmed.contains('\\')) {
+      return null;
+    }
+
     final colon = trimmed.indexOf(':');
-    final host = colon > 0 && !trimmed.startsWith('[') ? trimmed.substring(0, colon) : trimmed;
-    return host.isEmpty ? null : host.toLowerCase();
+    final String host;
+    if (colon >= 0) {
+      if (colon == 0 || trimmed.indexOf(':', colon + 1) >= 0) return null;
+      host = lower.substring(0, colon);
+      final portStr = lower.substring(colon + 1);
+      if (!_portPattern.hasMatch(portStr)) return null;
+      final port = int.tryParse(portStr);
+      if (port == null || port < 1 || port > 65535) return null;
+    } else {
+      host = lower;
+    }
+    return _validateHostname(host);
+  }
+
+  static String? _validateHostname(String host) {
+    if (host.isEmpty || host.length > 253) return null;
+    for (final label in host.split('.')) {
+      if (!_hostLabelPattern.hasMatch(label)) return null;
+    }
+    return host;
   }
 
   CapabilityGrant copyWith({

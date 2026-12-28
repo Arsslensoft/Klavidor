@@ -17,6 +17,7 @@ import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_providers.dart' show vaultRegistryProvider, vaultStoreProvider;
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:kemlock_core/core/network/answers.dart' show AnswerTooLarge;
@@ -24,7 +25,7 @@ import 'package:kemlock_core/crypto/account/agent1.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/kx1.dart';
 import 'package:kemlock_core/crypto/account/sig2.dart';
-import 'package:kemlock_core/crypto/bytes.dart' show constantTimeEquals, randomBytes;
+import 'package:kemlock_core/crypto/bytes.dart' show concatBytes, constantTimeEquals, randomBytes;
 import 'package:uuid/uuid.dart';
 
 import '../../fakes/fake_device_keys.dart';
@@ -2079,4 +2080,447 @@ void main() {
       expect(s1 == s2, isFalse);
     });
   });
+
+  group('Security Audit Regressions (AGENT-H01, AGENT-H02, AGENT-M01, AGENT-M02, _hydrateFromVault)', () {
+    test('AGENT-H02: openPendingRequest strictly binds actionKind to grant securityClass and authorizes profilePin', () async {
+      final agentId = _uuid.v4();
+      final classBGrant = CapabilityGrant(
+        grantId: _uuid.v4(),
+        handle: 'github-api',
+        itemId: _uuid.v4(),
+        label: 'GitHub API',
+        allowedAgentIds: [agentId],
+        securityClass: SecurityClass.classB,
+        hosts: const ['api.github.com'],
+      );
+      final classCGrant = CapabilityGrant(
+        grantId: _uuid.v4(),
+        handle: 'aws-cli',
+        itemId: _uuid.v4(),
+        label: 'AWS CLI',
+        allowedAgentIds: [agentId],
+        securityClass: SecurityClass.classC,
+        hosts: const ['/usr/bin/aws'],
+      );
+      final classAGrant = CapabilityGrant(
+        grantId: _uuid.v4(),
+        handle: 'git-sign',
+        itemId: _uuid.v4(),
+        label: 'Git Sign',
+        allowedAgentIds: [agentId],
+        securityClass: SecurityClass.classA,
+        hosts: const ['github.com'],
+      );
+      final agent = AgentIdentityModel(
+        agentId: agentId,
+        slug: 'agent',
+        runnerId: _uuid.v4(),
+        label: 'Agent',
+        allowedClasses: {SecurityClass.classA, SecurityClass.classB, SecurityClass.classC},
+      );
+      final r = await _makeRunner(now: fakeNow, agents: [agent]);
+
+      Future<PendingApprovalRequest> tryOpen(
+        ActionKind kind, {
+        required String handle,
+        required String target,
+        required List<CapabilityGrant> grants,
+        PairedRunner? runner,
+        Uint8List? runnerSigSk,
+      }) async {
+        final targetRunner = runner ?? r.runner;
+        final req = await _makeSealedRequest(
+          accountId: accountId,
+          runner: targetRunner,
+          runnerSigSk: runnerSigSk ?? r.runnerSigSk,
+          approvers: genesisSet,
+          agentId: agentId,
+          now: fakeNow,
+          actionKind: kind,
+          flags: Agent1RequestFlags.sandboxVerified | Agent1RequestFlags.wysiwysPresent,
+          grantHandle: handle,
+          verifiedTarget: target,
+        );
+        return service.openPendingRequest(
+          accountId: accountId,
+          runner: targetRunner,
+          requestId: uuidText(req.request.requestId),
+          bodyCt: req.envelope.bodyCt,
+          keyBox: req.envelope.keyBoxes.single.keyBox,
+          currentApprovers: genesisSet,
+          expectedServerOrigin: _serverOrigin,
+          grants: grants,
+        );
+      }
+
+      // profileRun against a Class B grant MUST fail closed (no Class-C downgrade spoofing!).
+      await expectLater(
+        tryOpen(ActionKind.profileRun, handle: 'github-api', target: 'api.github.com', grants: [classBGrant]),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+
+      // httpTask against a Class C grant MUST fail closed.
+      await expectLater(
+        tryOpen(ActionKind.httpTask, handle: 'aws-cli', target: '/usr/bin/aws', grants: [classCGrant]),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+
+      // Class A actions against a Class B grant MUST fail closed.
+      for (final kind in [ActionKind.passkeyAssert, ActionKind.sshLogin, ActionKind.gitSign, ActionKind.mtlsHandshake]) {
+        await expectLater(
+          tryOpen(kind, handle: 'github-api', target: 'api.github.com', grants: [classBGrant]),
+          throwsA(isA<UnauthorizedAgentRequestException>()),
+        );
+      }
+
+      // Class A action with matching Class A grant but agent lacking classA MUST fail closed.
+      final noClassAAgent = agent.copyWith(allowedClasses: {SecurityClass.classB});
+      final rNoClassA = await _makeRunner(now: fakeNow, agents: [noClassAAgent]);
+      await expectLater(
+        tryOpen(
+          ActionKind.gitSign,
+          handle: 'git-sign',
+          target: 'github.com',
+          grants: [classAGrant],
+          runner: rNoClassA.runner,
+          runnerSigSk: rNoClassA.runnerSigSk,
+        ),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+
+      // profilePin MUST NOT skip grant/class/target authorization!
+      await expectLater(
+        tryOpen(ActionKind.profilePin, handle: 'unassigned', target: '/usr/bin/aws', grants: [classCGrant]),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+      await expectLater(
+        tryOpen(ActionKind.profilePin, handle: 'github-api', target: 'api.github.com', grants: [classBGrant]),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+      await expectLater(
+        tryOpen(ActionKind.profilePin, handle: 'aws-cli', target: '/usr/bin/evil', grants: [classCGrant]),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+      await expectLater(
+        tryOpen(
+          ActionKind.profilePin,
+          handle: 'aws-cli',
+          target: '/usr/bin/aws',
+          grants: [classCGrant],
+          runner: rNoClassA.runner,
+          runnerSigSk: rNoClassA.runnerSigSk,
+        ),
+        throwsA(isA<UnauthorizedAgentRequestException>()),
+      );
+
+      // Authorized profilePin against assigned Class C grant + Class C agent + matching target succeeds with SecurityClass.none.
+      final openedPin = await tryOpen(ActionKind.profilePin, handle: 'aws-cli', target: '/usr/bin/aws', grants: [classCGrant]);
+      expect(openedPin.securityClass, SecurityClass.none);
+    });
+
+    test('AGENT-H02: VaultAgentSecretResolver fails closed for all Class A actions instead of exporting raw secrets', () async {
+      final kv = KeyValueStore.memory();
+      final vaults = VaultRegistry(kv);
+      final vaultStore = VaultStore(kv, vaults, deriveKey: fastKdf);
+      final session = await vaultStore.setupVault('secret');
+      final loginId = _uuid.v4();
+      final noteId = _uuid.v4();
+      final vaultState = VaultState(
+        phase: VaultPhase.unlocked,
+        session: session,
+        vault: VaultInfo(id: vaults.active),
+        logins: [Login(id: loginId, name: 'SSH', username: 'root', password: 'raw-password-secret', addedAt: 1700000000)],
+        notes: [SecureNote(id: noteId, title: 'Private Key', text: 'BEGIN PRIVATE KEY', addedAt: 1700000000)],
+      );
+      final resolver = VaultAgentSecretResolver(() => vaultState);
+
+      PendingApprovalRequest makeClassAReq(ActionKind kind, String itemId) => PendingApprovalRequest(
+        requestId: _uuid.v4(),
+        accountId: accountId,
+        runnerId: _uuid.v4(),
+        runnerLabel: 'Host',
+        agentId: _uuid.v4(),
+        agentName: 'Agent',
+        grantHandle: 'h',
+        itemId: itemId,
+        verifiedTarget: 'github.com',
+        actionKind: kind,
+        securityClass: SecurityClass.classA,
+        isFirstTime: false,
+        sandboxVerified: true,
+        rawCdpRequested: false,
+        wysiwysPresent: true,
+        summaryFields: const [],
+        agentReason: '',
+        actionDigest: Uint8List(32),
+        requestBodyHash: Uint8List(32),
+        oneTimeKx1PublicKey: Uint8List(1600),
+        requestedDurationSec: 60,
+        runnerApproverEpoch: 1,
+        createdAt: fakeNow,
+        expiresAt: fakeNow.add(const Duration(minutes: 5)),
+      );
+
+      for (final kind in [ActionKind.passkeyAssert, ActionKind.sshLogin, ActionKind.gitSign, ActionKind.mtlsHandshake]) {
+        await expectLater(
+          resolver.resolvePayload(request: makeClassAReq(kind, loginId), grant: null, now: fakeNow),
+          throwsA(isA<UnauthorizedAgentRequestException>()),
+          reason: '${kind.name} must never export raw login password',
+        );
+        await expectLater(
+          resolver.resolvePayload(request: makeClassAReq(kind, noteId), grant: null, now: fakeNow),
+          throwsA(isA<UnauthorizedAgentRequestException>()),
+          reason: '${kind.name} must never export raw secure note',
+        );
+      }
+    });
+
+    test('AGENT-H01: agentBioWrapTag uses agentbio., avoids double prompting, and fails closed on legacy/invalidated keys', () async {
+      final kv = KeyValueStore.memory();
+      final vaults = VaultRegistry(kv);
+      final vaultStore = VaultStore(kv, vaults, deriveKey: fastKdf);
+      final session = await vaultStore.setupVault('master-passphrase');
+      final deviceKeys = FakeDeviceKeys();
+      var redundantGateCalls = 0;
+
+      final hwStore = HardwareApproverKeyStore(
+        deviceKeys: deviceKeys,
+        vaultStore: vaultStore,
+        keyValueStore: kv,
+        vaults: vaults,
+        session: () => session,
+      );
+      final hwService = AgentApproverService(
+        keyStore: hwStore,
+        replayStore: VaultAgentReplayStore(vaultStore: vaultStore, session: () => session),
+        biometricGate: CallbackBiometricGate((_) async {
+          redundantGateCalls++;
+          return true;
+        }),
+        pinnedServerOrigin: _serverOrigin,
+        clock: () => fakeNow,
+      );
+      addTearDown(hwService.dispose);
+
+      final phone = await hwService.enrollThisPhone(deviceId: _uuid.v4(), deviceLabel: 'Pixel');
+      final bioTag = agentBioWrapTag(vaults.active, phone.approverId);
+      expect(bioTag.startsWith('agentbio.'), isTrue);
+      expect(bioTag.startsWith('trust2.'), isFalse);
+
+      await hwService.createGenesisApproverSet(accountId: accountId, accountKeyVersion: 1);
+      // Hardware unwrap handles biometrics directly without redundant OwnerBiometricsGate pre-prompting!
+      expect(redundantGateCalls, 0);
+      expect(deviceKeys.reasons, hasLength(1));
+
+      // Invalidated / missing hardware key fails closed with HardwareApproverKeyUnavailableException.
+      deviceKeys.failNext = DeviceKeyProblem.missing;
+      await expectLater(
+        hwStore.loadBiometricApproverSigKey(phone.approverId, reason: 'Approve'),
+        throwsA(isA<HardwareApproverKeyUnavailableException>()),
+      );
+
+      // Legacy trust2. tag stored in bundle fails closed requiring re-enrollment.
+      final raw = Map<String, Object?>.of((await vaultStore.loadEncryptedValue(keyAgentApproverBundle, session))! as Map<String, Object?>);
+      raw['bioTag'] = 'trust2.agent.${vaults.active}.${phone.approverId}';
+      await vaultStore.saveEncryptedValue(keyAgentApproverBundle, raw, session);
+      await expectLater(
+        hwStore.loadBiometricApproverSigKey(phone.approverId, reason: 'Approve'),
+        throwsA(isA<HardwareApproverKeyUnavailableException>()),
+      );
+    });
+
+    test('AGENT-M01: CapabilityGrant.normalizeTargetHost rejects http://, userInfo, host:port@evil, and malformed targets', () {
+      expect(CapabilityGrant.normalizeTargetHost('api.github.com'), 'api.github.com');
+      expect(CapabilityGrant.normalizeTargetHost('API.GitHub.COM:443'), 'api.github.com');
+      expect(CapabilityGrant.normalizeTargetHost('https://api.github.com/repos/a/b'), 'api.github.com');
+      expect(CapabilityGrant.normalizeTargetHost('https://api.github.com:8443/v1'), 'api.github.com');
+      expect(CapabilityGrant.normalizeTargetHost('/usr/bin/aws'), '/usr/bin/aws');
+
+      for (final bad in [
+        '',
+        '   ',
+        'http://api.github.com',
+        'http://api.github.com/repos',
+        'ftp://api.github.com',
+        'https://api.github.com@evil.example/v1',
+        'https://user:pass@api.github.com/v1',
+        'api.github.com:443@evil.example',
+        'api.github.com@evil.example',
+        'api.github.com:0',
+        'api.github.com:65536',
+        'api.github.com:abc',
+        'api.github.com/evil',
+        'api.github.com?host=evil',
+        'api.github.com#frag',
+        'api.github.com evil.example',
+        'api..github.com',
+      ]) {
+        expect(CapabilityGrant.normalizeTargetHost(bad), isNull, reason: 'must reject "$bad"');
+      }
+
+      final grant = CapabilityGrant(
+        grantId: 'g',
+        handle: 'gh',
+        itemId: 'i',
+        label: 'GH',
+        allowedAgentIds: const ['a'],
+        securityClass: SecurityClass.classB,
+        hosts: const ['api.github.com'],
+      );
+      expect(grant.allowsTargetHost('api.github.com:443'), isTrue);
+      expect(grant.allowsTargetHost('https://api.github.com/v1'), isTrue);
+      expect(grant.allowsTargetHost('api.github.com:443@evil.example'), isFalse);
+      expect(grant.allowsTargetHost('http://api.github.com/v1'), isFalse);
+      expect(grant.allowsTargetHost('https://api.github.com@evil.example'), isFalse);
+    });
+
+    test('AGENT-M02: createPhonePairInit pins serverOrigin before biometric signing and rejects all-zero bundle fingerprint', () async {
+      final pairingSecret = randomBytes(32);
+      final runnerKeys = PairingKeys.derive(pairingSecret);
+      addTearDown(runnerKeys.dispose);
+      final genesis = await service.createGenesisApproverSet(accountId: accountId, accountKeyVersion: 1);
+      final validFingerprint = Uint8List.fromList(List<int>.generate(64, (i) => i + 1));
+
+      // 1) Mismatched qr.serverOrigin MUST be rejected BEFORE biometric signing (0 prompts!).
+      final evilQr = PairingQrUri(
+        serverOrigin: 'https://evil.attacker.example',
+        pairingId: runnerKeys.pairingId,
+        runnerPkHash: Uint8List(32),
+        pairingSecret: Uint8List.fromList(pairingSecret),
+      );
+      final promptsBefore = biometricPrompts;
+      await expectLater(
+        service.createPhonePairInit(
+          qr: evilQr,
+          accountId: accountId,
+          accountKeyVersion: 1,
+          accountBundleFingerprint: validFingerprint,
+          approverSetSigned: genesis.signedEnvelope,
+          accountDisplayName: 'Arsslen',
+          uploadToServer: false,
+        ),
+        throwsA(isA<CorruptedException>()),
+      );
+      expect(biometricPrompts, promptsBefore);
+
+      // 2) Missing pinned origin fails closed with MalformedException before biometric signing.
+      final unpinnedService = AgentApproverService(
+        keyStore: keyStore,
+        replayStore: replayStore,
+        biometricGate: CallbackBiometricGate((_) async {
+          biometricPrompts++;
+          return true;
+        }),
+        clock: () => fakeNow,
+      );
+      addTearDown(unpinnedService.dispose);
+      await unpinnedService.unlockForAppSession(service.activePhone!.approverId);
+      final goodQr = PairingQrUri(
+        serverOrigin: _serverOrigin,
+        pairingId: runnerKeys.pairingId,
+        runnerPkHash: Uint8List(32),
+        pairingSecret: Uint8List.fromList(pairingSecret),
+      );
+      await expectLater(
+        unpinnedService.createPhonePairInit(
+          qr: goodQr,
+          accountId: accountId,
+          accountKeyVersion: 1,
+          accountBundleFingerprint: validFingerprint,
+          approverSetSigned: genesis.signedEnvelope,
+          accountDisplayName: 'Arsslen',
+          uploadToServer: false,
+        ),
+        throwsA(isA<MalformedException>()),
+      );
+      expect(biometricPrompts, promptsBefore);
+
+      // 3) All-zero 64-byte accountBundleFingerprint is rejected before biometric signing.
+      final goodQr2 = PairingQrUri(
+        serverOrigin: _serverOrigin,
+        pairingId: runnerKeys.pairingId,
+        runnerPkHash: Uint8List(32),
+        pairingSecret: Uint8List.fromList(pairingSecret),
+      );
+      await expectLater(
+        service.createPhonePairInit(
+          qr: goodQr2,
+          accountId: accountId,
+          accountKeyVersion: 1,
+          accountBundleFingerprint: Uint8List(64),
+          approverSetSigned: genesis.signedEnvelope,
+          accountDisplayName: 'Arsslen',
+          uploadToServer: false,
+        ),
+        throwsA(isA<MalformedException>()),
+      );
+      expect(biometricPrompts, promptsBefore);
+    });
+
+    test('AgentAccessController._hydrateFromVault fails closed when approverEpoch > 1 has inactive/unknown signer', () async {
+      final kv = KeyValueStore.memory();
+      final vaults = VaultRegistry(kv);
+      final vaultStore = VaultStore(kv, vaults, deriveKey: fastKdf);
+      final session = await vaultStore.setupVault('secret');
+
+      // Construct an epoch-2 ApproverSet signed by a signerApproverId NOT present in active[].
+      final forgedBody = ApproverSetBody(
+        sigSuite: SigSuite.sig2,
+        accountId: uuidBytes(accountId),
+        accountKeyVersion: 1,
+        approverEpoch: 2,
+        prevApproverSetHash: Uint8List.fromList(List<int>.filled(32, 0xaa)),
+        signerApproverId: uuidBytes(_uuid.v4()), // NOT in active!
+        active: [service.activePhone!.toApproverEntry()],
+        revoked: const [],
+        issuedAt: fakeNow.millisecondsSinceEpoch ~/ 1000,
+      );
+      final forgedBodyBytes = forgedBody.encode();
+      final fakeSig = Uint8List(Sig2.signatureLength);
+      final forgedEnvelope = concatBytes([u8(SigSuite.sig2.toWireByte()), lp(fakeSig), lp(forgedBodyBytes)]);
+
+      await vaultStore.saveEncryptedValue(keyAgentControllerState, {
+        'v': 1,
+        'enabled': true,
+        'accountId': accountId,
+        'approverSetSigned': b64urlEncode(forgedEnvelope),
+        'manifestSeq': 1,
+      }, session);
+
+      final container = ProviderContainer(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(kv),
+          vaultRegistryProvider.overrideWithValue(vaults),
+          vaultStoreProvider.overrideWithValue(vaultStore),
+          vaultControllerProvider.overrideWith(() => _UnlockedVaultController(session, vaults.active)),
+          clockProvider.overrideWithValue(() => fakeNow),
+          approverKeyStoreProvider.overrideWithValue(InMemoryApproverKeyStore()),
+          agentReplayStoreProvider.overrideWithValue(InMemoryAgentReplayStore()),
+          agentBiometricGateProvider.overrideWithValue(CallbackBiometricGate((_) async => true)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(agentAccessControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      // Must fail closed: enabled remains false and approverSet stays null.
+      expect(container.read(agentAccessControllerProvider).enabled, isFalse);
+      expect(container.read(agentAccessControllerProvider.notifier).currentApproverSet, isNull);
+    });
+  });
+}
+
+class _UnlockedVaultController extends VaultController {
+  _UnlockedVaultController(this._session, this._vaultId);
+
+  final VaultSession _session;
+  final String _vaultId;
+
+  @override
+  VaultState build() => VaultState(
+    phase: VaultPhase.unlocked,
+    session: _session,
+    vault: VaultInfo(id: _vaultId),
+  );
 }

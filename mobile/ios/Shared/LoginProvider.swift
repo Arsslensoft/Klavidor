@@ -90,8 +90,8 @@ enum LoginProvider {
   /// in as a change; any other is new, named after the site or the app, and
   /// goes to the only vault that saves, or the one the person picks.
   static func save(
-    site: String?, appName: String, username: String, password: String, generatedFilled: Bool, generated: Bool, vaults: [PasskeyVault],
-    logins: [VaultLogin], picks: [String: [AutofillPick]], at: Int64, newId: () -> String
+    site: String?, appName: String, appIdentifier: String? = nil, username: String, password: String, generatedFilled: Bool, generated: Bool,
+    vaults: [PasskeyVault], logins: [VaultLogin], picks: [String: [AutofillPick]], at: Int64, newId: () -> String
   ) -> Save? {
     guard !password.isEmpty, let first = vaults.first else { return nil }
     if generatedFilled {
@@ -99,8 +99,15 @@ enum LoginProvider {
     }
     let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
     let wanted = user.isEmpty ? nil : user.lowercased()
+    let verifiedAppId = appIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
     func mine(_ entry: VaultLogin) -> Bool {
-      guard let site else { return entry.login.domains.isEmpty && entry.login.name == appName }
+      guard let site else {
+        // Never match an existing app-only login by spoofable displayName/title; bind strictly to
+        // OS-verified service.identifier (non-web app identifier) or create a new entry.
+        guard let verifiedAppId, !verifiedAppId.isEmpty else { return false }
+        let picked = picks[entry.vault]?.contains { $0.host == verifiedAppId && $0.account == entry.login.id } ?? false
+        return picked || (entry.login.domains.isEmpty && entry.login.name == verifiedAppId)
+      }
       let picked = picks[entry.vault]?.contains { $0.host == site && $0.account == entry.login.id } ?? false
       return picked || HostMatch.matches(host: site, domains: entry.login.domains)
     }
