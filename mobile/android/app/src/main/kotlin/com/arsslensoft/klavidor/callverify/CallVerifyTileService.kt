@@ -1,5 +1,6 @@
 package com.arsslensoft.klavidor.callverify
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -24,6 +25,8 @@ class CallVerifyTileService : TileService() {
         tile.updateTile()
     }
 
+    // The deprecated Intent overload is only used below Android 14, where it is the only one there is
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
         unlockAndRun {
