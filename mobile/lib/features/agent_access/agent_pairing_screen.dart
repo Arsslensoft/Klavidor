@@ -628,6 +628,7 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _qrInput,
+                enableIMEPersonalizedLearning: false,
                 decoration: const InputDecoration(
                   labelText: 'Or paste klavidor-agent://pair/v1 URI',
                   hintText: 'klavidor-agent://pair/v1?s=https://...',
@@ -703,6 +704,7 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _sasSessionInput,
+                enableIMEPersonalizedLearning: false,
                 decoration: const InputDecoration(
                   labelText: 'Pairing session ID',
                   hintText: 'Paste session ID from klavidor-agent pair --no-qr',
@@ -732,6 +734,7 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
                 else ...[
                   TextField(
                     controller: _sasWordsInput,
+                    enableIMEPersonalizedLearning: false,
                     maxLines: 2,
                     autocorrect: false,
                     enableSuggestions: false,
@@ -798,6 +801,7 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: _enrollQrInput,
+                enableIMEPersonalizedLearning: false,
                 decoration: const InputDecoration(
                   labelText: 'Or paste klavidor-agent://enroll/v1 URI',
                   hintText: 'klavidor-agent://enroll/v1?i=...',

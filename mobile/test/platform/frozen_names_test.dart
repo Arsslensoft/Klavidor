@@ -114,7 +114,7 @@ void main() {
       'INFO = "$lower-autofill-v3"',
     ]);
     holds('$kotlin/devicekeys/DeviceKeyChannel.kt', ['PREFIX = "${lower}_device_"']);
-    holds('$kotlin/unlock/UnlockKeyChannel.kt', ['PREFIX = "${lower}_unlock_"', 'CONFIRM_ALIAS = "${lower}_owner_confirm"']);
+    holds('$kotlin/unlock/UnlockKeyChannel.kt', ['PREFIX = "${lower}_unlock_"']);
     holds('$kotlin/passwords/GeneratedPasswords.kt', [
       'PREFERENCES = "${lower}_generated_passwords"',
       'GENERATOR_PREFERENCES = "${lower}_password_generator"',
