@@ -204,7 +204,7 @@ void main() {
         ],
         ['Apple receipt', 'Lease'],
       );
-      expect(VaultFilter.values.indexOf(VaultFilter.files), VaultFilter.values.indexOf(VaultFilter.identities) + 1);
+      expect(VaultFilter.values.indexOf(VaultFilter.files), VaultFilter.values.indexOf(VaultFilter.safeCodes) + 1);
     });
 
     test("finds a File item by its name, notes, and its file's name and type", () {

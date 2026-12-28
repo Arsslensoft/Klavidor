@@ -23,6 +23,7 @@ const _vaultRows = [
   'vault.add.login',
   'vault.add.card',
   'vault.add.identity',
+  'vault.add.safeCode',
   'vault.add.note',
   'files.add',
   'vault.add.passkey',
@@ -76,6 +77,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     for (final (filter, id) in [
       (VaultFilter.cards, 'vault.add.card'),
+      (VaultFilter.safeCodes, 'vault.add.safeCode'),
       (VaultFilter.files, 'files.add'),
       (VaultFilter.keys, 'vault.add.keys'),
       (VaultFilter.all, 'vault.add.login'),
