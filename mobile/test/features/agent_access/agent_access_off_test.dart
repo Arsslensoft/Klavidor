@@ -41,6 +41,8 @@ void main() {
       agentApproverServiceProvider,
       agentAccessControllerProvider,
     ]) {
+      // Its replacement is not offered on a provider of any type
+      // ignore: deprecated_member_use
       expect(app.container.exists(provider), isFalse, reason: '$provider');
     }
   });
