@@ -85,10 +85,12 @@ enum LoginProvider {
   /// A password iOS filled from Klavidor's generator and the form not yet sent
   /// ([generatedFilled]) is a generated record for the vault used last, kept
   /// even if no save follows. Otherwise a login of one of the vaults for the
-  /// same site, or app of that name, and username, whatever its case, is
-  /// updated in its own vault, keeping its id so the app takes the password
-  /// in as a change; any other is new, named after the site or the app, and
-  /// goes to the only vault that saves, or the one the person picks.
+  /// same site, or the same app, and username, whatever its case, is updated
+  /// in its own vault, keeping its id so the app takes the password in as a
+  /// change; any other is new, named after the site or the app, and goes to
+  /// the only vault that saves, or the one the person picks. An app is told by
+  /// [appIdentifier], which iOS verifies and the record keeps, never by its
+  /// name, which any app may claim.
   static func save(
     site: String?, appName: String, appIdentifier: String? = nil, username: String, password: String, generatedFilled: Bool, generated: Bool,
     vaults: [PasskeyVault], logins: [VaultLogin], picks: [String: [AutofillPick]], at: Int64, newId: () -> String
@@ -100,14 +102,11 @@ enum LoginProvider {
     let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
     let wanted = user.isEmpty ? nil : user.lowercased()
     let verifiedAppId = appIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
+    // iOS saves no signing certificate: an empty one says the identifier is an iOS app's
+    let app: InboxApp? = site == nil ? verifiedAppId.flatMap({ $0.isEmpty ? nil : InboxApp(packageName: $0, cert: "") }) : nil
     func mine(_ entry: VaultLogin) -> Bool {
-      guard let site else {
-        // Never match an existing app-only login by spoofable displayName/title; bind strictly to
-        // OS-verified service.identifier (non-web app identifier) or create a new entry.
-        guard let verifiedAppId, !verifiedAppId.isEmpty else { return false }
-        let picked = picks[entry.vault]?.contains { $0.host == verifiedAppId && $0.account == entry.login.id } ?? false
-        return picked || (entry.login.domains.isEmpty && entry.login.name == verifiedAppId)
-      }
+      // An app's identifier is no host: neither the name nor a website's pick of a login makes it the app's
+      guard let site else { return app.map { entry.login.app == $0.packageName } ?? false }
       let picked = picks[entry.vault]?.contains { $0.host == site && $0.account == entry.login.id } ?? false
       return picked || HostMatch.matches(host: site, domains: entry.login.domains)
     }
@@ -117,14 +116,14 @@ enum LoginProvider {
       }
       guard let held else { continue }
       let record = LoginRecord.login(
-        id: held.login.id, name: held.login.name, username: user.isEmpty ? nil : user, password: password, site: site, app: nil,
+        id: held.login.id, name: held.login.name, username: user.isEmpty ? nil : user, password: password, site: site, app: app,
         generated: generated, at: at)
       return Save(record: record, vault: vault, vaults: vaults, update: true)
     }
     let name = site.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? appName
     guard !name.isEmpty else { return nil }
     let record = LoginRecord.login(
-      id: newId(), name: name, username: user.isEmpty ? nil : user, password: password, site: site, app: nil, generated: generated, at: at)
+      id: newId(), name: name, username: user.isEmpty ? nil : user, password: password, site: site, app: app, generated: generated, at: at)
     return Save(record: record, vault: vaults.count == 1 ? first : nil, vaults: vaults, update: false)
   }
 }
