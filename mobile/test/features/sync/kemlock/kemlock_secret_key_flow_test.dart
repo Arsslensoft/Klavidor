@@ -254,6 +254,15 @@ void main() {
     await flow.password(_password);
   });
 
+  test('the sign-in is told whose address was typed, whether or not a key is held for that account', () async {
+    final flow = _flow(server, values);
+
+    await flow.connect(_address, _email, accountId: _user);
+
+    expect(flow.holdsSecretKey, isFalse);
+    expect(flow.signIn.secretKeyAccountId, _user);
+  });
+
   test('after "Turn off", a refusal says that a Secret Key may be wanted', () async {
     await server.registerWithSecretKey(_password, account, KmSecretKeyV2.generate());
     await store.pinSecretKeyVersion(_server, _email, 2);

@@ -232,8 +232,9 @@ class KmSetupFlow {
       secretKey: held?.v1,
       secretKeyV2: held?.v2,
       secretKeyKeyVersion: keys == null || id == null ? null : await keys.secretKeyKeyVersion(url, id),
-      // The held key is this account's: a passkey or SSO may sign in another, which it is not used for
-      secretKeyAccountId: held == null ? null : id,
+      // The typed address's account: a passkey or SSO may sign in another, which neither its held key nor what this phone
+      // pinned of its sign-ins says anything about
+      secretKeyAccountId: id,
       minSecretKeyVersion: _pinnedSecretKey,
       rememberSecretKeyVersion: keys == null ? null : (version) => keys.pinSecretKeyVersion(url, email, version),
       minAuthProtocolVersion: keys == null ? 1 : await keys.minAuthProtocolVersion(url, _email),
