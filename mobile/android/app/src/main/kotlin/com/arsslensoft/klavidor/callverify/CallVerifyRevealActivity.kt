@@ -31,7 +31,8 @@ import javax.crypto.Cipher
  *
  * Enforces `FLAG_SECURE` and `HIDE_OVERLAY_WINDOWS` (via [ObscuredTouches]),
  * binds strong-biometric decryption per operation via `BiometricPrompt.CryptoObject`
- * (falling back to device PIN/passcode via `KEY_ALIAS_CRED` when needed),
+ * (falling back to device PIN/passcode via `KEY_ALIAS_CRED` when needed, bound the
+ * same way on Android 11+),
  * uses monotonic `SystemClock.elapsedRealtime()` for the 60-second auto-hide,
  * and wipes immediately on `onPause()` / `onStop()` once revealed.
  */
@@ -123,13 +124,23 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         // Prepare CryptoObject cipher off the main thread so strong biometrics are bound per operation.
         worker.execute {
             val bioCipher = if (hasStrongBio && !allowInstantFallback) CallVerifyStore.prepareBioDecrypter(applicationContext) else null
-            val hasCred = hasDeviceCred && (allowInstantFallback || CallVerifyStore.hasCredFallback(applicationContext))
+            val credCipher = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && hasDeviceCred && !allowInstantFallback) {
+                CallVerifyStore.prepareCredDecrypter(applicationContext)
+            } else {
+                null
+            }
+            // The instant copy has no PIN-wrapped key, and before Android 11 the PIN prompt takes no cipher
+            val hasCred = hasDeviceCred && when {
+                allowInstantFallback -> true
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> credCipher != null
+                else -> CallVerifyStore.hasCredFallback(applicationContext)
+            }
             handler.post {
                 if (isFinishing || isDestroyed) return@post
                 if (bioCipher != null) {
-                    promptStrongBiometric(bioCipher, canFallbackToPin = hasCred, km = km)
+                    promptStrongBiometric(bioCipher, canFallbackToPin = hasCred, km = km, credCipher = credCipher)
                 } else if (hasCred) {
-                    promptDeviceCredential(km)
+                    promptDeviceCredential(km, credCipher)
                 } else if (allowInstantFallback) {
                     unlockAndReveal(allowInstant = true)
                 } else {
@@ -139,7 +150,7 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         }
     }
 
-    private fun promptStrongBiometric(cipher: Cipher, canFallbackToPin: Boolean, km: KeyguardManager?) {
+    private fun promptStrongBiometric(cipher: Cipher, canFallbackToPin: Boolean, km: KeyguardManager?, credCipher: Cipher?) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
@@ -156,7 +167,7 @@ class CallVerifyRevealActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON && canFallbackToPin) {
-                        promptDeviceCredential(km)
+                        promptDeviceCredential(km, credCipher)
                     } else {
                         authenticating = false
                         finishAndWipe()
@@ -177,11 +188,12 @@ class CallVerifyRevealActivity : AppCompatActivity() {
             prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
         } catch (_: Exception) {
             authenticating = false
-            if (canFallbackToPin) promptDeviceCredential(km) else finishAndWipe()
+            if (canFallbackToPin) promptDeviceCredential(km, credCipher) else finishAndWipe()
         }
     }
 
-    private fun promptDeviceCredential(km: KeyguardManager?) {
+    /** [cipher] is null before Android 11 and for the instant copy, which no PIN key protects. */
+    private fun promptDeviceCredential(km: KeyguardManager?, cipher: Cipher?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val prompt = BiometricPrompt(
                 this,
@@ -189,8 +201,12 @@ class CallVerifyRevealActivity : AppCompatActivity() {
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         authenticating = false
-                        if (!isFinishing && !isDestroyed) {
-                            unlockAndReveal(allowInstant = pendingAllowInstantFallback)
+                        if (isFinishing || isDestroyed) return
+                        val authorized = result.cryptoObject?.cipher
+                        when {
+                            authorized != null -> unlockAndReveal(allowInstant = false, authorizedCredCipher = authorized)
+                            pendingAllowInstantFallback -> unlockAndReveal(allowInstant = true)
+                            else -> finishAndWipe()
                         }
                     }
 
@@ -207,7 +223,11 @@ class CallVerifyRevealActivity : AppCompatActivity() {
                 .build()
             authenticating = true
             try {
-                prompt.authenticate(info)
+                if (cipher != null) {
+                    prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+                } else {
+                    prompt.authenticate(info)
+                }
             } catch (_: Exception) {
                 authenticating = false
                 finishAndWipe()
@@ -234,12 +254,17 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         }
     }
 
-    private fun unlockAndReveal(allowInstant: Boolean, authorizedBioCipher: Cipher? = null) {
+    private fun unlockAndReveal(
+        allowInstant: Boolean,
+        authorizedBioCipher: Cipher? = null,
+        authorizedCredCipher: Cipher? = null,
+    ) {
         worker.execute {
             val loaded = CallVerifyStore.readSecrets(
                 applicationContext,
                 allowInstant = allowInstant,
                 authorizedBioCipher = authorizedBioCipher,
+                authorizedCredCipher = authorizedCredCipher,
             )
             val words = if (loaded.isNullOrEmpty()) emptyList() else SafeCodeOtp.loadWordlist(applicationContext)
             handler.post {

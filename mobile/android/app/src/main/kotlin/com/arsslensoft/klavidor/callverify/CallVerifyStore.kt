@@ -42,8 +42,10 @@ import javax.crypto.spec.SecretKeySpec
  *      (`timeout = 0` / `-1`) strong biometric authentication (`BiometricPrompt.CryptoObject`),
  *      invalidated whenever biometric enrollment changes.
  *   2. `KEY_ALIAS_CRED` — RSA-2048 OAEP key requiring `AUTH_DEVICE_CREDENTIAL`
- *      with a minimal 5-second window for PIN/passcode fallback on devices without
- *      strong biometrics (or after biometric enrollment invalidates `KEY_ALIAS_BIO`).
+ *      for PIN/passcode fallback on devices without strong biometrics (or after
+ *      biometric enrollment invalidates `KEY_ALIAS_BIO`). Android 11+ authorizes
+ *      each operation through `BiometricPrompt.CryptoObject`; Android 7-10 allow
+ *      only a time window, kept at 5 seconds.
  * - Opt-in instant reveal mode (`instantReveal == true`):
  *   secrets are encrypted under a separate AES-256-GCM Keystore key
  *   (`KEY_ALIAS_INSTANT`), deleted immediately whenever instant reveal is turned off.
@@ -56,7 +58,9 @@ object CallVerifyStore {
     private const val LEGACY_KEY_ALIAS = "com.arsslensoft.klavidor.callverify.aes.v1"
     private const val LEGACY_AUTH_ALIAS = "com.arsslensoft.klavidor.callverify.auth.v1"
     private const val KEY_ALIAS_BIO = "com.arsslensoft.klavidor.callverify.bio.v1"
-    private const val KEY_ALIAS_CRED = "com.arsslensoft.klavidor.callverify.cred.v1"
+    // The first PIN key, with a time window on every version: only deleted now
+    private const val LEGACY_CRED_ALIAS = "com.arsslensoft.klavidor.callverify.cred.v1"
+    private const val KEY_ALIAS_CRED = "com.arsslensoft.klavidor.callverify.cred.v2"
     private const val KEY_ALIAS_INSTANT = "com.arsslensoft.klavidor.callverify.instant.v1"
     private const val KEY_ALIAS_INDEX = "com.arsslensoft.klavidor.callverify.index.v1"
 
@@ -257,10 +261,12 @@ object CallVerifyStore {
             .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
             .setUserAuthenticationRequired(true)
-            .setInvalidatedByBiometricEnrollment(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.setUserAuthenticationParameters(CRED_VALIDITY_SECONDS, KeyProperties.AUTH_DEVICE_CREDENTIAL)
+            // Per operation: the PIN prompt authorizes the one cipher it was given
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_DEVICE_CREDENTIAL)
         } else {
+            // Before Android 11 a key cannot be bound to a PIN prompt's CryptoObject, and
+            // ConfirmDeviceCredential returns no cipher: a short time window is the only way
             @Suppress("DEPRECATION")
             builder.setUserAuthenticationValidityDurationSeconds(CRED_VALIDITY_SECONDS)
         }
@@ -359,13 +365,21 @@ object CallVerifyStore {
      * Returns null if biometric unwrap is unavailable or invalidated (caller falls
      * back to device credential).
      */
-    fun prepareBioDecrypter(context: Context): Cipher? = synchronized(storeLock) {
+    fun prepareBioDecrypter(context: Context): Cipher? = prepareDecrypter(context, "wkBio", KEY_ALIAS_BIO)
+
+    /**
+     * The same for `KEY_ALIAS_CRED`, for a device-credential prompt on Android 11+.
+     * Returns null when the active auth copy has no usable PIN-wrapped DEK.
+     */
+    fun prepareCredDecrypter(context: Context): Cipher? = prepareDecrypter(context, "wkCred", KEY_ALIAS_CRED)
+
+    private fun prepareDecrypter(context: Context, wrappedKeyField: String, alias: String): Cipher? = synchronized(storeLock) {
         val file = File(dir(context), COPY_FILE)
         if (!file.isFile) return null
         return try {
             val env = JSONObject(file.readText(Charsets.UTF_8))
-            if (env.optInt("v") != FORMAT_VERSION || env.optString("wkBio", "").isEmpty()) return null
-            val priv = keyStore().getKey(KEY_ALIAS_BIO, null) as? PrivateKey ?: return null
+            if (env.optInt("v") != FORMAT_VERSION || env.optString(wrappedKeyField, "").isEmpty()) return null
+            val priv = keyStore().getKey(alias, null) as? PrivateKey ?: return null
             Cipher.getInstance(RSA_TRANSFORMATION).apply {
                 init(Cipher.DECRYPT_MODE, priv, oaepSpec)
             }
@@ -437,6 +451,7 @@ object CallVerifyStore {
             val root = dir(context)
             deleteAlias(LEGACY_KEY_ALIAS)
             deleteAlias(LEGACY_AUTH_ALIAS)
+            deleteAlias(LEGACY_CRED_ALIAS)
 
             val sealedIndex = sealWithAes(KEY_ALIAS_INDEX, indexJson, locked, requireUnlocked = false)
 
@@ -517,10 +532,12 @@ object CallVerifyStore {
      *
      * - If [authorizedBioCipher] is provided, unwraps `wkBio` with that
      *   `BiometricPrompt.CryptoObject`-authorized cipher.
+     * - Else if [authorizedCredCipher] is provided (Android 11+), unwraps `wkCred`
+     *   with it.
      * - Else if [allowInstant] is true and `active.instant.copy` exists while
      *   the device is unlocked, decrypts `active.instant.copy`.
-     * - Else unwraps `wkCred` using `KEY_ALIAS_CRED` (requires OS device credential
-     *   authentication within 5 seconds).
+     * - Else, on Android 7-10, unwraps `wkCred` using `KEY_ALIAS_CRED` (requires OS
+     *   device credential authentication within 5 seconds).
      *
      * Caller MUST invoke [SecretEntry.wipe] on every returned entry once done.
      */
@@ -528,6 +545,7 @@ object CallVerifyStore {
         context: Context,
         allowInstant: Boolean,
         authorizedBioCipher: Cipher? = null,
+        authorizedCredCipher: Cipher? = null,
     ): List<SecretEntry>? = synchronized(storeLock) {
         val root = dir(context)
         return try {
@@ -539,11 +557,16 @@ object CallVerifyStore {
                     if (env.optInt("v") != FORMAT_VERSION) return null
                     decryptEnvelopeWithCipher(env, "wkBio", authorizedBioCipher) ?: return null
                 }
+                authorizedCredCipher != null && authFile.isFile -> {
+                    val env = JSONObject(authFile.readText(Charsets.UTF_8))
+                    if (env.optInt("v") != FORMAT_VERSION) return null
+                    decryptEnvelopeWithCipher(env, "wkCred", authorizedCredCipher) ?: return null
+                }
                 allowInstant && instantFile.isFile -> {
                     if (isDeviceLocked(context)) return null
                     openWithAes(KEY_ALIAS_INSTANT, instantFile.readText(Charsets.UTF_8)) ?: return null
                 }
-                authFile.isFile -> {
+                authFile.isFile && Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> {
                     val env = JSONObject(authFile.readText(Charsets.UTF_8))
                     if (env.optInt("v") != FORMAT_VERSION) return null
                     val priv = keyStore().getKey(KEY_ALIAS_CRED, null) as? PrivateKey ?: return null
@@ -592,6 +615,7 @@ object CallVerifyStore {
         val aliases = arrayOf(
             LEGACY_KEY_ALIAS,
             LEGACY_AUTH_ALIAS,
+            LEGACY_CRED_ALIAS,
             KEY_ALIAS_BIO,
             KEY_ALIAS_CRED,
             KEY_ALIAS_INSTANT,
