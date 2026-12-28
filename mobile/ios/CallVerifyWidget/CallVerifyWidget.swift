@@ -137,7 +137,7 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
       configured: true,
       instantReveal: false,
       layout: .largeSingle,
-      items: [CallVerifyStore.IndexEntry(id: "placeholder", name: "Family", period: 300, wordlist: "eff_en")],
+      items: [CallVerifyStore.IndexEntry(id: "placeholder", name: String(localized: "Family"), period: 300, wordlist: "eff_en")],
       revealedName: nil,
       revealedWords: nil,
       revealedDigits: nil,
@@ -206,9 +206,9 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
         let prevHint: String?
         if let prevDigits = snap.previousDigits {
           if let prevWords = snap.previousWords {
-            prevHint = "Prev: \(prevWords) (\(prevDigits))"
+            prevHint = String(localized: "Prev: \(prevWords) (\(prevDigits))")
           } else {
-            prevHint = "Prev: \(prevDigits)"
+            prevHint = String(localized: "Prev: \(prevDigits)")
           }
         } else {
           prevHint = nil
@@ -304,7 +304,7 @@ struct SafeCodeWidgetView: View {
     case .accessoryRectangular:
       Button(intent: OpenCallVerifyIntent(codeId: entry.items.first?.id ?? "__any__")) {
         VStack(alignment: .leading, spacing: 2) {
-          Label(entry.items.first?.name ?? "Safe Code", systemImage: "checkmark.shield.fill")
+          Label(entry.items.first?.name ?? String(localized: "Safe Code"), systemImage: "checkmark.shield.fill")
             .font(.headline)
             .lineLimit(1)
           Text("Tap to verify")
@@ -436,7 +436,7 @@ struct SafeCodeWidgetView: View {
   private func revealedView(digits: String) -> some View {
     Button(intent: HideSafeCodeIntent()) {
       VStack(spacing: 4) {
-        Text(entry.revealedName ?? "Safe Code")
+        Text(entry.revealedName ?? String(localized: "Safe Code"))
           .font(.caption.bold())
           .foregroundStyle(.secondary)
           .lineLimit(1)

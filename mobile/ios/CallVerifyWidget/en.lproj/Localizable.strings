@@ -1,0 +1,25 @@
+/* Klavidor’s Call Verify widget and controls, in English. */
+"Safe Code" = "Safe Code";
+"Safe Codes" = "Safe Codes";
+"Klavidor Safe Code" = "Klavidor Safe Code";
+"Family" = "Family";
+"Widget Layout" = "Widget Layout";
+"Extra-large card (1 code)" = "Extra-large card (1 code)";
+"Multiple codes (up to 3)" = "Multiple codes (up to 3)";
+"Choose Safe Code" = "Choose Safe Code";
+"Pick which family or contact Safe Code to pin to this widget." = "Pick which family or contact Safe Code to pin to this widget.";
+"Primary Safe Code" = "Primary Safe Code";
+"Medium Layout" = "Medium Layout";
+"Reveal Safe Code" = "Reveal Safe Code";
+"Shows the live family verification code in the widget for 60 seconds." = "Shows the live family verification code in the widget for 60 seconds.";
+"Safe Code ID" = "Safe Code ID";
+"Hide Safe Code" = "Hide Safe Code";
+"Prev: %@ (%@)" = "Prev: %@ (%@)";
+"Prev: %@" = "Prev: %@";
+"Tap to verify" = "Tap to verify";
+"Enable Call Verify in Settings" = "Enable Call Verify in Settings";
+"Verify" = "Verify";
+"Verify a family member or contact during a phone or VoIP call." = "Verify a family member or contact during a phone or VoIP call.";
+"Verify Call" = "Verify Call";
+"Open your family Safe Code during an active call." = "Open your family Safe Code during an active call.";
+"Opens Klavidor to verify a family member or contact during a call." = "Opens Klavidor to verify a family member or contact during a call.";
