@@ -49,15 +49,15 @@ final class CallVerifyChannel {
     }
   }
 
-  /// Handles `klavidor://call-verify?id=<safeCodeId>&t=<launchToken>` opened from
-  /// a Lock Screen accessory widget. Rejects any URL without a valid App Group
-  /// launch token so external apps and webpages cannot trigger Call Verify.
+  /// Handles `klavidor://call-verify?id=<safeCodeId>&t=<launchToken>` if invoked.
+  /// Consumes and rotates the App Group launch token in constant time so tokens are
+  /// single-use and unauthenticated callers cannot trigger Call Verify.
   @discardableResult
   func handleURL(_ url: URL) -> Bool {
     guard url.scheme?.lowercased() == "klavidor", url.host?.lowercased() == "call-verify" else { return false }
     let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     let token = components?.queryItems?.first(where: { $0.name == "t" })?.value
-    guard store.verifyLaunchToken(token) else { return true }
+    guard store.consumeLaunchToken(token) else { return true }
     let id = components?.queryItems?.first(where: { $0.name == "id" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
     deliverCodeId(id?.isEmpty == false ? id! : "__any__")
     return true

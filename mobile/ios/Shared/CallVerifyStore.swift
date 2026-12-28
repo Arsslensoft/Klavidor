@@ -223,6 +223,17 @@ struct CallVerifyStore {
     return bytes.map { String(format: "%02x", $0) }.joined()
   }
 
+  @discardableResult
+  func rotateLaunchToken() throws -> String {
+    let token = try Self.generateLaunchToken()
+    try atomicWrite(
+      Data(token.utf8),
+      to: launchTokenURL,
+      protection: .completeFileProtectionUntilFirstUserAuthentication
+    )
+    return token
+  }
+
   func readLaunchToken() -> String? {
     guard let text = try? String(contentsOf: launchTokenURL, encoding: .utf8) else { return nil }
     let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -238,6 +249,16 @@ struct CallVerifyStore {
       diff |= a ^ b
     }
     return diff == 0
+  }
+
+  /// Verifies [candidate] in constant time and immediately rotates `launch.token` on success so
+  /// any consumed token is single-use and cannot be replayed.
+  func consumeLaunchToken(_ candidate: String?) -> Bool {
+    guard verifyLaunchToken(candidate) else { return false }
+    if (try? rotateLaunchToken()) == nil {
+      try? FileManager.default.removeItem(at: launchTokenURL)
+    }
+    return true
   }
 
   func write(copyJson: String, indexJson: String, instantReveal: Bool) -> Bool {
@@ -260,19 +281,7 @@ struct CallVerifyStore {
           return false
         }
       }
-      if readLaunchToken() == nil {
-        let token = try Self.generateLaunchToken()
-        try atomicWrite(
-          Data(token.utf8),
-          to: launchTokenURL,
-          protection: .completeFileProtectionUntilFirstUserAuthentication
-        )
-      } else {
-        try? FileManager.default.setAttributes(
-          [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-          ofItemAtPath: launchTokenURL.path
-        )
-      }
+      _ = try rotateLaunchToken()
       try atomicWrite(Data(indexJson.utf8), to: indexURL, protection: .completeFileProtection)
       try? FileManager.default.removeItem(at: revealURL)
       return true

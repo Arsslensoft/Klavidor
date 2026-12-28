@@ -119,7 +119,6 @@ struct SafeCodeEntry: TimelineEntry {
   let instantReveal: Bool
   let layout: SafeCodeLayoutStyle
   let items: [CallVerifyStore.IndexEntry]
-  let launchToken: String?
   let revealedName: String?
   let revealedWords: String?
   let revealedDigits: String?
@@ -139,7 +138,6 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
       instantReveal: false,
       layout: .largeSingle,
       items: [CallVerifyStore.IndexEntry(id: "placeholder", name: "Family", period: 300, wordlist: "eff_en")],
-      launchToken: nil,
       revealedName: nil,
       revealedWords: nil,
       revealedDigits: nil,
@@ -170,7 +168,6 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
         instantReveal: false,
         layout: configuration.layout,
         items: [],
-        launchToken: store.readLaunchToken(),
         revealedName: nil,
         revealedWords: nil,
         revealedDigits: nil,
@@ -184,7 +181,6 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
 
     let visibleItems = orderedItems(index.entries, primaryId: configuration.primary?.id)
     let isHomeScreen = context.family == .systemSmall || context.family == .systemMedium
-    let token = store.readLaunchToken()
 
     // If opt-in Instant Reveal was just tapped on a Home Screen widget showing this code,
     // emit the live entry now, auto-hide at expiry (<= 60s), and request a fresh hidden
@@ -224,7 +220,6 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
           instantReveal: true,
           layout: configuration.layout,
           items: visibleItems,
-          launchToken: token,
           revealedName: secret.name,
           revealedWords: snap.formattedWords,
           revealedDigits: snap.formattedDigits,
@@ -265,7 +260,6 @@ struct SafeCodeTimelineProvider: AppIntentTimelineProvider {
       instantReveal: instantReveal,
       layout: configuration.layout,
       items: entries,
-      launchToken: store.readLaunchToken(),
       revealedName: nil,
       revealedWords: nil,
       revealedDigits: nil,
@@ -292,41 +286,33 @@ struct SafeCodeWidgetView: View {
   @Environment(\.widgetFamily) private var family
   let entry: SafeCodeEntry
 
-  /// Lock Screen accessory URL authenticated by the App Group launch token.
-  private func accessoryOpenURL(for id: String) -> URL? {
-    guard let token = entry.launchToken else { return nil }
-    var components = URLComponents()
-    components.scheme = "klavidor"
-    components.host = "call-verify"
-    components.queryItems = [
-      URLQueryItem(name: "id", value: id),
-      URLQueryItem(name: "t", value: token),
-    ]
-    return components.url
-  }
-
   var body: some View {
     switch family {
     case .accessoryCircular:
-      ZStack {
-        AccessoryWidgetBackground()
-        Image(systemName: "checkmark.shield.fill")
-          .font(.title3)
+      // Bundle-bound AppIntent avoids custom URL scheme (`klavidor://`) hijacking on Lock Screen widgets.
+      Button(intent: OpenCallVerifyIntent(codeId: entry.items.first?.id ?? "__any__")) {
+        ZStack {
+          AccessoryWidgetBackground()
+          Image(systemName: "checkmark.shield.fill")
+            .font(.title3)
+        }
       }
-      .widgetURL(accessoryOpenURL(for: entry.items.first?.id ?? "__any__"))
+      .buttonStyle(.plain)
       .privacySensitive()
       .containerBackground(for: .widget) { Color.clear }
 
     case .accessoryRectangular:
-      VStack(alignment: .leading, spacing: 2) {
-        Label(entry.items.first?.name ?? "Safe Code", systemImage: "checkmark.shield.fill")
-          .font(.headline)
-          .lineLimit(1)
-        Text("Tap to verify")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+      Button(intent: OpenCallVerifyIntent(codeId: entry.items.first?.id ?? "__any__")) {
+        VStack(alignment: .leading, spacing: 2) {
+          Label(entry.items.first?.name ?? "Safe Code", systemImage: "checkmark.shield.fill")
+            .font(.headline)
+            .lineLimit(1)
+          Text("Tap to verify")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
       }
-      .widgetURL(accessoryOpenURL(for: entry.items.first?.id ?? "__any__"))
+      .buttonStyle(.plain)
       .privacySensitive()
       .containerBackground(for: .widget) { Color.clear }
 
