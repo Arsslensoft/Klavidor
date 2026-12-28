@@ -3,7 +3,9 @@ import 'package:kemlock/features/import/qr_transfer_ids.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/vault/qr_transfer.dart';
+import 'package:kemlock_core/models/item_link.dart';
 
 const _held = OtpAccount(id: 'a1', issuer: 'GitHub', label: 'me', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0);
 
@@ -74,6 +76,24 @@ void main() {
       ).backupServices.single.id,
       's1',
     );
+  });
+
+  test('keeps the safe codes when it gives a code a new id, and their links follow', () {
+    const id = '11111111-1111-4111-8111-111111111111';
+    final held = _code(id, _held.secret);
+    const safeCode = SafeCode(id: 's1', name: 'Family', secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', links: [ItemLink(id)], addedAt: 0);
+    final transfer = QrTransfer(
+      accounts: [_code(id, 'GEZDGNBVGY3TQOJQ')],
+      backupServices: const [],
+      safeCodes: const [safeCode],
+      version: 2,
+    );
+
+    final result = withIdsFor(transfer, accounts: [held], services: const []);
+
+    expect(result.safeCodes.single.id, 's1');
+    expect(result.safeCodes.single.secret, safeCode.secret);
+    expect(result.safeCodes.single.links.ids, {result.accounts.single.id});
   });
 
   test('returns a transfer that clashes with nothing as it was', () {
