@@ -1714,6 +1714,9 @@ void main() {
       final verifiedVault = await AgentVaultEnvelope.verify(
         approvers: genesisSet,
         signed: AgentVaultEnvelope.fromKem1Json(vaultSigned.kem1Json),
+        expectedItemId: uuidBytes(itemId),
+        expectedKind: 'agent-grant',
+        expectedRevision: 1,
       );
       expect(verifiedVault.kind, 'agent-grant');
 
