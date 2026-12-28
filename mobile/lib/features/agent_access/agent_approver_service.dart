@@ -1631,6 +1631,9 @@ class AgentApproverService {
   EnrolledPhone? _activePhone;
   bool _appKeysUnlocked = false;
   bool _biometricKeyLoadedForStandby = false;
+
+  /// Bumped by [lock]: an unlock that started before a lock must not leave a key loaded after it.
+  int _lockGeneration = 0;
   TotpStandbySession? _totpStandby;
   Timer? _totpStandbyTimer;
 
@@ -1709,16 +1712,21 @@ class AgentApproverService {
   /// Unlocks ONLY the non-biometric keys (`lease_sig` and `approver_kx`) in the
   /// background PQ worker. `approver_sig` remains sealed until biometric confirmation.
   Future<EnrolledPhone?> unlockForAppSession(String approverId) async {
+    final generation = _lockGeneration;
     final loaded = await _keyStore.loadAppUnlockedKeys(approverId);
     if (loaded == null) return null;
     try {
+      await _checkNotLocked(generation);
       await _worker.unlockSigningKey(keyId: _leaseSigWorkerId, suite: loaded.phone.sigSuite, privateKey: loaded.leaseSigSk);
+      await _checkNotLocked(generation);
       await _worker.unlockKxKey(keyId: _approverKxWorkerId, privateKey: loaded.approverKxSk);
+      await _checkNotLocked(generation);
       _activeApproverId = approverId;
       _activePhone = loaded.phone;
       _appKeysUnlocked = true;
       _replayLoaded = false;
       await _ensureReplayLoaded();
+      await _checkNotLocked(generation);
       return loaded.phone;
     } finally {
       wipe(loaded.leaseSigSk);
@@ -1726,9 +1734,17 @@ class AgentApproverService {
     }
   }
 
+  /// Throws, with nothing left loaded, when the service was locked since [generation] was read.
+  Future<void> _checkNotLocked(int generation) async {
+    if (generation == _lockGeneration) return;
+    await lock();
+    throw StateError('Agent Access was locked while unlocking');
+  }
+
   /// Immediately wipes all expanded PQ keys from the worker isolate and terminates
   /// any active foreground TOTP standby window (call on app lock or vault switch).
   Future<void> lock() async {
+    _lockGeneration++;
     _totpStandbyTimer?.cancel();
     _totpStandbyTimer = null;
     _appKeysUnlocked = false;
@@ -1799,14 +1815,18 @@ class AgentApproverService {
         standby.matchesChildRequest(standbyChildRequest, _nowUtc());
 
     if (!canUseStandby) {
+      final generation = _lockGeneration;
       if (!_keyStore.hardwareEnforcesBiometrics) {
         final passed = await _biometricGate.authenticate(biometricReason);
         if (!passed) throw BiometricRequiredException(biometricReason);
+        await _checkNotLocked(generation);
       }
       final sk = await _keyStore.loadBiometricApproverSigKey(_activeApproverId!, reason: biometricReason);
       if (sk == null) throw StateError('biometric approver_sig key not found for $_activeApproverId');
       try {
+        await _checkNotLocked(generation);
         await _worker.unlockSigningKey(keyId: _approverSigWorkerId, suite: _activePhone!.sigSuite, privateKey: sk);
+        await _checkNotLocked(generation);
       } finally {
         wipe(sk);
       }
@@ -3364,8 +3384,10 @@ class AgentAccessController extends Notifier<AgentAccessState> {
 
       final keyStore = ref.read(approverKeyStoreProvider);
       final activeId = await keyStore.activeApproverId();
+      if (_loadedVaultId != vaultId || ref.read(vaultControllerProvider).session != session) return;
       if (activeId != null) {
         await ref.read(agentApproverServiceProvider).unlockForAppSession(activeId);
+        if (_loadedVaultId != vaultId || ref.read(vaultControllerProvider).session != session) return;
       }
 
       _approverSet = body;

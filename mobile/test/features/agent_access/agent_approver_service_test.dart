@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -129,6 +130,55 @@ Future<({AgentRequestBody request, HybridEnvelope envelope, Uint8List bodyHash, 
   );
   final sealed = await body.seal(runnerSigKey: runnerSigSk, approvers: approvers);
   return (request: body, envelope: sealed.envelope, bodyHash: sealed.bodyHash, oneTimeKxSk: oneTimeKx.privateKey);
+}
+
+/// A key store that has [lockOnRead] run while the app keys unlock: as they are read, or, with [betweenTheKeys], once the
+/// first of them was handed to the worker.
+final class _LockingKeyStore implements ApproverKeyStore {
+  final _inner = InMemoryApproverKeyStore();
+  void Function()? lockOnRead;
+  bool betweenTheKeys = false;
+
+  @override
+  bool get hardwareEnforcesBiometrics => false;
+
+  @override
+  Future<void> saveBundle(ApproverKeyMaterial keys) => _inner.saveBundle(keys);
+
+  @override
+  Future<String?> activeApproverId() => _inner.activeApproverId();
+
+  @override
+  Future<({EnrolledPhone phone, Uint8List leaseSigSk, Uint8List approverKxSk})?> loadAppUnlockedKeys(String approverId) async {
+    final loaded = await _inner.loadAppUnlockedKeys(approverId);
+    final lock = lockOnRead;
+    if (loaded == null || lock == null) return loaded;
+    if (!betweenTheKeys) {
+      lock();
+      return loaded;
+    }
+    return (phone: _LockingPhone(lock), leaseSigSk: loaded.leaseSigSk, approverKxSk: loaded.approverKxSk);
+  }
+
+  @override
+  Future<Uint8List?> loadBiometricApproverSigKey(String approverId, {String? reason}) =>
+      _inner.loadBiometricApproverSigKey(approverId, reason: reason);
+
+  @override
+  Future<void> deleteBundle(String approverId) => _inner.deleteBundle(approverId);
+}
+
+/// A phone whose suite is read as the first key goes to the worker: [lock] runs right after that call is sent.
+class _LockingPhone extends Fake implements EnrolledPhone {
+  _LockingPhone(this.lock);
+
+  final void Function() lock;
+
+  @override
+  SigSuite get sigSuite {
+    scheduleMicrotask(lock);
+    return SigSuite.sig2;
+  }
 }
 
 void main() {
@@ -755,6 +805,38 @@ void main() {
     final policy = jsonDecode(utf8.decode(release.narrowedPolicyJson)) as Map<String, Object?>;
     expect((policy['budgets']! as Map<String, Object?>)['maxCalls'], 1);
     expect(policy['maxDurationSec'], agentSingleCallDuration.inSeconds);
+  });
+
+  test('a lock that lands while the app keys are unlocking leaves no key loaded', () async {
+    for (final between in [false, true]) {
+      final worker = Agent1CryptoWorker();
+      addTearDown(worker.dispose);
+      final store = _LockingKeyStore();
+      final locking = AgentApproverService(
+        keyStore: store,
+        replayStore: InMemoryAgentReplayStore(),
+        worker: worker,
+        biometricGate: CallbackBiometricGate((_) async => true),
+        clock: () => fakeNow,
+      );
+      addTearDown(locking.dispose);
+      final phone = await locking.enrollThisPhone(deviceId: _uuid.v4(), deviceLabel: 'Pixel');
+      await locking.lock();
+
+      // Before the first key is loaded, then between the first and the second
+      store.lockOnRead = () => unawaited(locking.lock());
+      store.betweenTheKeys = between;
+      await expectLater(locking.unlockForAppSession(phone.approverId), throwsA(isA<StateError>()));
+
+      expect(locking.isUnlocked, isFalse);
+      await expectLater(
+        worker.sign(keyId: 'agent1:lease_sig', context: SignContext.agentRequest, message: const [1]),
+        throwsA(isA<StateError>()),
+      );
+      // A box sealed to the second key would open had it been loaded
+      final box = await worker.sealBox(publicKey: phone.approverKxPk, context: 'agent-control-box', plaintext: const [1]);
+      await expectLater(worker.openBox(keyId: 'agent1:approver_kx', context: 'agent-control-box', box: box), throwsA(isA<StateError>()));
+    }
   });
 
   group('Critical #1: HardwareApproverKeyStore encryption, biometric wrapping & cleanup', () {
