@@ -239,12 +239,18 @@ class _AgentHomeScreenState extends ConsumerState<AgentHomeScreen> {
     final service = ref.read(agentApproverServiceProvider);
     final resolver = ref.read(agentSecretResolverProvider);
     final state = ref.read(agentAccessControllerProvider);
+    // The grant as the screen shows it: the release is signed with its duration and scope, not with a later one's
+    final shown = state.grants.where((g) => g.handle == request.grantHandle && g.allowedAgentIds.contains(request.agentId)).firstOrNull;
+    final shownScope = shown?.toBaseScopeJson() ?? const <String, Object?>{};
+    final shownMaxDurationSec = shown?.maxDurationSec ?? 3600;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (routeContext) => AgentApprovalScreen(
           request: request,
           recentlyExpired: state.recentlyExpired.items,
           clock: ref.read(clockProvider),
+          grantMaxDurationSec: shownMaxDurationSec,
+          baseScope: shownScope,
           onBack: () => Navigator.of(routeContext).pop(),
           onApprove: (narrowing) async {
             final approverSet = controller.currentApproverSet;
@@ -267,8 +273,8 @@ class _AgentHomeScreenState extends ConsumerState<AgentHomeScreen> {
                 currentApprovers: approverSet,
                 narrowing: narrowing,
                 payloadBytes: payload,
-                baseScope: grant?.toBaseScopeJson() ?? const {},
-                grantMaxDurationSec: grant?.maxDurationSec ?? 3600,
+                baseScope: shownScope,
+                grantMaxDurationSec: shownMaxDurationSec,
                 wipeOnLock: grant?.wipeOnLock ?? true,
                 grantRawCdp: (grant?.allowRawCdp ?? false) && request.rawCdpRequested,
                 uploadToServer: service.api != null,

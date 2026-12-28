@@ -936,6 +936,29 @@ class CapabilityGrant {
   );
 }
 
+/// How long a single call stays valid: what a request that names no duration gets. Long enough to outlive the difference
+/// a release allows between the two clocks (60 s).
+const agentSingleCallDuration = Duration(seconds: 60);
+
+/// What an approval grants. The approval screen shows it and the release signs it, both from [ApprovalNarrowingSelection.terms],
+/// so the two can't differ.
+@immutable
+class ApprovalTerms {
+  const ApprovalTerms({required this.selection, required this.durationSec, required this.maxCalls, required this.scope});
+
+  /// The narrowing signed: the person's choices, and [ApprovalNarrowingChoice.thisCallOnly] for a request of one call.
+  final ApprovalNarrowingSelection selection;
+
+  /// How long the approval stays valid; 0 for one answer that lasts no time.
+  final int durationSec;
+
+  /// The most calls it allows, or null when the grant sets no limit.
+  final int? maxCalls;
+
+  /// The narrowed scope signed; empty where the release carries none.
+  final Map<String, Object?> scope;
+}
+
 /// The 3 thumb-friendly mid-prompt narrowing choices shown on the approval screen.
 enum ApprovalNarrowingChoice {
   /// Downgrade to a single call (`Agent1ReleaseFlags.downgradedToOnce`, `maxCalls = 1`).
@@ -985,9 +1008,36 @@ class ApprovalNarrowingSelection {
     return flags;
   }
 
-  /// Effective approved duration in seconds (always `<= requestedDurationSec` when requested > 0, and `<= 3600`).
+  /// The terms of an approval with this narrowing. A request that names no duration asks for one call: it gets one call
+  /// and [agentSingleCallDuration], never the grant's longest.
+  ApprovalTerms terms({
+    required SecurityClass securityClass,
+    required int requestedDurationSec,
+    required int grantMaxDurationSec,
+    Map<String, Object?> baseScope = const {},
+  }) {
+    final selection = requestedDurationSec <= 0 && !thisCallOnly ? toggle(ApprovalNarrowingChoice.thisCallOnly) : this;
+    // The key stays on the phone: one answer, with no duration and no scope
+    if (securityClass == SecurityClass.classA || securityClass == SecurityClass.none) {
+      return ApprovalTerms(selection: selection, durationSec: 0, maxCalls: 1, scope: const {});
+    }
+    final duration = selection.effectiveDurationSec(requestedDurationSec: requestedDurationSec, grantMaxDurationSec: grantMaxDurationSec);
+    final scope = selection.applyToScope(baseScope);
+    final scopeMax = scope['maxDurationSec'];
+    if (scopeMax is int && scopeMax > duration) scope['maxDurationSec'] = duration;
+    final budgets = scope['budgets'];
+    final maxCalls = budgets is Map<String, Object?> ? budgets['maxCalls'] : null;
+    return ApprovalTerms(selection: selection, durationSec: duration, maxCalls: maxCalls is int ? maxCalls : null, scope: scope);
+  }
+
+  /// Effective approved duration in seconds (always `<= requestedDurationSec` when requested > 0, and `<= 3600`);
+  /// [agentSingleCallDuration], within the grant's longest, when the request names none.
   int effectiveDurationSec({required int requestedDurationSec, required int grantMaxDurationSec}) {
-    var base = requestedDurationSec > 0 ? requestedDurationSec : grantMaxDurationSec;
+    if (requestedDurationSec <= 0) {
+      final single = agentSingleCallDuration.inSeconds;
+      return grantMaxDurationSec > 0 ? math.min(single, grantMaxDurationSec) : single;
+    }
+    var base = requestedDurationSec;
     if (grantMaxDurationSec > 0 && base > grantMaxDurationSec) {
       base = grantMaxDurationSec;
     }

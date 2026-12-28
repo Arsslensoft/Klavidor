@@ -33,6 +33,8 @@ class AgentApprovalScreen extends StatefulWidget {
     this.onBack,
     this.clock,
     this.deliberateReadDuration = agentDeliberateReadDuration,
+    this.grantMaxDurationSec = 3600,
+    this.baseScope = const {},
   });
 
   final PendingApprovalRequest request;
@@ -43,6 +45,10 @@ class AgentApprovalScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final DateTime Function()? clock;
   final Duration deliberateReadDuration;
+
+  /// The matching grant's longest duration and its scope: what the release is signed with, to show the same.
+  final int grantMaxDurationSec;
+  final Map<String, Object?> baseScope;
 
   static const firstTimeBadgeKey = ValueKey('agent-first-time-badge');
   static const riskBannerKey = ValueKey('agent-risk-banner');
@@ -188,6 +194,12 @@ class _AgentApprovalScreenState extends State<AgentApprovalScreen> {
     final banner = req.riskBanner;
     final secondsUntilExpiry = req.expiresAt.difference(now).inSeconds.clamp(0, 99999);
     final applicableChoices = req.applicableNarrowingChoices;
+    final terms = _narrowing.terms(
+      securityClass: req.securityClass,
+      requestedDurationSec: req.requestedDurationSec,
+      grantMaxDurationSec: widget.grantMaxDurationSec,
+      baseScope: widget.baseScope,
+    );
 
     final recentCutoff = now.subtract(agentRecentlyExpiredWindow);
     final visibleExpired = [
@@ -324,7 +336,8 @@ class _AgentApprovalScreenState extends State<AgentApprovalScreen> {
                     const SizedBox(height: 10),
                     _SummaryRow(label: 'Target', value: req.verifiedTarget, mono: true),
                     _SummaryRow(label: 'Grant', value: req.grantHandle, mono: true),
-                    _SummaryRow(label: 'Duration', value: _formatDuration(req.requestedDurationSec)),
+                    _SummaryRow(label: 'Duration', value: _formatDuration(terms.durationSec)),
+                    if (terms.maxCalls case final calls?) _SummaryRow(label: 'Calls', value: '$calls'),
                     for (final field in req.summaryFields) _SummaryRow(label: field.key, value: field.value),
                   ],
                 ),

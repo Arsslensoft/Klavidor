@@ -104,6 +104,29 @@ void main() {
       expect(find.descendant(of: untrustedBox, matching: find.textContaining('IGNORE PREVIOUS')), findsOneWidget);
     });
 
+    testWidgets('shows one call for a minute for a request that names no duration', (tester) async {
+      await pumpScreen(
+        tester,
+        AgentApprovalScreen(
+          request: _makeRequest(requestedDurationSec: 0),
+          clock: () => testNow,
+          grantMaxDurationSec: 3600,
+          baseScope: const {
+            'budgets': {'maxCalls': 100},
+          },
+          onApprove: (_) async {},
+          onDeny: () async {},
+          onDenyAndPause10m: () async {},
+        ),
+      );
+
+      final card = find.byKey(AgentApprovalScreen.verifiedSummaryCardKey);
+      expect(find.descendant(of: card, matching: find.text('1 minute')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('Calls')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('1')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('60 minutes')), findsNothing);
+    });
+
     testWidgets('3-chip Approve & narrow selector passes exact choices to onApprove and disables inapplicable chips', (tester) async {
       ApprovalNarrowingSelection? approvedNarrowing;
       final request = _makeRequest();

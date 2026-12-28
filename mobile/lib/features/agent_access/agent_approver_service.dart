@@ -2696,20 +2696,22 @@ class AgentApproverService {
       effectiveItemId = effectivePayloadKind == PayloadKind.profilePinAck ? Uint8List(16) : uuidBytes(request.itemId);
       effectiveActionDigest = request.wysiwysPresent ? Uint8List.fromList(request.actionDigest) : Uint8List(32);
 
+      // The same terms the approval screen showed
+      final terms = selection.terms(
+        securityClass: effectiveClass,
+        requestedDurationSec: request.requestedDurationSec,
+        grantMaxDurationSec: grantMaxDurationSec,
+        baseScope: baseScope,
+      );
       final allowRawCdp = grantRawCdp && request.rawCdpRequested && request.actionKind == ActionKind.browserSignIn;
-      narrowedFlags = selection.toReleaseFlags(wipeOnLock: wipeOnLock, rawCdpGranted: allowRawCdp);
+      narrowedFlags = terms.selection.toReleaseFlags(wipeOnLock: wipeOnLock, rawCdpGranted: allowRawCdp);
 
       if (effectiveClass == SecurityClass.classA || effectiveClass == SecurityClass.none) {
         expiresAtSec = 0;
         effectivePolicyJson = Uint8List(0);
       } else {
-        final dur = selection.effectiveDurationSec(
-          requestedDurationSec: request.requestedDurationSec,
-          grantMaxDurationSec: grantMaxDurationSec,
-        );
-        expiresAtSec = nowSec + dur;
-        final scoped = selection.applyToScope(baseScope);
-        effectivePolicyJson = scoped.isEmpty ? Uint8List(0) : Uint8List.fromList(utf8.encode(jsonEncode(scoped)));
+        expiresAtSec = nowSec + terms.durationSec;
+        effectivePolicyJson = terms.scope.isEmpty ? Uint8List(0) : Uint8List.fromList(utf8.encode(jsonEncode(terms.scope)));
       }
     }
 

@@ -708,6 +708,55 @@ void main() {
     });
   });
 
+  test('a request that names no duration is signed as one call for a minute, never the grant\'s longest', () async {
+    final agentId = _uuid.v4();
+    final grant = kAgentCapabilityPresets.first.toGrant(grantId: _uuid.v4(), itemId: _uuid.v4(), allowedAgentIds: [agentId]);
+    final agent = AgentIdentityModel(agentId: agentId, slug: 'claude-code', runnerId: _uuid.v4(), label: 'Claude Code');
+    final r = await _makeRunner(now: fakeNow, agents: [agent]);
+    final req = await _makeSealedRequest(
+      accountId: accountId,
+      runner: r.runner,
+      runnerSigSk: r.runnerSigSk,
+      approvers: genesisSet,
+      agentId: agentId,
+      now: fakeNow,
+      requestedDurationSec: 0,
+    );
+    final opened = await service.openPendingRequest(
+      accountId: accountId,
+      runner: r.runner,
+      requestId: uuidText(req.request.requestId),
+      bodyCt: req.envelope.bodyCt,
+      keyBox: req.envelope.keyBoxes.single.keyBox,
+      currentApprovers: genesisSet,
+      expectedServerOrigin: _serverOrigin,
+      grants: [grant],
+    );
+
+    final approved = await service.sealRelease(
+      request: opened,
+      decision: Decision.approve,
+      currentApprovers: genesisSet,
+      payloadBytes: Uint8List.fromList(utf8.encode('token')),
+      baseScope: grant.toBaseScopeJson(),
+      grantMaxDurationSec: grant.maxDurationSec,
+    );
+
+    final release = await AgentReleaseBody.openAndVerify(
+      oneTimeKx1PrivateKey: req.oneTimeKxSk,
+      request: req.request,
+      requestBodyHash: req.bodyHash,
+      approvers: genesisSet,
+      now: fakeNow.millisecondsSinceEpoch ~/ 1000,
+      releaseBox: approved.releaseBox,
+    );
+    expect(release.narrowedFlags & Agent1ReleaseFlags.downgradedToOnce, isNonZero);
+    expect(release.expiresAt - release.issuedAt, agentSingleCallDuration.inSeconds);
+    final policy = jsonDecode(utf8.decode(release.narrowedPolicyJson)) as Map<String, Object?>;
+    expect((policy['budgets']! as Map<String, Object?>)['maxCalls'], 1);
+    expect(policy['maxDurationSec'], agentSingleCallDuration.inSeconds);
+  });
+
   group('Critical #1: HardwareApproverKeyStore encryption, biometric wrapping & cleanup', () {
     test('never persists plaintext approver keys in KeyValueStore and enforces hardware biometric unwrap', () async {
       final kv = KeyValueStore.memory();
