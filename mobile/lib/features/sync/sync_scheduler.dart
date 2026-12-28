@@ -663,14 +663,15 @@ class SyncScheduler {
   /// One run of the WebDAV file [target] of the scope [key]. A file that is gone after this device saw one stops the run
   /// ([SyncProblem.missing]) unless the person said to start it again from this device, which this run then does, once.
   _RunScope _webDavScope(String key, SyncTarget target, {bool carriesAnchors = false, bool readOnly = false}) => (local, state, now) async {
+    final restart = this.store.restartsFile(key);
     if (readOnly) {
-      // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed
-      final read = await readWebDavOnce(webDav, target, local, state, now);
+      // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed. A
+      // decision to start it again stands until a run that writes it
+      final read = await readWebDavOnce(webDav, target, local, state, now, allowMissingFile: restart);
       return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null, refused: const <String>[]);
     }
     final store = carriesAnchors ? anchors : null;
     final held = store == null ? null : await _heldAnchors(store);
-    final restart = this.store.restartsFile(key);
     final run = await runWebDavScope(
       webDav: webDav,
       target: target,

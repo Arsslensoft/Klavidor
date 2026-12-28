@@ -151,6 +151,9 @@ class FakeSpaceServer {
   /// Answers every read of the delta (`GET /sync`) with this status, as a server that is down or failing, while it is set.
   int? syncStatus;
 
+  /// What the list of spaces answers instead, when the server can't be asked what the account is in.
+  int? listStatus;
+
   /// The state the chain derives, which is who the server lets in and what they may do.
   SpaceState get state => chain.state;
 
@@ -218,6 +221,9 @@ class FakeSpaceServer {
     final confirmed = member != null && member.isConfirmed;
 
     if (route == '/spaces' && request.method == 'GET') {
+      if (listStatus case final status?) {
+        return _problem(status, 'unavailable');
+      }
       return _list(caller);
     }
     if (route == '/spaces/$space/lookup' && request.method == 'GET') {
