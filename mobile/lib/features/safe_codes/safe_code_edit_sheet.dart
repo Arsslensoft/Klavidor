@@ -120,10 +120,19 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
     return ref.read(hiddenPasswordsProvider).hides(live) || exportRule.forbids(live.spaceId) || exportRule.unknown(live.spaceId);
   }
 
+  /// The code's own period while the switch stands where it opened: one made elsewhere may rotate at neither of the two.
+  int _periodFor(SafeCode? existing) {
+    final seed = widget.safeCode ?? widget.imported;
+    if (_compatMode != (seed?.isCompatibilityMode ?? false)) {
+      return _compatMode ? safeCodeCompatibilityPeriod : safeCodeDefaultPeriod;
+    }
+    return existing?.period ?? seed?.period ?? safeCodeDefaultPeriod;
+  }
+
   SafeCode _buildDraft({SafeCode? live}) {
     final existing = live ?? _liveExisting();
     final trimmedNote = _note.text.trim();
-    final period = _compatMode ? safeCodeCompatibilityPeriod : safeCodeDefaultPeriod;
+    final period = _periodFor(existing);
     final locked = _spaceLockedFor(existing);
     final effectiveSpaceId = locked ? existing!.spaceId : _spaceId;
     if (existing != null) {

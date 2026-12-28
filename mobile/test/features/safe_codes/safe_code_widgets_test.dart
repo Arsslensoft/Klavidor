@@ -181,6 +181,44 @@ void main() {
 
       expect(app.state.safeCodes.single.name, 'Family Updated');
     });
+
+    testWidgets('keeps a period of neither mode until the compatibility switch is flipped', (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final app = TestApp();
+      final session = await app.createVault('pw');
+      await app.vaultStore.saveSafeCodes([_code(period: 60)], session);
+      await app.pump(tester);
+      await app.unlock(tester, 'pw');
+
+      final context = tester.element(find.byType(Navigator).first);
+      Future<void> edit({required String name, int flips = 0}) async {
+        unawaited(showSafeCodeEditSheet(context, safeCode: app.state.safeCodes.single));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(SafeCodeEditSheet);
+        await tester.enterText(find.descendant(of: sheet, matching: find.byType(TextField)).first, name);
+        await tester.pump();
+        for (var i = 0; i < flips; i++) {
+          await tester.tap(find.descendant(of: sheet, matching: find.byType(Switch)).first);
+          await tester.pump();
+        }
+        await tester.tap(find.widgetWithText(FilledButton, t('safeCodes.save')));
+        await tester.pumpAndSettle();
+      }
+
+      await edit(name: 'Renamed');
+      expect(app.state.safeCodes.single.name, 'Renamed');
+      expect(app.state.safeCodes.single.period, 60);
+
+      await edit(name: 'Flipped back', flips: 2);
+      expect(app.state.safeCodes.single.period, 60);
+
+      await edit(name: 'Compatible', flips: 1);
+      expect(app.state.safeCodes.single.period, 30);
+      await tester.pump(const Duration(seconds: 10));
+    });
   });
 
   group('CallVerifySettingsSheet', () {
