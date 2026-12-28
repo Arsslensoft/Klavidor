@@ -19,7 +19,7 @@ import '../core/storage/key_value_store.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show Owner, uuidBytes;
 import '../crypto/p256.dart';
-import '../features/agent_access/agent_approver_service.dart' show agentHardwareTagsForVault;
+import '../features/agent_access/agent_approver_service.dart' show agentHardwareTagsForVault, agentHardwareTagsKey;
 import '../features/backup/backup_codes.dart';
 import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
 import '../features/duplicates/dedup_store.dart' show DedupStore;
@@ -842,7 +842,6 @@ class VaultController extends Notifier<VaultState> {
     final id = _vaults.active;
     final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
     final storage = ref.read(keyValueStoreProvider);
-    final agentHwTags = agentHardwareTagsForVault(storage, _vaults, id);
     _wipeSession(state.session);
     _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
@@ -852,7 +851,7 @@ class VaultController extends Notifier<VaultState> {
     // A certificate that only this vault used goes with it
     ref.read(certificatePinsProvider).keep(id, const [], vaults: _vaults.allVaultIds());
     final anyLeft = _store.isVaultSetup();
-    _start(_removeBesideStorage(id, accountId, agentHwTags: agentHwTags).then(_removalEnded));
+    _start(_removeBesideStorage(id, accountId).then(_removalEnded));
     state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
   }
 
@@ -865,8 +864,9 @@ class VaultController extends Notifier<VaultState> {
   /// Removes what the phone keeps of the deleted vault [id] outside the storage, with all device-wide registrations when
   /// no vault is left. The deletion's mark goes once all of it ended well, so a launch after a kill or a failure does it
   /// again. Gives whether it did.
-  Future<bool> _removeBesideStorage(String id, String? accountId, {List<String> agentHwTags = const []}) async {
+  Future<bool> _removeBesideStorage(String id, String? accountId) async {
     final storage = ref.read(keyValueStoreProvider);
+    final agentHwTags = agentHardwareTagsForVault(storage, id);
     final anyLeft = _store.isVaultSetup();
     // Fails when the storage refused a removal: the vault is then still on the phone
     final written = storage.flush();
@@ -899,7 +899,10 @@ class VaultController extends Notifier<VaultState> {
     ]);
     // One that failed leaves the mark, and the next launch tries again
     final done = !ended.contains(false);
-    if (done) endVaultDeletion(storage, id);
+    if (done) {
+      storage.removeItem(agentHardwareTagsKey(id));
+      endVaultDeletion(storage, id);
+    }
     return done;
   }
 

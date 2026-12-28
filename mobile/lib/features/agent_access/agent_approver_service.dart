@@ -44,7 +44,7 @@ const _uuid = Uuid();
 /// Encrypted vault storage key for the phone's hardware-wrapped approver bundle.
 const keyAgentApproverBundle = 'backmycodes_agent_approver_bundle';
 
-/// Non-secret vault-scoped index of hardware wrapping tag names for cleanup on vault delete.
+/// Non-secret index of hardware wrapping tag names for cleanup on vault delete, one per vault ([agentHardwareTagsKey]).
 const keyAgentHardwareTags = 'backmycodes_agent_hw_tags';
 
 /// Encrypted vault storage key for durable bounded replay/nonce/receipt-chain state.
@@ -65,9 +65,13 @@ String _legacyAgentBioWrapTag(String vaultId, String approverId) => 'trust2.agen
 /// App-unlock-only hardware wrapping key tag for `lease_sig` + `approver_kx`.
 String agentAppWrapTag(String vaultId, String approverId) => 'agent.app.$vaultId.$approverId';
 
+/// Where the tags of the vault [vaultId] are listed. Not one of the vault's own keys, which a deletion removes before the
+/// hardware keys: a deletion the app was killed in the middle of still finds them here at the next launch.
+String agentHardwareTagsKey(String vaultId) => '$keyAgentHardwareTags::of.$vaultId';
+
 /// Lists every hardware wrapping key tag recorded for [vaultId] so vault deletion cleans them up.
-List<String> agentHardwareTagsForVault(KeyValueStore store, VaultRegistry vaults, String vaultId) {
-  final raw = store.getItem(vaults.vaultKey(keyAgentHardwareTags, vaultId));
+List<String> agentHardwareTagsForVault(KeyValueStore store, String vaultId) {
+  final raw = store.getItem(agentHardwareTagsKey(vaultId));
   if (raw == null || raw.isEmpty) return const [];
   try {
     final parsed = jsonDecode(raw);
@@ -474,7 +478,7 @@ abstract interface class ApproverKeyStore {
 /// - `leaseSigSk` & `approverKxSk` are AEAD-encrypted inside `VaultStore.saveEncryptedValue`
 ///   (and double-wrapped under non-biometric hardware `agent.app.<vaultId>.<approverId>` when available).
 /// - Zero plaintext private keys ever touch `KeyValueStore` or remain cached as Dart `String`s.
-/// - Scoped per `vaultId`; hardware tags are indexed under [keyAgentHardwareTags] so vault
+/// - Scoped per `vaultId`; hardware tags are indexed under [agentHardwareTagsKey] so vault
 ///   deletion/erase removes both ciphertexts and hardware wrapping keys.
 final class HardwareApproverKeyStore implements ApproverKeyStore {
   HardwareApproverKeyStore({
@@ -507,14 +511,14 @@ final class HardwareApproverKeyStore implements ApproverKeyStore {
       Uint8List.fromList(utf8.encode('klavidor/v1/agent-app-sk|$vaultId|$approverId'));
 
   Future<void> _recordTags(String vaultId, List<String> tags) async {
-    final existing = agentHardwareTagsForVault(_kv, _vaults, vaultId).toSet()..addAll(tags);
-    _kv.setItem(_vaults.vaultKey(keyAgentHardwareTags, vaultId), jsonEncode(existing.toList()..sort()));
+    final existing = agentHardwareTagsForVault(_kv, vaultId).toSet()..addAll(tags);
+    _kv.setItem(agentHardwareTagsKey(vaultId), jsonEncode(existing.toList()..sort()));
     await _kv.flush();
   }
 
   Future<void> _removeTags(String vaultId, List<String> tags) async {
-    final existing = agentHardwareTagsForVault(_kv, _vaults, vaultId).toSet()..removeAll(tags);
-    final key = _vaults.vaultKey(keyAgentHardwareTags, vaultId);
+    final existing = agentHardwareTagsForVault(_kv, vaultId).toSet()..removeAll(tags);
+    final key = agentHardwareTagsKey(vaultId);
     if (existing.isEmpty) {
       _kv.removeItem(key);
     } else {

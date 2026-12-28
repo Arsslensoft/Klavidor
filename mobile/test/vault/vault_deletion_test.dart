@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/storage/preferences_interface.dart';
+import 'package:kemlock/features/agent_access/agent_approver_service.dart' show agentHardwareTagsKey;
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import 'package:kemlock/platform/credential_exchange.dart';
@@ -133,6 +135,27 @@ void main() {
     expect(app.unlockKeys.calls, contains('delete $gone'));
     expect(app.autofill.calls, contains('remove $gone'));
     expect(app.attachments.files, isNot(contains(gone)));
+    expect(app.store.getItem(keyDeletingVault), isNull);
+  });
+
+  testWidgets('a deletion cut short still finds the agent keys, listed outside the vault\'s own keys', (tester) async {
+    final keys = FakeDeviceKeys();
+    final app = TestApp();
+    await tester.runAsync(() => app.createVault('pw'));
+    const gone = '0a0b0c0d0e0f';
+    const tags = ['agent.app.$gone.a1', 'agentbio.agent.$gone.a1'];
+    for (final id in [gone, mainVault]) {
+      app.store.setItem(agentHardwareTagsKey(id), jsonEncode(tags));
+      expect(app.vaults.keysOf(id), isNot(contains(agentHardwareTagsKey(id))), reason: 'removing the vault leaves the list');
+    }
+    app.store.setItem(keyDeletingVault, '$gone|');
+    await app.pump(tester, overrides: [deviceKeysProvider.overrideWithValue(keys)]);
+
+    app.controller.finishCutShortDeletion();
+    await tester.pumpAndSettle();
+
+    expect(keys.calls, containsAll([for (final tag in tags) 'delete $tag']));
+    expect(app.store.getItem(agentHardwareTagsKey(gone)), isNull);
     expect(app.store.getItem(keyDeletingVault), isNull);
   });
 

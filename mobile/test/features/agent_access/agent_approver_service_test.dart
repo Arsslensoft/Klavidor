@@ -908,7 +908,7 @@ void main() {
       // Hardware tags are recorded for vault-delete cleanup and exist in FakeDeviceKeys.
       expect(deviceKeys.wrapping.containsKey(bioTag), isTrue);
       expect(deviceKeys.wrapping.containsKey(appTag), isTrue);
-      expect(agentHardwareTagsForVault(kv, vaults, vaults.active), containsAll([bioTag, appTag]));
+      expect(agentHardwareTagsForVault(kv, vaults.active), containsAll([bioTag, appTag]));
 
       // Load raw keys once via legitimate API to verify NONE of their bytes appear in plaintext in KeyValueStore!
       final loadedApp = await hwStore.loadAppUnlockedKeys(phone.approverId);
