@@ -8,7 +8,6 @@ import 'package:kemlock/features/spaces/km_server_spaces.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock/km_signed_writes.dart';
 import 'package:kemlock/features/sync/sync.dart';
