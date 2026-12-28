@@ -71,7 +71,7 @@ class _CallVerifySettingsSheet extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                Text(context.t('callVerify.intro'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                Text(context.t(_ios ? 'callVerify.intro.ios' : 'callVerify.intro'), style: AppType.body2.copyWith(color: p.textSecondary)),
                 if (hidden)
                   AppAlert(severity: AlertSeverity.warning, child: Text(context.t('callVerify.hiddenBlocked')))
                 else ...[
@@ -79,7 +79,8 @@ class _CallVerifySettingsSheet extends ConsumerWidget {
                     AppAlert(severity: AlertSeverity.info, child: Text(context.t('callVerify.replacesOtherVault'))),
                   if (status.supported && !status.hasDeviceLock && !prefs.callVerifyInstant)
                     AppAlert(severity: AlertSeverity.warning, child: Text(context.t('callVerify.noDeviceLock')))
-                  else if (status.supported && !status.biometrics && status.deviceCredential)
+                  // iPhone has no reveal sheet to unlock with a PIN: a tap there opens the app
+                  else if (!_ios && status.supported && !status.biometrics && status.deviceCredential)
                     AppAlert(severity: AlertSeverity.info, child: Text(context.t('callVerify.pinFallback'))),
                   Group(
                     children: [
@@ -129,7 +130,15 @@ class _CallVerifySettingsSheet extends ConsumerWidget {
                   ),
                   AppAlert(
                     severity: prefs.callVerifyInstant ? AlertSeverity.warning : AlertSeverity.info,
-                    child: Text(context.t(prefs.callVerifyInstant ? 'callVerify.securityInstant' : 'callVerify.securityBiometric')),
+                    child: Text(
+                      context.t(
+                        prefs.callVerifyInstant
+                            ? 'callVerify.securityInstant'
+                            : _ios
+                            ? 'callVerify.securityBiometric.ios'
+                            : 'callVerify.securityBiometric',
+                      ),
+                    ),
                   ),
                   SectionLabel(context.t('callVerify.howToAdd')),
                   Text(

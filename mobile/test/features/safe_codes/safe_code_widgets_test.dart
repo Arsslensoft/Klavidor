@@ -264,6 +264,16 @@ void main() {
       expect(find.text(t('callVerify.noDeviceLock')), findsNothing);
     });
 
+    testWidgets('says on iPhone that a tap opens the app, with no reveal sheet to unlock', (tester) async {
+      await openSettings(tester, callVerify: FakeCallVerify(biometrics: false, deviceCredential: true));
+      expect(find.text(t('callVerify.intro.ios')), findsOneWidget);
+      await tester.tap(find.descendant(of: find.widgetWithText(GroupRow, t('callVerify.enable')), matching: find.byType(Switch)));
+      await tester.pumpAndSettle();
+      expect(find.text(t('callVerify.securityBiometric.ios')), findsOneWidget);
+      expect(find.text(t('callVerify.securityBiometric')), findsNothing);
+      expect(find.text(t('callVerify.pinFallback')), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('warns when device has no screen lock at all', (tester) async {
       await openSettings(tester, callVerify: FakeCallVerify(biometrics: false, deviceCredential: false));
       expect(find.text(t('callVerify.noDeviceLock')), findsOneWidget);
