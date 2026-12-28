@@ -20,9 +20,13 @@ class FakeOwnerBiometrics implements OwnerBiometrics {
   /// The reasons of every prompt shown, in order.
   final List<String> prompts = [];
 
+  /// The vault ids and wraps passed to each prompt, in order.
+  final List<({String vault, String wrap})> targets = [];
+
   @override
-  Future<bool> confirm(String reason) async {
+  Future<bool> confirm(String reason, {required String vault, String wrap = ''}) async {
     prompts.add(reason);
+    targets.add((vault: vault, wrap: wrap));
     if (error case final error?) throw error;
     return passes;
   }

@@ -135,9 +135,9 @@ enum PasskeyInbox {
   }
 }
 
-/// The app a login was saved in, on Android: its package and the SHA-256 of
-/// its original signing certificate, in hex. iOS saves none, but writes one
-/// as the other two do.
+/// The app a login was saved in: on Android its package and the SHA-256 of
+/// its original signing certificate, in hex; on iOS its identifier, with no
+/// certificate. Written as the other two write it.
 struct InboxApp: Equatable {
   let packageName: String
   let cert: String

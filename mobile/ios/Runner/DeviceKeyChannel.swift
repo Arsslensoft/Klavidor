@@ -84,10 +84,26 @@ enum DeviceKeychain {
   /// Whether the key under [tag] asks for the person: the wrapping key of a trusted phone (`km_trust.dart`).
   static func asksForPresence(_ tag: String) -> Bool { tag.hasPrefix("trust2.") }
 
-  static func accessControl(presence: Bool = false) throws -> SecAccessControl {
+  /// Whether the key under [tag] requires strong biometrics only with enrollment invalidation (`agentbio.`).
+  static func asksForStrongBiometric(_ tag: String) -> Bool { tag.hasPrefix("agentbio.") }
+
+  /// Whether the key under [tag] requires any interactive user authentication on unwrap.
+  static func asksForAuth(_ tag: String) -> Bool { asksForPresence(tag) || asksForStrongBiometric(tag) }
+
+  static func accessControl(presence: Bool = false, strongBiometric: Bool = false) throws -> SecAccessControl {
     var error: Unmanaged<CFError>?
-    let accessible = presence ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    let flags: SecAccessControlCreateFlags = presence ? [.privateKeyUsage, .userPresence] : .privateKeyUsage
+    let accessible: CFString
+    let flags: SecAccessControlCreateFlags
+    if strongBiometric {
+      accessible = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+      flags = [.privateKeyUsage, .biometryCurrentSet]
+    } else if presence {
+      accessible = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+      flags = [.privateKeyUsage, .userPresence]
+    } else {
+      accessible = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      flags = .privateKeyUsage
+    }
     guard let access = SecAccessControlCreateWithFlags(kCFAllocatorDefault, accessible, flags, &error)
     else { throw DeviceKeyError.from(error, "Keychain error") }
     return access
@@ -124,13 +140,17 @@ enum DeviceKeychain {
   static func create(_ tag: String) throws -> SecKey {
     guard SecureEnclave.isAvailable else { throw DeviceKeyError.unavailable("This phone has no Secure Enclave") }
     delete(tag)
+    let strongBiometric = asksForStrongBiometric(tag)
     let presence = asksForPresence(tag)
+    if strongBiometric, !LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+      throw DeviceKeyError.unavailable("This phone has no biometrics enrolled")
+    }
     // A phone with no passcode can't ask for the person
     if presence, !LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
       throw DeviceKeyError.unavailable("This phone has no passcode")
     }
     var error: Unmanaged<CFError>?
-    let access = try accessControl(presence: presence)
+    let access = try accessControl(presence: presence, strongBiometric: strongBiometric)
     guard let key = SecKeyCreateRandomKey(creationAttributes(tag: tag, access: access) as CFDictionary, &error) else {
       throw DeviceKeyError.from(error, "The Secure Enclave made no key")
     }
@@ -173,9 +193,13 @@ enum DeviceKeychain {
     return data
   }
 
-  /// Whether the key under [tag] can still be used: a trusted phone's key opens nothing while the phone has no passcode.
+  /// Whether the key under [tag] can still be used: a trusted phone's key opens nothing while the phone has no passcode,
+  /// and an `agentbio.` key requires enrolled biometrics.
   static func usable(_ tag: String) throws -> Bool {
     do { _ = try privateKey(tag) } catch DeviceKeyError.missing { return false }
+    if asksForStrongBiometric(tag) {
+      return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    }
     return !asksForPresence(tag) || LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
   }
 
@@ -193,12 +217,14 @@ enum DeviceKeychain {
     return try wrap(key, to: pub)
   }
 
-  /// A trusted phone's key shows the system's prompt first, with [reason].
+  /// A presence or strong-biometric key shows the system's prompt first, with [reason].
   static func unwrap(_ tag: String, wrapped: Data, reason: String? = nil) throws -> Data {
     var context: LAContext?
-    if asksForPresence(tag) {
-      context = LAContext()
-      if let reason, !reason.isEmpty { context?.localizedReason = reason }
+    if asksForAuth(tag) {
+      let la = LAContext()
+      if let reason, !reason.isEmpty { la.localizedReason = reason }
+      if asksForStrongBiometric(tag) { la.localizedFallbackTitle = "" }
+      context = la
     }
     return try unwrap(wrapped, with: try privateKey(tag, context: context))
   }
@@ -344,7 +370,7 @@ final class DeviceKeyChannel {
       guard let wrapped = data("data") else { return result(FlutterError(code: "failed", message: "No data", details: nil)) }
       let reason = arguments["reason"] as? String
       // A prompt waits for the person, so it takes another queue: requests are signed meanwhile
-      answer(on: DeviceKeychain.asksForPresence(tag) ? DispatchQueue.global(qos: .userInitiated) : queue) {
+      answer(on: DeviceKeychain.asksForAuth(tag) ? DispatchQueue.global(qos: .userInitiated) : queue) {
         FlutterStandardTypedData(bytes: try DeviceKeychain.unwrap(tag, wrapped: wrapped, reason: reason))
       }
     case "delete":

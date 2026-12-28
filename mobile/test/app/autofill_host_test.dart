@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/logins/login_inbox.dart' show iosAppKey;
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -217,6 +218,16 @@ void main() {
       expect(jsonEncode(app.autofill.indexes[mainVault]), isNot(contains('hunter2')));
       // No inbox key yet: suggesting, but not saving
       expect(app.autofill.takes[mainVault], const VaultTakes(suggest: true));
+    });
+
+    testWidgets('names in the index the iOS app a login was saved in, to tell its next password from a new login', (tester) async {
+      const saved = Login(id: 'l3', name: 'Larkspur Mail', password: 'p', extra: {iosAppKey: 'com.larkspur.mail'}, addedAt: 1);
+      await openWith(tester, '{"passwords":true}', logins: [saved]);
+
+      expect(app.autofill.indexes[mainVault]!['logins'], [
+        {'id': 'l3', 'name': 'Larkspur Mail', 'domains': <String>[], 'app': 'com.larkspur.mail'},
+      ]);
+      expect((app.autofill.copies[mainVault]!['logins']! as List<Object?>).single, isNot(contains('app')));
     });
 
     testWidgets('lets the phone save logins once the vault has its inbox key', (tester) async {

@@ -74,6 +74,8 @@ object PgpRequest {
 
         class TextValue(name: String, val value: String) : Extra(name)
 
+        class StringArrayValue(name: String, val value: Array<String>) : Extra(name)
+
         class BoolValue(name: String, val value: Boolean) : Extra(name)
 
         class Error(val id: Int, val message: String) : Extra(OpenPgpApi.RESULT_ERROR)
@@ -159,6 +161,50 @@ object PgpRequest {
     /** The extras a request screen's Dart side adds to the request it hands back: `sign_key_id`. */
     fun handBack(extras: Map<String, Any?>): List<Extra> = buildList {
         long(extras[OpenPgpApi.EXTRA_SIGN_KEY_ID])?.let { add(Extra.LongValue(OpenPgpApi.EXTRA_SIGN_KEY_ID, it)) }
+    }
+
+    /**
+     * Reconstructs the allowlisted extras of a pending request as typed [Extra] entries so
+     * [MailRequestActivity] can build a fresh result `Intent` without ever cloning the caller's
+     * untrusted `Intent` (preventing URI permission grant escalation via `flags`, `data`, or `clipData`).
+     */
+    fun requestExtras(extras: Map<String, Any?>): List<Extra> = buildList {
+        for ((name, type) in EXTRA_TYPES) {
+            val value = extras[name] ?: continue
+            when (type) {
+                ExtraType.INT -> (value as? Number)?.let { add(Extra.IntValue(name, it.toInt())) }
+                ExtraType.BOOLEAN -> (value as? Boolean)?.let { add(Extra.BoolValue(name, it)) }
+                ExtraType.LONG -> long(value)?.let { add(Extra.LongValue(name, it)) }
+                ExtraType.TEXT -> (value as? String)?.let { add(Extra.TextValue(name, it)) }
+                ExtraType.TEXTS -> when (value) {
+                    is Array<*> -> add(Extra.StringArrayValue(name, value.filterIsInstance<String>().toTypedArray()))
+                    is Collection<*> -> add(Extra.StringArrayValue(name, value.filterIsInstance<String>().toTypedArray()))
+                }
+                ExtraType.LONGS -> add(Extra.LongArrayValue(name, longs(value)))
+                ExtraType.BYTES -> (value as? ByteArray)?.let { add(Extra.BytesValue(name, it.copyOf())) }
+            }
+        }
+    }
+
+    /**
+     * Clean hand-back payload for [MailRequestActivity.close]: carries only the action string,
+     * allowlisted request extras, [EXTRA_REQUEST], and [handBack] additions — never caller flags,
+     * `data` URI, `clipData`, or arbitrary extras.
+     */
+    class HandBack(val action: String?, val extras: List<Extra>)
+
+    fun buildHandBack(
+        action: String?,
+        requestExtras: Map<String, Any?>,
+        requestId: String,
+        addedExtras: Map<String, Any?> = emptyMap(),
+    ): HandBack {
+        val out = buildList {
+            addAll(requestExtras(requestExtras))
+            add(Extra.TextValue(EXTRA_REQUEST, requestId))
+            addAll(handBack(addedExtras))
+        }
+        return HandBack(action, out)
     }
 
     /** A random request id: 128 bits in hexadecimal. */
@@ -364,6 +410,7 @@ object PgpIntents {
             is PgpRequest.Extra.LongArrayValue -> intent.putExtra(extra.name, extra.value)
             is PgpRequest.Extra.BytesValue -> intent.putExtra(extra.name, extra.value)
             is PgpRequest.Extra.TextValue -> intent.putExtra(extra.name, extra.value)
+            is PgpRequest.Extra.StringArrayValue -> intent.putExtra(extra.name, extra.value)
             is PgpRequest.Extra.BoolValue -> intent.putExtra(extra.name, extra.value)
             is PgpRequest.Extra.Error -> intent.putExtra(extra.name, OpenPgpError(extra.id, extra.message))
             is PgpRequest.Extra.Decryption -> intent.putExtra(extra.name, OpenPgpDecryptionResult(extra.result))
@@ -395,6 +442,23 @@ object PgpIntents {
                 },
                 time,
             )
+        }
+    }
+
+    /**
+     * Builds a fresh result Intent for [MailRequestActivity.close] with zero flags, no data URI,
+     * and no clipData, carrying only [action], the allowlisted [requestExtras], [requestId], and
+     * Dart's [addedExtras].
+     */
+    fun handBack(
+        action: String?,
+        requestExtras: Map<String, Any?>,
+        requestId: String,
+        addedExtras: Map<String, Any?> = emptyMap(),
+    ): Intent {
+        val spec = PgpRequest.buildHandBack(action, requestExtras, requestId, addedExtras)
+        return (if (spec.action != null) Intent(spec.action) else Intent()).apply {
+            spec.extras.forEach { put(this, it) }
         }
     }
 

@@ -9,6 +9,7 @@ import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_signed_writes.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 
@@ -31,7 +32,7 @@ void main() {
     ..invite(alice, bob, grants: {everyone: CollectionPermission.viewHidePasswords});
 
   /// [who]'s spaces on a server whose chain is [chain], reporting each verified chain to [container].
-  KmServerSpaces sourceOf(Person who, ChainBuilder chain, ProviderContainer container) {
+  KmServerSpaces sourceOf(Person who, ChainBuilder chain, ProviderContainer container, {Map<String, Object?>? values}) {
     final server = FakeSpaceServer(space, chain);
     final account = KmAccount(
       accountId: who.id,
@@ -52,7 +53,7 @@ void main() {
       ),
       save: (_) async {},
     );
-    final store = <String, Object?>{};
+    final store = values ?? <String, Object?>{};
     return KmServerSpaces(
       accountId: who.id,
       run: <T>(action) => action(connection, account),
@@ -116,6 +117,19 @@ void main() {
       await sourceOf(bob, changed, container).syncSpace(space, const Lists(), const ScopeState(known: []), now: 1700000001000);
 
       expect(container.read(hiddenPasswordsProvider).spaces[space]!.chain.accessOf(bob.id, everyone)?.hidePasswords, isFalse);
+    });
+
+    test('keeps that a space takes signed changes only beside its cache, which a sign-out removes', () async {
+      final values = <String, Object?>{};
+      final source = sourceOf(alice, invited(), containerOf(), values: values);
+      final sync = await source.run((connection, account) async => source.rotationSync(space, connection, account));
+      expect(await sync.loadSignedOnly!(), isFalse);
+
+      await sync.saveSignedOnly!();
+
+      expect(values[keyKemlockSignedWrites], {'space:$space': true});
+      expect(await sync.loadSignedOnly!(), isTrue);
+      expect((await sync.loadCache()).extra[kmSignedOnlyKey], isTrue);
     });
 
     test('refuses an id that is not a space’s UUID before asking the server anything', () async {

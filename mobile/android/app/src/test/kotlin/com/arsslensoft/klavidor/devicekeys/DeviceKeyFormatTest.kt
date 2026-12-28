@@ -86,8 +86,19 @@ class DeviceKeyFormatTest {
     fun onlyATrustedPhonesWrappingKeyAsksForThePerson() {
         assertTrue(DeviceKeyFormat.asksForPresence("trust2.main.account"))
         assertTrue(DeviceKeyFormat.asksForPresence("trust2.main.account.2"))
+        assertFalse(DeviceKeyFormat.asksForPresence("agentbio.agent.main.id"))
         assertFalse(DeviceKeyFormat.asksForPresence("trust.main.account"))
         assertFalse(DeviceKeyFormat.asksForPresence("dpop.main.account"))
+    }
+
+    @Test
+    fun agentBioTagsRequireDedicatedStrongBiometricProtection() {
+        assertTrue(DeviceKeyFormat.asksForStrongBiometric("agentbio.agent.main.approver-1"))
+        assertTrue(DeviceKeyFormat.asksForAuth("agentbio.agent.main.approver-1"))
+        assertTrue(DeviceKeyFormat.asksForAuth("trust2.main.account"))
+        assertFalse(DeviceKeyFormat.asksForStrongBiometric("trust2.main.account"))
+        assertFalse(DeviceKeyFormat.asksForStrongBiometric("agent.app.main.approver-1"))
+        assertFalse(DeviceKeyFormat.asksForAuth("agent.app.main.approver-1"))
     }
 
     @Test

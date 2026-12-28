@@ -4671,6 +4671,8 @@
   "export.files.leftOut": "Les fichiers joints ont été laissés de côté, donc cet export n’est pas compté comme une sauvegarde. Activez Inclure les fichiers joints pour en faire une.",
   "export.files.missing": "{count, plural, one {# fichier joint n’est pas sur ce téléphone, il n’est donc pas dans l’archive.} other {# fichiers joints ne sont pas sur ce téléphone, ils ne sont donc pas dans l’archive.}} Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde.",
   "export.files.sharing": "{count, plural, one {# fichier joint n’est pas dans l’archive : un autre élément désigne un fichier différent de la même façon.} other {# fichiers joints ne sont pas dans l’archive : d’autres éléments désignent des fichiers différents de la même façon.}} Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde.",
+  "settings.agentAccess": "Accès des agents",
+  "settings.agentAccess.hint": "Approuvez les outils d’IA locaux et ordinateurs appairés depuis ce téléphone",
   "vault.filter.safeCodes": "Codes sûrs",
   "vault.add.safeCode": "Code sûr",
   "vault.add.safeCode.body": "Code tournant partagé pour vérifier un proche lors d’un appel",

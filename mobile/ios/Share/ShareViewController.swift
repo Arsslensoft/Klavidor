@@ -136,10 +136,19 @@ final class ShareViewController: UIViewController {
     try await withCheckedThrowingContinuation { continuation in
       provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, error in
         switch item {
-        case let text as String: continuation.resume(returning: text)
-        case let text as NSAttributedString: continuation.resume(returning: text.string)
+        case let text as String:
+          guard text.utf8.count <= SharedItemFile.maxTextBytes else {
+            return continuation.resume(throwing: SharedItemFile.Problem.unreadable)
+          }
+          continuation.resume(returning: text)
+        case let text as NSAttributedString:
+          let plain = text.string
+          guard plain.utf8.count <= SharedItemFile.maxTextBytes else {
+            return continuation.resume(throwing: SharedItemFile.Problem.unreadable)
+          }
+          continuation.resume(returning: plain)
         case let data as Data:
-          guard let text = String(data: data, encoding: .utf8) else {
+          guard data.count <= SharedItemFile.maxTextBytes, let text = String(data: data, encoding: .utf8) else {
             return continuation.resume(throwing: SharedItemFile.Problem.unreadable)
           }
           continuation.resume(returning: text)

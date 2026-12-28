@@ -11,6 +11,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.security.keystore.UserNotAuthenticatedException
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.arsslensoft.klavidor.R
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -88,7 +90,18 @@ object DeviceKeyFormat {
      */
     const val PRESENCE_PREFIX = "trust2."
 
+    /**
+     * The wrapping keys of an Agent Access approver (`agent_approver_service.dart`): an RSA key pair gated strictly
+     * by Class 3 strong biometrics (`AUTH_BIOMETRIC_STRONG`, per-use `CryptoObject`, invalidated on biometric
+     * enrollment changes, with no passcode fallback and no weak biometrics).
+     */
+    const val AGENT_BIO_PREFIX = "agentbio."
+
     fun asksForPresence(tag: String): Boolean = tag.startsWith(PRESENCE_PREFIX)
+
+    fun asksForStrongBiometric(tag: String): Boolean = tag.startsWith(AGENT_BIO_PREFIX)
+
+    fun asksForAuth(tag: String): Boolean = asksForPresence(tag) || asksForStrongBiometric(tag)
 
     const val RSA_BITS = 2048
     const val OAEP = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
@@ -246,6 +259,61 @@ object DeviceKeystore {
         }
     }
 
+    /**
+     * Makes a strong-biometric-only wrapping key under [tag] (`agentbio.`): requires Class 3 strong biometrics
+     * (`BIOMETRIC_STRONG`), per-use `CryptoObject` authorization (`0` / `-1` timeout), and invalidation on any new
+     * biometric enrollment — never passcode fallback or weak biometrics.
+     */
+    fun createStrongBiometric(context: Context, tag: String) {
+        delete(tag)
+        if (BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
+            throw DeviceKeyError.Unavailable("The phone has no strong biometrics enrolled")
+        }
+        val alias = DeviceKeyFormat.alias(tag)
+        try {
+            val pair = try {
+                generateStrongBiometric(alias, strongBox = DeviceKeyFormat.asksForStrongBox(Build.VERSION.SDK_INT))
+            } catch (e: Exception) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && e is StrongBoxUnavailableException) {
+                    generateStrongBiometric(alias, strongBox = false)
+                } else {
+                    throw e
+                }
+            }
+            val info = KeyFactory.getInstance(pair.private.algorithm, STORE).getKeySpec(pair.private, KeyInfo::class.java)
+            if (!inHardware(info)) throw DeviceKeyError.Unavailable("The Keystore keeps its keys in software")
+            if (!info.isUserAuthenticationRequirementEnforcedBySecureHardware) {
+                throw DeviceKeyError.Unavailable("The Keystore doesn't enforce strong biometrics in hardware")
+            }
+        } catch (e: Exception) {
+            runCatching { delete(tag) }
+            throw e
+        }
+    }
+
+    private fun generateStrongBiometric(alias: String, strongBox: Boolean): java.security.KeyPair {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setKeySize(DeviceKeyFormat.RSA_BITS)
+            .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+            .setUserAuthenticationRequired(true)
+            .setInvalidatedByBiometricEnrollment(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // 0 seconds + AUTH_BIOMETRIC_STRONG only: per-use CryptoObject, no passcode fallback
+            spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+        } else {
+            // -1 seconds: per-use CryptoObject bound to strong biometrics only, no validity window
+            @Suppress("DEPRECATION")
+            spec.setUserAuthenticationValidityDurationSeconds(-1)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) spec.setUnlockedDeviceRequired(true)
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) spec.setIsStrongBoxBacked(true)
+        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, STORE).run {
+            initialize(spec.build())
+            generateKeyPair()
+        }
+    }
+
     /** A cipher that unwraps with [tag]'s private key, once the person confirmed. */
     fun decrypter(tag: String): Cipher {
         val key = keyStore().getKey(DeviceKeyFormat.alias(tag), null) as? PrivateKey ?: throw DeviceKeyError.Missing()
@@ -304,8 +372,12 @@ object DeviceKeystore {
      */
     fun usable(context: Context, tag: String): Boolean {
         if (!exists(tag)) return false
-        if (!DeviceKeyFormat.asksForPresence(tag)) return true
-        if (!context.getSystemService(KeyguardManager::class.java).isDeviceSecure) return false
+        if (!DeviceKeyFormat.asksForAuth(tag)) return true
+        if (DeviceKeyFormat.asksForStrongBiometric(tag)) {
+            if (BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) return false
+        } else if (!context.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
+            return false
+        }
         return try {
             decrypter(tag)
             true
@@ -316,8 +388,8 @@ object DeviceKeystore {
         } catch (_: DeviceKeyError.Missing) {
             false
         } catch (_: UserNotAuthenticatedException) {
-            // Before Android 11 the key opens only just after the person confirmed: it is as good as ever
-            true
+            // Before Android 11 a presence key opens only just after the person confirmed
+            !DeviceKeyFormat.asksForStrongBiometric(tag)
         }
     }
 
@@ -336,7 +408,7 @@ object DeviceKeystore {
      * Keystore made, then the ciphertext and tag.
      */
     fun wrap(tag: String, key: ByteArray): ByteArray {
-        if (!DeviceKeyFormat.asksForPresence(tag)) return DeviceKeyFormat.seal(secretKey(tag), key)
+        if (!DeviceKeyFormat.asksForAuth(tag)) return DeviceKeyFormat.seal(secretKey(tag), key)
         val certificate = keyStore().getCertificate(DeviceKeyFormat.alias(tag)) ?: throw DeviceKeyError.Missing()
         // A copy of the public key outside the Keystore, which would ask for the person here too
         val public = KeyFactory.getInstance(certificate.publicKey.algorithm).generatePublic(X509EncodedKeySpec(certificate.publicKey.encoded))
@@ -389,7 +461,11 @@ class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context)
                     when (use) {
                         "signing" -> mapOf("protection" to "keystore", "point" to DeviceKeystore.createSigning(tag))
                         "wrapping" -> {
-                            if (DeviceKeyFormat.asksForPresence(tag)) DeviceKeystore.createPresence(context, tag) else DeviceKeystore.createWrapping(tag)
+                            when {
+                                DeviceKeyFormat.asksForStrongBiometric(tag) -> DeviceKeystore.createStrongBiometric(context, tag)
+                                DeviceKeyFormat.asksForPresence(tag) -> DeviceKeystore.createPresence(context, tag)
+                                else -> DeviceKeystore.createWrapping(tag)
+                            }
                             mapOf("protection" to "keystore")
                         }
                         else -> throw DeviceKeyError.Failed("Unknown use")
@@ -410,14 +486,70 @@ class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context)
             }
             "unwrap" -> {
                 val data = call.argument<ByteArray>("data") ?: return result.error("failed", "No data", null)
-                if (DeviceKeyFormat.asksForPresence(tag)) {
-                    unwrapForPerson(tag, data, call.argument<String>("reason").orEmpty(), result)
-                } else {
-                    background(result) { DeviceKeystore.unwrap(tag, data) }
+                when {
+                    DeviceKeyFormat.asksForStrongBiometric(tag) ->
+                        unwrapForStrongBiometric(tag, data, call.argument<String>("reason").orEmpty(), result)
+                    DeviceKeyFormat.asksForPresence(tag) ->
+                        unwrapForPerson(tag, data, call.argument<String>("reason").orEmpty(), result)
+                    else -> background(result) { DeviceKeystore.unwrap(tag, data) }
                 }
             }
             "delete" -> background(result) { DeviceKeystore.delete(tag) }
             else -> result.notImplemented()
+        }
+    }
+
+    /**
+     * Unwraps an `agentbio.` key strictly via a per-use Class 3 `BIOMETRIC_STRONG` `CryptoObject` prompt
+     * with no device-credential fallback and no weak biometrics. Invalidated keys fail closed as `missing`
+     * so Agent Access requires re-enrollment.
+     */
+    private fun unwrapForStrongBiometric(tag: String, wrapped: ByteArray, reason: String, answer: MethodChannel.Result) {
+        val screen = activity
+        if (screen == null || screen.isFinishing || screen.isDestroyed || screen.supportFragmentManager.isStateSaved) {
+            return answer.error("cancelled", "No screen to ask on", null)
+        }
+        val result = Once(answer)
+        val gone = object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = result.error("cancelled", "The screen closed", null)
+        }
+        screen.lifecycle.addObserver(gone)
+        result.done = { screen.lifecycle.removeObserver(gone) }
+        val cipher = try {
+            DeviceKeystore.decrypter(tag)
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            runCatching { DeviceKeystore.delete(tag) }
+            return result.error("missing", "Biometrics changed; re-enroll this phone", null)
+        } catch (_: UnrecoverableKeyException) {
+            runCatching { DeviceKeystore.delete(tag) }
+            return result.error("missing", "Biometric key invalidated; re-enroll this phone", null)
+        } catch (e: DeviceKeyError) {
+            return result.error(e.code, e.message, null)
+        } catch (e: Exception) {
+            return result.error("failed", e.message, null)
+        }
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(reason.ifEmpty { "Klavidor" })
+            .setNegativeButtonText(screen.getString(R.string.unlock_cancel))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .setConfirmationRequired(false)
+            .build()
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(authenticated: BiometricPrompt.AuthenticationResult) {
+                val authorised = authenticated.cryptoObject?.cipher
+                    ?: return result.error("failed", "The prompt gave back no key", null)
+                background(result) { authorised.doFinal(wrapped) }
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                result.error("cancelled", errString.toString(), null)
+            }
+        }
+        try {
+            BiometricPrompt(screen, ContextCompat.getMainExecutor(screen), callback)
+                .authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        } catch (e: Exception) {
+            result.error("failed", e.message, null)
         }
     }
 

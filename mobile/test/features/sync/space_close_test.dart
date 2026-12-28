@@ -2,11 +2,13 @@
 // the fake server with real keys: the Owner closes it, or it closes on its own after a removal, and from then on no moved phone
 // reads or writes the file. The closed file stays in the folder unchanged, and what is left syncs through the server space.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart';
 import 'package:kemlock/features/spaces/space_move.dart' show SpaceMoveError, SpaceMoveProblem;
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
 import 'package:kemlock/features/sync/sync.dart';
+import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 
 import 'space_bridge_kit.dart';
@@ -69,6 +71,26 @@ void main() {
     expect(mover.status[familyId]!.problem, isNull);
     expect((await family.file()).accounts, hasLength(mover.lists.accounts.length));
     expect(mover.store.restartsFile(familyId), isFalse, reason: 'the choice was for one run');
+  }, timeout: timeout);
+
+  test('a bridged space whose server can’t be asked honours “start again” and writes nothing', () async {
+    final (:family, :mover, joined: _, older: _) = await moved();
+    await mover.sync();
+    // The file loses its count, as an app from before counting leaves it
+    final key = unb64(family.target.key);
+    final counted = (await family.file()).toJson()..remove('seq');
+    family.dav.put(familyFilePath, await encryptSyncFile(SyncDoc.fromJson(counted), key));
+    family.server.listStatus = 503;
+    final writes = family.fileWrites;
+
+    await mover.sync();
+    expect(mover.status[familyId]?.problem, SyncProblem.missing);
+
+    mover.store.decideMissingFile(familyId);
+    await mover.sync();
+    expect(mover.status[familyId]?.problem, isNull);
+    expect(family.fileWrites, writes, reason: 'the copy may be closed: it is only read');
+    expect(mover.store.restartsFile(familyId), isTrue, reason: 'the choice waits for a run that writes the file');
   }, timeout: timeout);
 
   group('the Owner closes the copy', () {

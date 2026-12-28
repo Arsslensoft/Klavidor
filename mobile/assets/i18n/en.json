@@ -4671,6 +4671,8 @@
   "export.files.leftOut": "The attached files were left out, so this export isn’t counted as a backup. Switch Include attached files on for one that is.",
   "export.files.missing": "{count, plural, one {# attached file isn’t on this phone, so it’s not in the archive.} other {# attached files aren’t on this phone, so they’re not in the archive.}} An export that leaves files out isn’t counted as a backup.",
   "export.files.sharing": "{count, plural, one {# attached file isn’t in the archive: another item names a different file the same way.} other {# attached files aren’t in the archive: other items name different files the same way.}} An export that leaves files out isn’t counted as a backup.",
+  "settings.agentAccess": "Agent Access",
+  "settings.agentAccess.hint": "Approve local AI tools and paired computers from this phone",
   "vault.filter.safeCodes": "Safe codes",
   "vault.add.safeCode": "Safe code",
   "vault.add.safeCode.body": "Shared rotating code to verify family or contacts on a call",

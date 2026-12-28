@@ -105,9 +105,9 @@ void main() {
   }
 
   group('a vault that opens with biometrics', () {
-    setUp(() => writeOldBiometricEntry(store, vaults, session));
+    setUp(() => writeHardwareBiometricEntry(store, vaults, session, wrap: 'c2VhbC13cmFw'));
 
-    testWidgets('asks for the strong prompt, with the reason, and takes its answer', (tester) async {
+    testWidgets('asks for the strong prompt bound to the open vault hardware key, with the reason, and takes its answer', (tester) async {
       await pump(tester);
 
       await ask(tester);
@@ -115,6 +115,7 @@ void main() {
       await ask(tester);
 
       expect(owner.prompts, [_reason, _reason]);
+      expect(owner.targets, [(vault: vaults.active, wrap: 'c2VhbC13cmFw'), (vault: vaults.active, wrap: 'c2VhbC13cmFw')]);
       expect(answers, [true, false]);
       // Refusing the prompt is a no, not a way round it
       expect(passwordField(), findsNothing);
@@ -148,7 +149,18 @@ void main() {
     }
   });
 
-  group('a vault without biometric unlock', () {
+  group('a vault without hardware biometric unlock', () {
+    testWidgets('falls back directly to master password when only a legacy non-hardware biometric entry exists', (tester) async {
+      await writeOldBiometricEntry(store, vaults, session);
+      await pump(tester);
+
+      await ask(tester);
+      expect(owner.prompts, isEmpty);
+      expect(passwordField(), findsOneWidget);
+      await typePassword(tester, 'the master password');
+      expect(answers, [true]);
+    });
+
     testWidgets('asks for its master password, and a wrong one stays in the dialog', (tester) async {
       await pump(tester);
 

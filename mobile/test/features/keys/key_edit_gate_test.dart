@@ -29,7 +29,7 @@ void main() {
   testWidgets('refused biometrics stop the change before anything is asked or made', (tester) async {
     final keys = KeysApp(tester);
     await keys.openPgpKey(_protected);
-    await writeOldBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
+    await writeHardwareBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
     keys.app.ownerBiometrics.passes = false;
 
     await saveExpiry(keys);

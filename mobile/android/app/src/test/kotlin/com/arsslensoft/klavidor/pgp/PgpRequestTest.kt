@@ -2,9 +2,11 @@ package com.arsslensoft.klavidor.pgp
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** A mail app's request on its way to Dart, and the answer back (add-pgp-mail-provider, tasks 7.2 and 7.4). */
 class PgpRequestTest {
@@ -255,5 +257,61 @@ class PgpRequestTest {
         val ids = (1..100).map { PgpRequest.newId() }.toSet()
         assertEquals(100, ids.size)
         assertTrue(ids.all { it.length == 32 && it.all { c -> c in "0123456789abcdef" } })
+    }
+
+    @Test
+    fun handBackReconstructsOnlyAllowlistedExtrasAndRequestId() {
+        val allowlisted = PgpRequest.extras(
+            mapOf(
+                "api_version" to 12,
+                "ascii_armor" to true,
+                "user_ids" to arrayOf("ada@example.org"),
+                "key_ids" to longArrayOf(42L),
+                "detached_signature" to byteArrayOf(1, 2, 3),
+                "passphrase" to "secret".toCharArray(),
+                "attacker_extra" to "content://com.arsslensoft.klavidor.fileprovider/cache/share/x",
+            ),
+        )
+        val built = PgpRequest.buildHandBack(
+            action = "org.openintents.openpgp.action.SIGN_AND_ENCRYPT",
+            requestExtras = allowlisted,
+            requestId = "req-123",
+            addedExtras = mapOf("sign_key_id" to 99L, "injected" to "evil"),
+        )
+        assertEquals("org.openintents.openpgp.action.SIGN_AND_ENCRYPT", built.action)
+        val byName = built.extras.associateBy { it.name }
+        assertEquals(
+            setOf("api_version", "ascii_armor", "user_ids", "key_ids", "detached_signature", PgpRequest.EXTRA_REQUEST, "sign_key_id"),
+            byName.keys,
+        )
+        assertEquals(12, (byName["api_version"] as PgpRequest.Extra.IntValue).value)
+        assertTrue((byName["ascii_armor"] as PgpRequest.Extra.BoolValue).value)
+        assertArrayEquals(arrayOf("ada@example.org"), (byName["user_ids"] as PgpRequest.Extra.StringArrayValue).value)
+        assertArrayEquals(longArrayOf(42L), (byName["key_ids"] as PgpRequest.Extra.LongArrayValue).value)
+        assertArrayEquals(byteArrayOf(1, 2, 3), (byName["detached_signature"] as PgpRequest.Extra.BytesValue).value)
+        assertEquals("req-123", (byName[PgpRequest.EXTRA_REQUEST] as PgpRequest.Extra.TextValue).value)
+        assertEquals(99L, (byName["sign_key_id"] as PgpRequest.Extra.LongValue).value)
+    }
+
+    @Test
+    fun pendingMailAndMailRequestActivityNeverCloneUntrustedCallerIntent() {
+        val serviceSource = File("src/main/kotlin/com/arsslensoft/klavidor/pgp/KemlockPgpService.kt").readText()
+        val activitySource = File("src/main/kotlin/com/arsslensoft/klavidor/pgp/MailRequestActivity.kt").readText()
+        val requestSource = File("src/main/kotlin/com/arsslensoft/klavidor/pgp/PgpRequest.kt").readText()
+
+        // Never clone the untrusted caller Intent (which would retain FLAG_GRANT_*_URI_PERMISSION, data, and clipData).
+        assertFalse(serviceSource.contains("PendingMail(caller, Intent(data))"))
+        assertFalse(serviceSource.contains("val request: Intent"))
+        assertTrue(serviceSource.contains("PendingMail(caller, data.action, allowlisted)"))
+        assertFalse(activitySource.contains("Intent(pending.request)"))
+        assertTrue(activitySource.contains("PgpIntents.handBack(pending.action, pending.extras, id, extras)"))
+
+        // PgpIntents.handBack constructs a fresh Intent with only action + extras (no flags, data, or clipData).
+        val handBackFn = requestSource.substringAfterLast("fun handBack(").substringBefore("/** The result Intent")
+        assertTrue(handBackFn.contains("Intent(spec.action)"))
+        assertFalse(handBackFn.contains("setFlags"))
+        assertFalse(handBackFn.contains("addFlags"))
+        assertFalse(handBackFn.contains("setData"))
+        assertFalse(handBackFn.contains("clipData"))
     }
 }

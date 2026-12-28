@@ -112,4 +112,16 @@ final class DeviceKeyChannelTests: XCTestCase {
 
     XCTAssertThrowsError(try DeviceKeychain.unwrap(wrapped, with: key))
   }
+
+  func testAgentBioTagsUseBiometryCurrentSetWithoutPasscodeFallback() throws {
+    XCTAssertTrue(DeviceKeychain.asksForStrongBiometric("agentbio.agent.main.approver-1"))
+    XCTAssertTrue(DeviceKeychain.asksForAuth("agentbio.agent.main.approver-1"))
+    XCTAssertFalse(DeviceKeychain.asksForPresence("agentbio.agent.main.approver-1"))
+    XCTAssertFalse(DeviceKeychain.asksForStrongBiometric("trust2.main.account"))
+
+    let access = try DeviceKeychain.accessControl(strongBiometric: true)
+    let desc = String(describing: access)
+    XCTAssertTrue(desc.contains("cbio"), desc)
+    XCTAssertFalse(desc.contains("cpo") || desc.contains("cup"), desc)
+  }
 }

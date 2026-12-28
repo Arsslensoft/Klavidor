@@ -1,5 +1,6 @@
 package com.arsslensoft.klavidor.autofill
 
+import com.arsslensoft.klavidor.passkeys.AssetLinksNotFoundException
 import com.arsslensoft.klavidor.passkeys.AssetLinksSource
 import com.arsslensoft.klavidor.passkeys.Caller
 import com.arsslensoft.klavidor.passkeys.OfflineAssetLinks
@@ -94,8 +95,27 @@ class AppLinksTest {
         assertEquals(now, cache.get(AppLinks.key("netflix.com", app()))?.at)
 
         // Past the cap, a positive answer that was not refreshed is no longer served
+        assertEquals(3 * 24 * 60 * 60 * 1000L, AppLinks.STALE_MAX_MS)
         now += AppLinks.STALE_MAX_MS
         assertEquals(emptySet<String>(), appLinks.cached(app(), listOf("netflix.com")))
+    }
+
+    @Test
+    fun authoritative404Or410ImmediatelyRevokesACachedPositiveLink() {
+        var removed = false
+        val source = AssetLinksSource { host ->
+            synchronized(asked) { asked += host }
+            if (removed) throw AssetLinksNotFoundException("HTTP 404 from $host")
+            links("com.netflix.mediaclient", signer)
+        }
+        val appLinks = AppLinks(source, cache, { now }, pool)
+        assertEquals(setOf("netflix.com"), appLinks.resolve(app(), listOf("netflix.com")))
+
+        removed = true
+        now += AppLinks.OK_TTL_MS + 60_000
+        assertEquals(emptySet<String>(), appLinks.resolve(app(), listOf("netflix.com")))
+        assertEquals(emptySet<String>(), appLinks.cached(app(), listOf("netflix.com")))
+        assertEquals(LinkEntry(linked = false, ok = true, at = now), cache.get(AppLinks.key("netflix.com", app())))
     }
 
     @Test

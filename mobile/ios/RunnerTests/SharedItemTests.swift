@@ -89,6 +89,42 @@ final class SharedItemTests: XCTestCase {
     XCTAssertEqual(contents(files.folder), [])
   }
 
+  func testRejectsSymlinksDirectoriesAndOversizedFilesAndText() throws {
+    let realFile = try source("secret.txt", "top-secret")
+    let symlink = base.appendingPathComponent("source/link.txt")
+    try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: realFile)
+
+    XCTAssertThrowsError(try files.write(fileAt: symlink, name: "link.txt", type: nil, now: now)) { error in
+      XCTAssertEqual(error as? SharedItemFile.Problem, .unreadable)
+    }
+    XCTAssertEqual(contents(files.folder), [])
+
+    let dir = base.appendingPathComponent("source/subdir", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    XCTAssertThrowsError(try files.write(fileAt: dir, name: "subdir", type: nil, now: now)) { error in
+      XCTAssertEqual(error as? SharedItemFile.Problem, .unreadable)
+    }
+    XCTAssertEqual(contents(files.folder), [])
+
+    let oversized = try source("big.bin", String(repeating: "A", count: 512))
+    XCTAssertThrowsError(try files.write(fileAt: oversized, name: "big.bin", type: nil, now: now, maxFileSize: 256)) { error in
+      XCTAssertEqual(error as? SharedItemFile.Problem, .unreadable)
+    }
+    XCTAssertEqual(contents(files.folder), [])
+
+    XCTAssertThrowsError(try files.write(text: String(repeating: "B", count: 128), now: now, maxTextBytes: 64)) { error in
+      XCTAssertEqual(error as? SharedItemFile.Problem, .unreadable)
+    }
+    XCTAssertEqual(contents(files.folder), [])
+
+    // A symlink planted directly inside Share/ is refused by take() and deleted.
+    let id = try files.write(fileAt: realFile, name: "secret.txt", type: nil, now: now)
+    try FileManager.default.removeItem(at: files.itemURL(id))
+    try FileManager.default.createSymbolicLink(at: files.itemURL(id), withDestinationURL: realFile)
+    XCTAssertEqual(files.take(id, into: root, now: now.addingTimeInterval(1)), .refused(.unreadable))
+    XCTAssertEqual(contents(files.folder), [])
+  }
+
   // MARK: The app takes
 
   func testReadingATextDeletesBothFiles() throws {

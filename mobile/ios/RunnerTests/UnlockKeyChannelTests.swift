@@ -129,6 +129,14 @@ final class UnlockKeyChannelTests: XCTestCase {
     XCTAssertEqual((sealed as? FlutterError)?.code, "failed")
   }
 
+  func testConfirmRequiresVaultAndInvalidatesMissingVaultKey() async {
+    let missingVault = await call("confirm", ["reason": "Export"])
+    XCTAssertEqual((missingVault as? FlutterError)?.code, "unavailable")
+
+    let emptyVault = await call("confirm", ["vault": "", "reason": "Export"])
+    XCTAssertEqual((emptyVault as? FlutterError)?.code, "unavailable")
+  }
+
   func testMapsWhatTheKeychainAndLocalAuthenticationSay() {
     XCTAssertNil(UnlockKeyError.from(errSecSuccess))
     XCTAssertEqual(UnlockKeyError.from(errSecUserCanceled), .cancelled)

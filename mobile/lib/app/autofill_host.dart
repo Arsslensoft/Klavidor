@@ -366,6 +366,10 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
                 password: login.password,
                 domains: loginDomains(login, suffixes: suffixes),
                 totp: linkedCode(login),
+                app: switch (login.extra[iosAppKey]) {
+                  final String app => app,
+                  _ => null,
+                },
               ),
           ]
         : const <AutofillLogin>[];
