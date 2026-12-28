@@ -289,7 +289,7 @@ struct SafeCodeWidgetView: View {
   var body: some View {
     switch family {
     case .accessoryCircular:
-      // Bundle-bound AppIntent avoids custom URL scheme (`klavidor://`) hijacking on Lock Screen widgets.
+      // A bundle-bound AppIntent: no other app can stand in for it, as one could for a URL scheme.
       Button(intent: OpenCallVerifyIntent(codeId: entry.items.first?.id ?? "__any__")) {
         ZStack {
           AccessoryWidgetBackground()

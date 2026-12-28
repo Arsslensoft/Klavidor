@@ -49,20 +49,6 @@ final class CallVerifyChannel {
     }
   }
 
-  /// Handles `klavidor://call-verify?id=<safeCodeId>&t=<launchToken>` if invoked.
-  /// Consumes and rotates the App Group launch token in constant time so tokens are
-  /// single-use and unauthenticated callers cannot trigger Call Verify.
-  @discardableResult
-  func handleURL(_ url: URL) -> Bool {
-    guard url.scheme?.lowercased() == "klavidor", url.host?.lowercased() == "call-verify" else { return false }
-    let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-    let token = components?.queryItems?.first(where: { $0.name == "t" })?.value
-    guard store.consumeLaunchToken(token) else { return true }
-    let id = components?.queryItems?.first(where: { $0.name == "id" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
-    deliverCodeId(id?.isEmpty == false ? id! : "__any__")
-    return true
-  }
-
   func deliverCodeId(_ id: String) {
     DispatchQueue.main.async {
       // Clear any persisted pending launch file so didBecomeActiveNotification cannot double-deliver.

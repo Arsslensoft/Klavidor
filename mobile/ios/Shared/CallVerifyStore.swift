@@ -11,14 +11,13 @@ import Security
 /// - Vault-derived App Group files (`active.index.json`, `active.copy`,
 ///   `reveal.state.json`, `pending.launch.json`) use `.completeFileProtection`
 ///   (never readable while locked) and propagate `isExcludedFromBackup = true`.
-/// - Non-user-data support files (`launch.token`, `eff_wordlist.txt`) use
+/// - The word list (`eff_wordlist.txt`), which is no one's data, uses
 ///   `.completeFileProtectionUntilFirstUserAuthentication` (excluded from backup)
-///   so Lock Screen accessory URLs and wordlist lookups stay available after
-///   first unlock without exposing any vault or Safe Code metadata.
+///   so lookups stay available after first unlock without exposing any vault or
+///   Safe Code metadata.
 /// - Default mode (`instantReveal == false`): ONLY the non-secret index
-///   (`active.index.json`) and a random Lock Screen launch token (`launch.token`)
-///   are stored in the App Group. No Safe Code secrets and no Keychain sealing
-///   key exist in the extension container.
+///   (`active.index.json`) is stored in the App Group. No Safe Code secrets and
+///   no Keychain sealing key exist in the extension container.
 /// - Opt-in instant reveal mode (`instantReveal == true`): secrets are sealed
 ///   under a dedicated AES-256-GCM key in the shared Keychain access group with
 ///   `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, wiped immediately when
@@ -105,7 +104,6 @@ struct CallVerifyStore {
   var indexURL: URL { folder.appendingPathComponent("active.index.json") }
   var revealURL: URL { folder.appendingPathComponent("reveal.state.json") }
   var pendingLaunchURL: URL { folder.appendingPathComponent("pending.launch.json") }
-  var launchTokenURL: URL { folder.appendingPathComponent("launch.token") }
   var wordlistURL: URL { folder.appendingPathComponent("eff_wordlist.txt") }
 
   private func ensureFolder() throws {
@@ -212,54 +210,7 @@ struct CallVerifyStore {
     return ok1 && ok2
   }
 
-  // ─── Copy, index, launch token, wordlist, ephemeral reveal state ──────────
-
-  private static func generateLaunchToken() throws -> String {
-    var bytes = [UInt8](repeating: 0, count: 16)
-    let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-    guard status == errSecSuccess else {
-      throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-    }
-    return bytes.map { String(format: "%02x", $0) }.joined()
-  }
-
-  @discardableResult
-  func rotateLaunchToken() throws -> String {
-    let token = try Self.generateLaunchToken()
-    try atomicWrite(
-      Data(token.utf8),
-      to: launchTokenURL,
-      protection: .completeFileProtectionUntilFirstUserAuthentication
-    )
-    return token
-  }
-
-  func readLaunchToken() -> String? {
-    guard let text = try? String(contentsOf: launchTokenURL, encoding: .utf8) else { return nil }
-    let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    return token.count >= 32 ? token : nil
-  }
-
-  func verifyLaunchToken(_ candidate: String?) -> Bool {
-    guard let expected = readLaunchToken(), let candidate, expected.utf8.count == candidate.utf8.count else {
-      return false
-    }
-    var diff: UInt8 = 0
-    for (a, b) in zip(expected.utf8, candidate.utf8) {
-      diff |= a ^ b
-    }
-    return diff == 0
-  }
-
-  /// Verifies [candidate] in constant time and immediately rotates `launch.token` on success so
-  /// any consumed token is single-use and cannot be replayed.
-  func consumeLaunchToken(_ candidate: String?) -> Bool {
-    guard verifyLaunchToken(candidate) else { return false }
-    if (try? rotateLaunchToken()) == nil {
-      try? FileManager.default.removeItem(at: launchTokenURL)
-    }
-    return true
-  }
+  // ─── Copy, index, wordlist, ephemeral reveal state ────────────────────────
 
   func write(copyJson: String, indexJson: String, instantReveal: Bool) -> Bool {
     do {
@@ -281,7 +232,6 @@ struct CallVerifyStore {
           return false
         }
       }
-      _ = try rotateLaunchToken()
       try atomicWrite(Data(indexJson.utf8), to: indexURL, protection: .completeFileProtection)
       try? FileManager.default.removeItem(at: revealURL)
       return true
@@ -449,7 +399,7 @@ struct CallVerifyStore {
     }
   }
 
-  /// Removes the entire Call Verify directory (including wordlist and launch token)
+  /// Removes the entire Call Verify directory (including the wordlist)
   /// and Keychain key, returning true only if every artifact is gone and Keychain
   /// deletion succeeded.
   @discardableResult

@@ -41,28 +41,4 @@ final class SafeCodeOtpTests: XCTestCase {
     let sample = "11111\tabacus\n11112\tabdomen\n\nbareword\n"
     XCTAssertEqual(SafeCodeOtp.parseEffWordlist(sample), ["abacus", "abdomen", "bareword"])
   }
-
-  func testLaunchTokenRotatesOnConsumptionAndReEnable() throws {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    defer { try? FileManager.default.removeItem(at: dir) }
-    let store = CallVerifyStore(folder: dir)
-    let indexJson = #"{"v":1,"vaultId":"main","vaultName":"Main","instantReveal":false,"entries":[]}"#
-
-    XCTAssertTrue(store.write(copyJson: #"{"v":1,"entries":[]}"#, indexJson: indexJson, instantReveal: false))
-    let first = try XCTUnwrap(store.readLaunchToken())
-    XCTAssertTrue(store.consumeLaunchToken(first))
-    // Replay of consumed token must fail because token rotated immediately.
-    XCTAssertFalse(store.consumeLaunchToken(first))
-    let second = try XCTUnwrap(store.readLaunchToken())
-    XCTAssertNotEqual(first, second)
-
-    // Disable + re-enable rotates token again.
-    _ = store.removeAll()
-    XCTAssertNil(store.readLaunchToken())
-    XCTAssertTrue(store.write(copyJson: #"{"v":1,"entries":[]}"#, indexJson: indexJson, instantReveal: false))
-    let third = try XCTUnwrap(store.readLaunchToken())
-    XCTAssertNotEqual(second, third)
-    XCTAssertFalse(store.verifyLaunchToken(second))
-    XCTAssertTrue(store.verifyLaunchToken(third))
-  }
 }
