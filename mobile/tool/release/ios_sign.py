@@ -10,7 +10,7 @@ have no team prefix in the Keychain access groups.
       `xcodebuild -exportArchive` then carries over to the distribution signature.
 
   ios_sign.py check --ipa <file.ipa> --ios <mobile/ios> --team T --prefix P. --build-number N
-      checks that the exported app and both extensions have their ids, version, Keychain groups and
+      checks that the exported app and its extensions have their ids, version, Keychain groups and
       entitlements, before anything is uploaded.
 
 Standard library and the system's codesign only. It reads no key.
@@ -32,6 +32,10 @@ EXTENSIONS = (
 )
 APP = ("", "com.arsslensoft.kemlock", "Runner")
 PREFIX_VARIABLE = "$(AppIdentifierPrefix)"
+# Asked for by the project, and left out by Xcode's export of a store build without a word: no build
+# on App Store Connect has it, those archived with the team's signature included. Its loss is told
+# as a warning; the loss of any other entitlement, or another value for this one, stops the upload.
+LEFT_OUT_BY_EXPORT = {("Runner", "com.apple.security.smartcard")}
 
 
 def fail(message):
@@ -78,7 +82,7 @@ def groups_of(ios, folder, prefix, bundle_id):
 
 
 def bundles_of(app):
-    """The app and its two extensions, and nothing else that would be an extension."""
+    """The app and its extensions, and nothing else that would be an extension."""
     plugins = os.path.join(app, "PlugIns")
     found = sorted(os.listdir(plugins)) if os.path.isdir(plugins) else []
     expected = sorted(os.path.basename(path) for path, _, _ in EXTENSIONS)
@@ -176,13 +180,15 @@ def check(args):
             expected = {"application-identifier": args.prefix + bundle_id}
             expected.update(entitlements_of(args.ios, folder, args.prefix, bundle_id))
             for key, value in expected.items():
-                if signed.get(key) != value:
+                if key not in signed and (folder, key) in LEFT_OUT_BY_EXPORT:
+                    print(f"::warning::{folder}: Xcode's export left out the entitlement {key}")
+                elif signed.get(key) != value:
                     problems.append(f"{folder}: entitlement {key} is {signed.get(key)!r}, not {value!r}")
             if signed.get("get-task-allow"):
                 problems.append(f"{folder}: signed for debugging (get-task-allow)")
         if problems:
             fail("the exported app is not the one the project describes:\n  " + "\n  ".join(problems))
-    print("The app and its extensions have their entitlements; uploading.")
+    print("The app and its extensions have the entitlements a store build gets; uploading.")
 
 
 def main():
