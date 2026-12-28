@@ -3782,7 +3782,8 @@ class AgentAccessController extends Notifier<AgentAccessState> {
   }
 
   /// Permanently revokes a paired runner: requires biometric confirmation, sends
-  /// `AgentStop(reasonCode: 0x03)` before calling server revoke, and updates state only on success.
+  /// `AgentStop(reasonCode: 0x03)` before calling server revoke, which is called even when the Stop fails, and updates
+  /// state only once the server revoked it.
   Future<void> revokeRunner(String runnerId) async {
     final service = ref.read(agentApproverServiceProvider);
     if (!service.isUnlocked || state.approverEpoch < 1 || _accountId.isEmpty) {
@@ -3793,16 +3794,20 @@ class AgentAccessController extends Notifier<AgentAccessState> {
       throw StateError('Active runner $runnerId not found');
     }
     await service.confirmBiometric('Revoke paired computer ${runner.label}');
-    await service.stopRunner(
-      accountId: _accountId,
-      runner: runner,
-      currentApproverEpoch: state.approverEpoch,
-      reasonCode: 0x03, // runner_revoked (§5.5)
-      uploadToServer: service.api != null,
-    );
-    if (service.api != null) {
-      await service.api!.revokeRunner(runnerId);
+    try {
+      await service.stopRunner(
+        accountId: _accountId,
+        runner: runner,
+        currentApproverEpoch: state.approverEpoch,
+        reasonCode: 0x03, // runner_revoked (§5.5)
+        uploadToServer: service.api != null,
+      );
+    } on Object {
+      // The server's revoke is what shuts the computer out, so a Stop that can't go doesn't hold it back. With no server
+      // there is nothing else to do it with, and the failure stands.
+      if (service.api == null) rethrow;
     }
+    await service.api?.revokeRunner(runnerId);
     state = state.copyWith(
       runners: [
         for (final r in state.runners)

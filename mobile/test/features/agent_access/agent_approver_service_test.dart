@@ -839,6 +839,44 @@ void main() {
     }
   });
 
+  test('revokeRunner asks the server to revoke even when the Stop cannot be sent', () async {
+    final sent = <String>[];
+    final api = AgentAccessApi(
+      server: Uri.parse(_serverOrigin),
+      client: MockClient((request) async {
+        sent.add('${request.method} ${request.url.path}');
+        return request.method == 'DELETE' ? http.Response('', 204) : http.Response('server error', 503);
+      }),
+      accessToken: () async => 'tok',
+    );
+    final connected = AgentApproverService(
+      keyStore: InMemoryApproverKeyStore(),
+      replayStore: InMemoryAgentReplayStore(),
+      biometricGate: CallbackBiometricGate((_) async => true),
+      api: api,
+      clock: () => fakeNow,
+    );
+    addTearDown(connected.dispose);
+    await connected.enrollThisPhone(deviceId: _uuid.v4(), deviceLabel: 'Pixel');
+    final r = await _makeRunner(now: fakeNow, agents: const []);
+    final container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(KeyValueStore.memory()),
+        clockProvider.overrideWithValue(() => fakeNow),
+        agentApproverServiceProvider.overrideWithValue(connected),
+      ],
+    );
+    addTearDown(container.dispose);
+    final ctrl = container.read(agentAccessControllerProvider.notifier);
+    ctrl.hydrate(AgentAccessState(enabled: true, approverEpoch: 1, runners: [r.runner]), accountId: accountId);
+
+    await ctrl.revokeRunner(r.runner.runnerId);
+
+    expect(sent.first, startsWith('POST '), reason: 'the Stop was tried first');
+    expect(sent.last, 'DELETE /kem/v1/agents/runners/${r.runner.runnerId}');
+    expect(container.read(agentAccessControllerProvider).runners.single.revoked, isTrue);
+  });
+
   group('Critical #1: HardwareApproverKeyStore encryption, biometric wrapping & cleanup', () {
     test('never persists plaintext approver keys in KeyValueStore and enforces hardware biometric unwrap', () async {
       final kv = KeyValueStore.memory();
