@@ -31,6 +31,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_autofill.dart';
+import '../../fakes/fake_call_verify.dart';
 import '../../fakes/fake_credential_exchange.dart';
 import '../../fakes/fake_device_keys.dart';
 import '../../fakes/fake_push_tokens.dart';
@@ -519,6 +520,7 @@ void main() {
           FakeReminders().asOverride,
           pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
           FakeCredentialExport().asOverride,
+          FakeCallVerify().asOverride,
           attachmentStoreProvider.overrideWithValue(FakeAttachmentStore()),
           deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
           ...nothingShared(),
