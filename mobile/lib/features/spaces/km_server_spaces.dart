@@ -50,6 +50,7 @@ import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
 import '../sync/kemlock/km_cache.dart';
 import '../sync/kemlock/km_files.dart' show KmFileStore, KmFiles;
+import '../sync/kemlock/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
@@ -209,7 +210,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   KmSpaceSync _sync(String space, KmConnection connection, KmAccount account, {bool joining = false, bool bridged = false}) {
     final store = files;
-    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue, flush: flushValues);
+    // That a space takes signed changes only is kept beside its cache too, which a sign-out removes
+    final owner = 'space:$space';
+    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue, flush: flushValues, owner: owner);
     return KmSpaceSync(
       connection: connection,
       server: connection.server,
@@ -218,6 +221,8 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       loadCache: cache.read,
       saveCache: cache.write,
       saveSent: cache.writeSent,
+      loadSignedOnly: () => kmReadKeptSignedWrites(loadValue, owner),
+      saveSignedOnly: () => kmKeepSignedWrites(loadValue, saveValue, owner),
       loadAnchor: (id) async {
         final load = loadAnchors;
         return load == null ? null : SpaceAnchors.fromJson(await load()).of(id);

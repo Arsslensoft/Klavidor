@@ -21,27 +21,34 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
   }
 
-  test('asks for the confirm call with the reason, and gives back its yes', () async {
+  test('asks for the confirm call with the reason, vault, and wrap, and gives back its yes', () async {
     answer((_) async => true);
 
-    expect(await const ChannelOwnerBiometrics().confirm('Confirm it’s you'), isTrue);
+    expect(await const ChannelOwnerBiometrics().confirm('Confirm it’s you', vault: 'main', wrap: 'd3JhcA=='), isTrue);
 
     expect(calls.map((call) => call.method), ['confirm']);
-    expect(calls.single.arguments, {'reason': 'Confirm it’s you'});
+    expect(calls.single.arguments, {'reason': 'Confirm it’s you', 'vault': 'main', 'wrap': 'd3JhcA=='});
+  });
+
+  test('fails closed with UnlockKeyUnavailable when vault id is empty', () async {
+    answer((_) async => true);
+
+    await expectLater(const ChannelOwnerBiometrics().confirm('why', vault: ''), throwsA(isA<UnlockKeyUnavailable>()));
+    expect(calls, isEmpty);
   });
 
   test('takes a no, and an answer of nothing, as a no', () async {
     answer((_) async => false);
-    expect(await const ChannelOwnerBiometrics().confirm('why'), isFalse);
+    expect(await const ChannelOwnerBiometrics().confirm('why', vault: 'main'), isFalse);
 
     answer((_) async => null);
-    expect(await const ChannelOwnerBiometrics().confirm('why'), isFalse);
+    expect(await const ChannelOwnerBiometrics().confirm('why', vault: 'main'), isFalse);
   });
 
   test('takes the person cancelling as a no, not an error', () async {
     answer((_) async => throw PlatformException(code: 'cancelled'));
 
-    expect(await const ChannelOwnerBiometrics().confirm('why'), isFalse);
+    expect(await const ChannelOwnerBiometrics().confirm('why', vault: 'main'), isFalse);
   });
 
   test('throws what stopped the prompt, to fall back on the master password', () async {
@@ -53,13 +60,13 @@ void main() {
     };
     for (final MapEntry(key: code, value: matcher) in expected.entries) {
       answer((_) async => throw PlatformException(code: code, message: 'No'));
-      await expectLater(const ChannelOwnerBiometrics().confirm('why'), throwsA(matcher), reason: code);
+      await expectLater(const ChannelOwnerBiometrics().confirm('why', vault: 'main'), throwsA(matcher), reason: code);
     }
   });
 
   test('says the phone has no strong prompt when nothing answers', () async {
     messenger.setMockMethodCallHandler(_channel, null);
 
-    await expectLater(const ChannelOwnerBiometrics().confirm('why'), throwsA(isA<UnlockKeyUnavailable>()));
+    await expectLater(const ChannelOwnerBiometrics().confirm('why', vault: 'main'), throwsA(isA<UnlockKeyUnavailable>()));
   });
 }

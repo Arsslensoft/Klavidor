@@ -434,11 +434,12 @@ final class AutofillTests: XCTestCase {
   }
 
   func testAnIndexKeepsNoPasswordEvenWhenGivenOne() throws {
-    let json = #"{"v":1,"vault":"main","accounts":[],"logins":[{"id":"l1","name":"Larkspur","username":"ada","password":"hunter2","domains":["larkspur.example"]}]}"#
+    let json = #"{"v":1,"vault":"main","accounts":[],"logins":[{"id":"l1","name":"Larkspur","username":"ada","password":"hunter2","domains":["larkspur.example"],"app":"com.larkspur.mail"}]}"#
 
     let index = try AutofillIndex(json: Data(json.utf8))
 
-    XCTAssertEqual(index.logins, [AutofillLogin(id: "l1", name: "Larkspur", username: "ada", domains: ["larkspur.example"])])
+    XCTAssertEqual(
+      index.logins, [AutofillLogin(id: "l1", name: "Larkspur", username: "ada", domains: ["larkspur.example"], app: "com.larkspur.mail")])
     XCTAssertTrue(AutofillIndex.holdsLogins(Data(json.utf8)))
     XCTAssertFalse(AutofillIndex.holdsLogins(Data(#"{"v":1,"vault":"main","accounts":[],"logins":[]}"#.utf8)))
     XCTAssertFalse(AutofillIndex.holdsLogins(Data(#"{"v":2,"vault":"main","accounts":[],"logins":[{"id":"l1","domains":[]}]}"#.utf8)))
@@ -512,8 +513,10 @@ final class AutofillTests: XCTestCase {
 
   // ─── Filling logins (openspec: add-passwords, task 6.5) ────────────────────
 
-  private func login(_ id: String, _ name: String, username: String? = nil, domains: [String], vault: String = "main") -> VaultLogin {
-    VaultLogin(vault: vault, login: AutofillLogin(id: id, name: name, username: username, password: "pw-\(id)", domains: domains))
+  private func login(
+    _ id: String, _ name: String, username: String? = nil, domains: [String], vault: String = "main", app: String? = nil
+  ) -> VaultLogin {
+    VaultLogin(vault: vault, login: AutofillLogin(id: id, name: name, username: username, password: "pw-\(id)", domains: domains, app: app))
   }
 
   func testOffersALoginOnItsSiteAndSubdomainsFirst() {
@@ -598,12 +601,13 @@ final class AutofillTests: XCTestCase {
   private let work = PasskeyVault(vault: "0123456789ab", inboxKey: AutofillTests.point, name: "Work", writtenAt: 5, takes: VaultTakes(logins: true))
 
   private func save(
-    site: String? = "www.larkspur.example", appName: String = "Larkspur", username: String = " Ada@Example.org ", password: String = "hunter2",
-    generatedFilled: Bool = false, vaults: [PasskeyVault], logins: [VaultLogin] = [], picks: [String: [AutofillPick]] = [:]
+    site: String? = "www.larkspur.example", appName: String = "Larkspur", appIdentifier: String? = nil, username: String = " Ada@Example.org ",
+    password: String = "hunter2", generatedFilled: Bool = false, vaults: [PasskeyVault], logins: [VaultLogin] = [],
+    picks: [String: [AutofillPick]] = [:]
   ) -> LoginProvider.Save? {
     LoginProvider.save(
-      site: site, appName: appName, username: username, password: password, generatedFilled: generatedFilled, generated: false, vaults: vaults,
-      logins: logins, picks: picks, at: 1_795_300_000_000, newId: { "new-id" })
+      site: site, appName: appName, appIdentifier: appIdentifier, username: username, password: password, generatedFilled: generatedFilled,
+      generated: false, vaults: vaults, logins: logins, picks: picks, at: 1_795_300_000_000, newId: { "new-id" })
   }
 
   func testSavesANewLoginToTheOnlyVaultThatSavesWithNoScreen() throws {
@@ -661,20 +665,35 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(name, "larkspur.example.evil.test")
   }
 
-  func testSavesAnAppsLoginByItsNameAndUpdatesItThere() throws {
-    let first = try XCTUnwrap(save(site: nil, appName: "Larkspur Mail", vaults: [personal]))
-    guard case let .login(_, name, _, _, site, _, _, _) = first.record else { return XCTFail("not a login") }
+  func testSavesAnAppsLoginAndNeverUpdatesBySpoofableDisplayName() throws {
+    let first = try XCTUnwrap(save(site: nil, appName: "Larkspur Mail", appIdentifier: "com.larkspur.mail", vaults: [personal]))
+    guard case let .login(_, name, _, _, site, app, _, _) = first.record else { return XCTFail("not a login") }
     XCTAssertEqual(name, "Larkspur Mail")
     XCTAssertNil(site)
+    XCTAssertEqual(app, InboxApp(packageName: "com.larkspur.mail", cert: ""))
+    XCTAssertFalse(first.update)
 
-    // Once the app has it, the next save in that app changes it rather than adding another
-    let held = login("l9", "Larkspur Mail", username: "ada@example.org", domains: [])
-    let again = try XCTUnwrap(save(site: nil, appName: "Larkspur Mail", vaults: [personal, work], logins: [held]))
-    XCTAssertTrue(again.update)
-    XCTAssertEqual(again.vault, personal)
-    // A login of a website isn't an app's
-    let web = login("l7", "Larkspur Mail", username: "ada@example.org", domains: ["larkspur.example"])
-    XCTAssertFalse(try XCTUnwrap(save(site: nil, appName: "Larkspur Mail", vaults: [personal], logins: [web])).update)
+    // Another app spoofing displayName "Larkspur Mail" must NOT overwrite an existing app-only login.
+    let heldByDisplayName = login("l9", "Larkspur Mail", username: "ada@example.org", domains: [])
+    let spoofed = try XCTUnwrap(
+      save(site: nil, appName: "Larkspur Mail", appIdentifier: "com.evil.clone", vaults: [personal, work], logins: [heldByDisplayName]))
+    XCTAssertFalse(spoofed.update)
+    XCTAssertNil(spoofed.vault)
+
+    // The login the first save made, as the app writes it in the index: named after the app, holding its identifier.
+    let held = login("l10", "Larkspur Mail", username: "ada@example.org", domains: [], app: "com.larkspur.mail")
+    let matched = try XCTUnwrap(
+      save(site: nil, appName: "Larkspur Mail", appIdentifier: "com.larkspur.mail", vaults: [personal, work], logins: [held]))
+    XCTAssertTrue(matched.update)
+    XCTAssertEqual(matched.vault, personal)
+
+    // Neither a name that reads as the identifier nor a website's pick makes a login the app's
+    let web = login("l7", "com.larkspur.mail", username: "ada@example.org", domains: ["larkspur.example"])
+    let picked = try XCTUnwrap(
+      save(
+        site: nil, appName: "Larkspur Mail", appIdentifier: "com.larkspur.mail", vaults: [personal], logins: [web],
+        picks: ["main": [.web("com.larkspur.mail", account: "l7")]]))
+    XCTAssertFalse(picked.update)
     XCTAssertNil(save(site: nil, appName: "", vaults: [personal]))
   }
 

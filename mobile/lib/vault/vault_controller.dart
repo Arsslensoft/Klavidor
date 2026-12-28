@@ -19,6 +19,7 @@ import '../core/storage/key_value_store.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show Owner, uuidBytes;
 import '../crypto/p256.dart';
+import '../features/agent_access/agent_approver_service.dart' show agentHardwareTagsForVault, agentHardwareTagsKey;
 import '../features/backup/backup_codes.dart';
 import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
 import '../features/duplicates/dedup_store.dart' show DedupStore;
@@ -840,10 +841,10 @@ class VaultController extends Notifier<VaultState> {
   void deleteVault() {
     final id = _vaults.active;
     final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
+    final storage = ref.read(keyValueStoreProvider);
     _wipeSession(state.session);
     _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    final storage = ref.read(keyValueStoreProvider);
     // There is one deletion mark: what an earlier deletion still has to remove is kept with what an erase left
     if (deletionUnderWay(storage) case final earlier? when earlier.id != id) markVaultErase(storage, [earlier]);
     removeVaultMarked(storage, _vaults, id, accountId: accountId);
@@ -865,6 +866,7 @@ class VaultController extends Notifier<VaultState> {
   /// again. Gives whether it did.
   Future<bool> _removeBesideStorage(String id, String? accountId) async {
     final storage = ref.read(keyValueStoreProvider);
+    final agentHwTags = agentHardwareTagsForVault(storage, id);
     final anyLeft = _store.isVaultSetup();
     // Fails when the storage refused a removal: the vault is then still on the phone
     final written = storage.flush();
@@ -883,6 +885,7 @@ class VaultController extends Notifier<VaultState> {
       if (anyLeft) ...[
         attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
         attemptKey(() => deviceKeys.delete(kmDeviceKeyTag(id))),
+        for (final tag in agentHwTags) attemptKey(() => deviceKeys.delete(tag)),
         if (accountId != null)
           // Core keeps the trusted-device key under one of two tags, and both go
           for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attemptKey(() => deviceKeys.delete(tag)),
@@ -896,7 +899,10 @@ class VaultController extends Notifier<VaultState> {
     ]);
     // One that failed leaves the mark, and the next launch tries again
     final done = !ended.contains(false);
-    if (done) endVaultDeletion(storage, id);
+    if (done) {
+      storage.removeItem(agentHardwareTagsKey(id));
+      endVaultDeletion(storage, id);
+    }
     return done;
   }
 

@@ -314,7 +314,7 @@ Map<String, Object?> autofillIndex(
 /// to the login, which the phone copies after the login is filled: only in
 /// the copy, as an account of its own is, and only while that is on.
 class AutofillLogin {
-  const AutofillLogin({required this.id, required this.name, this.username, this.password, required this.domains, this.totp});
+  const AutofillLogin({required this.id, required this.name, this.username, this.password, required this.domains, this.totp, this.app});
 
   final String id;
   final String name;
@@ -322,6 +322,10 @@ class AutofillLogin {
   final String? password;
   final List<String> domains;
   final AutofillEntry? totp;
+
+  /// The identifier of the iOS app the login was saved in: only in the index, which the extension reads to tell a new
+  /// password of the same app from a new login.
+  final String? app;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -333,7 +337,7 @@ class AutofillLogin {
   };
 
   /// What the index keeps of it: never the password.
-  Map<String, Object?> toIndexJson() => {'id': id, 'name': name, 'username': ?username, 'domains': domains};
+  Map<String, Object?> toIndexJson() => {'id': id, 'name': name, 'username': ?username, 'domains': domains, 'app': ?app};
 }
 
 /// [passkey] as the provider reads it; its key only in the copy. A passkey of a shared space carries its `spaceId` and the space's

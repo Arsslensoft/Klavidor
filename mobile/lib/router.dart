@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app_shell.dart';
 import 'app/autofill_host.dart';
 import 'features/accounts/accounts_page.dart';
+import 'features/agent_access/agent_access_flag.dart';
+import 'features/agent_access/agent_home_screen.dart';
+import 'features/agent_access/agent_pairing_screen.dart';
 import 'features/generator/generator_page.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/lock/setup_screen.dart';
@@ -126,6 +129,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(path: 'about', pageBuilder: (_, state) => _over(state, const AboutPage())),
               GoRoute(path: 'terms', pageBuilder: (_, state) => _over(state, const TermsPage())),
+              if (agentAccessEnabled)
+                GoRoute(
+                  path: 'agents',
+                  pageBuilder: (_, state) => _over(state, const AgentHomeScreen()),
+                  routes: [
+                    GoRoute(path: 'pair', pageBuilder: (_, state) => _over(state, const AgentPairingScreen())),
+                    GoRoute(
+                      path: 'enroll-phone',
+                      pageBuilder: (_, state) => _over(state, const AgentPairingScreen(initialEnrollPhone: true)),
+                    ),
+                  ],
+                ),
             ],
           ),
         ],

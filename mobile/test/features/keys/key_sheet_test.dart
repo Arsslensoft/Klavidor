@@ -85,7 +85,7 @@ void main() {
 
   testWidgets('a vault with biometric unlock asks for them, and refusing them exposes nothing', (tester) async {
     final keys = await openKey(tester);
-    await writeOldBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
+    await writeHardwareBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
     keys.app.ownerBiometrics.passes = false;
 
     await keys.tap(find.text(t('keys.private.copy')));

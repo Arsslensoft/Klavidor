@@ -36,7 +36,7 @@ class MailRequestActivity : FlutterFragmentActivity() {
         val valid = id != null && KemlockPgpService.pending.peek(id) != null
         if (valid) {
             requestId = id
-            open[id!!] = WeakReference(this)
+            open[id] = WeakReference(this)
         }
         super.onCreate(savedInstanceState)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -93,14 +93,13 @@ class MailRequestActivity : FlutterFragmentActivity() {
         super.onDestroy()
     }
 
-    /** Ends the screen: with [ok], the request is handed back, with [extras] added, to be sent again. */
+    /** Ends the screen: with [ok], a fresh Intent carrying only the request's action, allowlisted extras, request id and [extras] is handed back. */
     private fun close(ok: Boolean, extras: Map<String, Any?> = emptyMap()) {
         closedByDart = true
         val id = requestId
         val pending = id?.let { KemlockPgpService.pending.take(it) }
         if (ok && pending != null) {
-            val back = Intent(pending.request).putExtra(PgpRequest.EXTRA_REQUEST, id)
-            PgpRequest.handBack(extras).forEach { PgpIntents.put(back, it) }
+            val back = PgpIntents.handBack(pending.action, pending.extras, id, extras)
             setResult(RESULT_OK, back)
         } else {
             setResult(RESULT_CANCELED)

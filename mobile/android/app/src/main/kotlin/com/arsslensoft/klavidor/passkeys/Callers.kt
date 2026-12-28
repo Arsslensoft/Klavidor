@@ -241,6 +241,9 @@ class AssetLinks(
 /** Thrown in place of fetching a site's asset links while offline mode is on. */
 class OfflineException : IOException("Offline mode is on")
 
+/** Thrown when a site authoritatively responds HTTP 404 or 410 for `/.well-known/assetlinks.json`. */
+class AssetLinksNotFoundException(message: String) : IOException(message)
+
 /**
  * [inner] behind Klavidor's offline mode (openspec: add-offline-mode, decision 7): while [offline]
  * says it is on, nothing is fetched and [OfflineException] is thrown, so an app is refused, with
@@ -282,7 +285,11 @@ class HttpsAssetLinksSource(private val timeoutMs: Int = 5000) : AssetLinksSourc
             connection.readTimeout = timeoutMs
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
-            if (connection.responseCode != HttpsURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode} from $host")
+            val code = connection.responseCode
+            if (code == HttpsURLConnection.HTTP_NOT_FOUND || code == HttpsURLConnection.HTTP_GONE) {
+                throw AssetLinksNotFoundException("HTTP $code from $host")
+            }
+            if (code != HttpsURLConnection.HTTP_OK) throw IOException("HTTP $code from $host")
             val out = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(8192)

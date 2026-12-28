@@ -164,13 +164,16 @@ struct AutofillLogin: Equatable {
   let password: String?
   /// Registrable domains, or exact hosts marked `=`, it is filled on; none for a login saved in an app.
   let domains: [String]
+  /// The identifier of the iOS app it was saved in, as an index names it; nil for any other login.
+  let app: String?
 
-  init(id: String, name: String, username: String? = nil, password: String? = nil, domains: [String]) {
+  init(id: String, name: String, username: String? = nil, password: String? = nil, domains: [String], app: String? = nil) {
     self.id = id
     self.name = name
     self.username = username
     self.password = password
     self.domains = domains
+    self.app = app
   }
 
   /// An entry of a copy's or an index's `logins`, or nil for one without its id or its domains,
@@ -178,14 +181,15 @@ struct AutofillLogin: Equatable {
   init?(item: [String: Any]) {
     func optional(_ key: String) -> String? { (item[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
     guard let id = optional("id"), let domains = item["domains"] as? [String] else { return nil }
-    self.init(id: id, name: optional("name") ?? "", username: optional("username"), password: optional("password"), domains: domains)
+    self.init(
+      id: id, name: optional("name") ?? "", username: optional("username"), password: optional("password"), domains: domains, app: optional("app"))
   }
 
   /// What a suggestion names it by: the username, else the login's name.
   var shownName: String { username ?? name }
 
   /// The same login without its password, as an index keeps it.
-  var withoutPassword: AutofillLogin { AutofillLogin(id: id, name: name, username: username, domains: domains) }
+  var withoutPassword: AutofillLogin { AutofillLogin(id: id, name: name, username: username, domains: domains, app: app) }
 }
 
 /// A login with the vault it belongs to, as the extension offers it.

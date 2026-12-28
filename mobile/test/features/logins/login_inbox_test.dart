@@ -7,6 +7,7 @@ import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/p256.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/passkeys/passkey_inbox.dart';
+import 'package:kemlock/models/login.dart';
 
 const _fixturePath = 'test/fixtures/passkeys/logins.json';
 
@@ -122,6 +123,19 @@ void main() {
     expect(login.websites, ['larkspur.example']);
     expect(login.source, 'autofill');
     expect((login.addedAt, login.passwordChangedAt), (1795300000000, 1795300000000));
+  });
+
+  test('keeps the identifier of the iOS app a login was saved in, and nothing of an Android app', () {
+    Login saved(String cert) => LoginInboxRecord.login(
+      id: 'l1',
+      name: 'Larkspur Mail',
+      password: 'p',
+      app: InboxApp(package: 'com.larkspur.mail', cert: cert),
+      at: 1,
+    ).toLogin();
+
+    expect(Login.fromJson(saved('').toJson()).extra[iosAppKey], 'com.larkspur.mail');
+    expect(saved('ab').extra, isEmpty);
   });
 
   test('refuses a record of no kind it knows', () {

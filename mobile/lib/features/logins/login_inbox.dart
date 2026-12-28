@@ -50,8 +50,12 @@ bool isLoginFile(String file) {
   }
 }
 
-/// The app a login was saved in, on Android: its package and the SHA-256 of
-/// its original signing certificate, in hex, as a remembered pick holds it.
+/// The key a login keeps the identifier of the iOS app it was saved in under ([Login.extra]).
+const iosAppKey = 'iosApp';
+
+/// The app a login was saved in: on Android its package and the SHA-256 of
+/// its original signing certificate, in hex, as a remembered pick holds it; on
+/// iOS its identifier, with an empty certificate.
 class InboxApp {
   const InboxApp({required this.package, required this.cert});
 
@@ -152,6 +156,8 @@ class LoginInboxRecord {
     passwordChangedAt: at,
     source: Login.fromAutofill,
     addedAt: at,
+    // What the next save in the same iOS app is told by
+    extra: {if (app case InboxApp(:final package, cert: '')) iosAppKey: package},
   );
 }
 
