@@ -20,6 +20,9 @@ class FakeCallVerify implements CallVerifyPlatform {
   Map<String, Object?>? activeIndex;
 
   final List<String> calls = [];
+
+  /// How many of the next writes the platform side refuses.
+  int failingWrites = 0;
   final _incoming = StreamController<String>.broadcast();
 
   Override get asOverride => callVerifyPlatformProvider.overrideWithValue(this);
@@ -44,6 +47,10 @@ class FakeCallVerify implements CallVerifyPlatform {
     required bool instantReveal,
   }) async {
     calls.add('write $vaultId instant=$instantReveal');
+    if (failingWrites > 0) {
+      failingWrites--;
+      return false;
+    }
     activeVaultId = vaultId;
     activeInstantReveal = instantReveal;
     activeCopy = jsonDecode(copyJson) as Map<String, Object?>;

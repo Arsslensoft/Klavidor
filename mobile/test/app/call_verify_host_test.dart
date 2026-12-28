@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/app/call_verify_host.dart';
 import 'package:kemlock/features/export/qr_items.dart';
 import 'package:kemlock/features/export/space_export.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
@@ -78,6 +79,33 @@ void main() {
     await app.controller.deleteSafeCode(app.state.safeCodes.firstWhere((c) => c.id == 'sc1'));
     await tester.pumpAndSettle();
     expect(entryIds(app.callVerify.activeCopy), ['sc2']);
+  });
+
+  testWidgets('tries a failed widget write once more, a little later, and then leaves it', (tester) async {
+    await setUpApp(tester);
+    await app.unlock(tester, 'pw');
+    app.callVerify.calls.clear();
+
+    app.callVerify.failingWrites = 1;
+    await app.controller.addSafeCode(safeCode('sc2', name: 'Mom'));
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls, ['write $mainVault instant=false']);
+    expect(entryIds(app.callVerify.activeCopy), ['sc1']);
+
+    await tester.pump(callVerifyRetryDelay);
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls, hasLength(2));
+    expect(entryIds(app.callVerify.activeCopy), ['sc1', 'sc2']);
+
+    app.callVerify.calls.clear();
+    app.callVerify.failingWrites = 9;
+    await app.controller.addSafeCode(safeCode('sc3', name: 'Dad'));
+    await tester.pumpAndSettle();
+    await tester.pump(callVerifyRetryDelay);
+    await tester.pumpAndSettle();
+    await tester.pump(callVerifyRetryDelay * 3);
+    await tester.pumpAndSettle();
+    expect(app.callVerify.calls, hasLength(2));
   });
 
   testWidgets('removes copy when opted out and re-writes when opted back in', (tester) async {

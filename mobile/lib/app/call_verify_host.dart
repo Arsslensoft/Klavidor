@@ -14,6 +14,9 @@ import '../models/safe_code.dart';
 import '../platform/call_verify.dart';
 import '../vault/vault_controller.dart';
 
+/// How long after a failed widget write it is tried again.
+const callVerifyRetryDelay = Duration(seconds: 5);
+
 /// Keeps the phone's isolated Call Verify widget copy (`call_verify.copy`) in
 /// step with the active non-hidden vault's eligible Safe Codes and settings.
 ///
@@ -26,6 +29,7 @@ import '../vault/vault_controller.dart';
 /// - Short-circuits via [_madeOf] so unrelated vault/pref edits never rebuild.
 /// - Re-verifies session & vault identity after every `await` and clears cached
 ///   digests on lock so no secret-derived state lingers.
+/// - Tries a failed write once more after [callVerifyRetryDelay].
 class CallVerifyHost extends ConsumerStatefulWidget {
   const CallVerifyHost({super.key, required this.child});
 
@@ -40,6 +44,10 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
   List<Object?>? _madeOf;
   Future<void> _queue = Future.value();
   var _waiting = false;
+  Timer? _retry;
+
+  /// The write that already has had its retry, so one that keeps failing is not tried for ever.
+  String? _retried;
 
   @override
   void initState() {
@@ -48,6 +56,12 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
     ref.listenManual(prefsProvider, (_, _) => _schedule());
     ref.listenManual(hiddenPasswordsProvider, (_, _) => _schedule());
     ref.listenManual(spaceExportRuleProvider, (_, _) => _schedule());
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   void _schedule() {
@@ -100,6 +114,8 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
       // Clear cached state on lock so nothing lingers in memory.
       _lastDigest = null;
       _madeOf = null;
+      _retry?.cancel();
+      _retried = null;
       return;
     }
     final prefs = ref.read(prefsProvider);
@@ -175,9 +191,15 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
     final nowState = ref.read(vaultControllerProvider);
     if (!identical(nowState.session, session) || nowState.vault.id != vault.id) return;
     if (written) {
+      _retry?.cancel();
+      _retried = null;
       _lastDigest = digest;
       _madeOf = inputs;
       ref.read(callVerifySyncRevisionProvider.notifier).bump();
+    } else if (_retried != digest) {
+      _retried = digest;
+      _retry?.cancel();
+      _retry = Timer(callVerifyRetryDelay, _schedule);
     }
   }
 
