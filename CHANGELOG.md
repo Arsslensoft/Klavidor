@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/Arsslensoft/Klavidor/compare/v0.2.2...v0.3.0) (2026-12-27)
+
+
+### Features
+
+* **accounts:** add the Secret Key, vault key replacement and signed-only vaults ([#105](https://github.com/Arsslensoft/Klavidor/issues/105)) ([a5b312e](https://github.com/Arsslensoft/Klavidor/commit/a5b312ed75c2609b30e9bb1a013eb3c2c173d7aa))
+* **settings:** open the donation page from the support row ([#92](https://github.com/Arsslensoft/Klavidor/issues/92)) ([f04d652](https://github.com/Arsslensoft/Klavidor/commit/f04d652a23711ee5315d4dc6e378c59af821c371))
+
 ## [0.2.2](https://github.com/Arsslensoft/Klavidor/compare/v0.2.1...v0.2.2) (2026-12-26)
 
 
