@@ -1,0 +1,3 @@
+// Build settings shared with Runner for version name and build number.
+#include? "../Flutter/Generated.xcconfig"
+#include? "../Signing.xcconfig"

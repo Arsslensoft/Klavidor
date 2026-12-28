@@ -17,6 +17,7 @@ import '../identities/identity_edit_sheet.dart';
 import '../keys/generate_key_sheet.dart';
 import '../keys/import_key_sheet.dart';
 import '../logins/login_edit_sheet.dart';
+import '../safe_codes/safe_code_edit_sheet.dart';
 import 'shown_filter.dart';
 import 'vault_items.dart';
 
@@ -41,6 +42,7 @@ Future<void> _addAndShow(BuildContext context, Future<void> Function(BuildContex
       VaultFilter.logins => vault.logins.length,
       VaultFilter.cards => vault.cards.length,
       VaultFilter.identities => vault.identities.length,
+      VaultFilter.safeCodes => vault.safeCodes.length,
       VaultFilter.files => vault.files.length,
       // Other people's keys are listed with the vault's own
       VaultFilter.keys => vault.keys.length + vault.contacts.length,
@@ -54,7 +56,7 @@ Future<void> _addAndShow(BuildContext context, Future<void> Function(BuildContex
 }
 
 /// The rows of the vault's own kinds, in the order they are listed when none leads.
-enum _VaultRow { login, card, identity, note, file, passkey, keys }
+enum _VaultRow { login, card, identity, safeCode, note, file, passkey, keys }
 
 /// The sheet [showAddToVaultSheet] opens. Each row closes it and opens what it adds.
 class AddToVaultSheet extends StatelessWidget {
@@ -97,6 +99,12 @@ class AddToVaultSheet extends StatelessWidget {
           'vault.add.identity.body',
           () => open(showIdentityEditSheet, VaultFilter.identities),
         ),
+        _VaultRow.safeCode => (
+          VaultItemKind.safeCode.icon,
+          'vault.add.safeCode',
+          'vault.add.safeCode.body',
+          () => open(showSafeCodeEditSheet, VaultFilter.safeCodes),
+        ),
         _VaultRow.note => (
           VaultItemKind.note.icon,
           'vault.add.note',
@@ -123,6 +131,7 @@ class AddToVaultSheet extends StatelessWidget {
       VaultFilter.all || VaultFilter.logins => _VaultRow.login,
       VaultFilter.cards => _VaultRow.card,
       VaultFilter.identities => _VaultRow.identity,
+      VaultFilter.safeCodes => _VaultRow.safeCode,
       VaultFilter.notes => _VaultRow.note,
       VaultFilter.files => _VaultRow.file,
       VaultFilter.passkeys => _VaultRow.passkey,

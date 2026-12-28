@@ -6,6 +6,7 @@ import '../../models/identity.dart';
 import '../../models/login.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
@@ -27,6 +28,7 @@ enum VaultFilter {
   notes('vault.filter.notes', Icons.sticky_note_2_outlined),
   cards('vault.filter.cards', Icons.credit_card_rounded),
   identities('vault.filter.identities', Icons.badge_outlined),
+  safeCodes('vault.filter.safeCodes', Icons.verified_user_outlined),
   files('files.filter', Icons.insert_drive_file_outlined),
   keys('vault.filter.keys', Icons.key_rounded),
   all('vault.filter.all', Icons.grid_view_rounded);
@@ -47,6 +49,7 @@ enum VaultItemKind {
   login(Icons.password_rounded, VaultFilter.logins),
   card(Icons.credit_card_rounded, VaultFilter.cards),
   identity(Icons.badge_outlined, VaultFilter.identities),
+  safeCode(Icons.verified_user_outlined, VaultFilter.safeCodes),
   key(Icons.key_rounded, VaultFilter.keys),
   note(Icons.sticky_note_2_outlined, VaultFilter.notes),
   file(Icons.insert_drive_file_outlined, VaultFilter.files),
@@ -220,6 +223,17 @@ class VaultListItem {
       ?identity.email,
       ...?identity.tags,
     ],
+  );
+
+  /// A Safe Code: its name and note (or compatibility badge), found by its name, note and tags. Never its secret.
+  factory VaultListItem.safeCode(SafeCode code) => VaultListItem(
+    kind: VaultItemKind.safeCode,
+    id: code.id,
+    title: code.name,
+    subtitle: code.note?.trim().isNotEmpty == true ? code.note!.trim().split('\n').first.trim() : null,
+    pinned: code.isPinned,
+    addedAt: code.addedAt,
+    searchText: [code.name, ?code.note, ...?code.tags],
   );
 
   /// A note: its title and the first line of its text, found by its text,
@@ -398,6 +412,7 @@ VaultRows vaultRows(
     for (final login in state.logins) VaultListItem.login(login, loginListings[login.id] ?? const LoginListing()),
     for (final card in state.cards) VaultListItem.card(card, tag: cardTags[card.id]),
     for (final identity in state.identities) VaultListItem.identity(identity),
+    for (final safeCode in state.safeCodes) VaultListItem.safeCode(safeCode),
     for (final key in state.keys) VaultListItem.key(key, keyListings[key.id] ?? const KeyListing()),
     for (final note in state.notes) VaultListItem.note(note),
     for (final file in state.files) VaultListItem.file(file, line: fileLines[file.id]),

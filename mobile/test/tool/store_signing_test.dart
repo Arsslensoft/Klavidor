@@ -74,6 +74,7 @@ esac
     const bundles = {
       '': ('com.arsslensoft.kemlock', 'Runner'),
       'PlugIns/AutoFill.appex': ('com.arsslensoft.kemlock.autofill', 'AutoFill'),
+      'PlugIns/CallVerifyWidget.appex': ('com.arsslensoft.kemlock.callverify', 'CallVerifyWidget'),
       'PlugIns/Share.appex': ('com.arsslensoft.kemlock.share', 'Share'),
     };
     late String app;
@@ -136,7 +137,13 @@ for path, bundle_id in zip(sys.argv[1::2], sys.argv[2::2]):
       archive();
       final prepared = prepare();
       expect(prepared.exitCode, 0, reason: '${prepared.stderr}');
-      expect(File('${work.path}/log').readAsLinesSync(), ['App.framework', 'AutoFill.appex', 'Share.appex', 'Runner.app']);
+      expect(File('${work.path}/log').readAsLinesSync(), [
+        'App.framework',
+        'AutoFill.appex',
+        'CallVerifyWidget.appex',
+        'Share.appex',
+        'Runner.app',
+      ]);
       final runner = File('$app/fake-entitlements.plist').readAsStringSync();
       expect(runner, contains('<string>$team.com.arsslensoft.kemlock</string>'));
       expect(runner, contains('<string>$team.com.arsslensoft.kemlock.shared</string>'));

@@ -17,7 +17,8 @@ enum QrItemKind {
   notes('export.chip.notes'),
   keys('export.chip.keys'),
   passkeys('export.chip.passkeys'),
-  contacts('export.chip.contacts');
+  contacts('export.chip.contacts'),
+  safeCodes('export.chip.safeCodes');
 
   const QrItemKind(this.chipId);
 
@@ -34,6 +35,7 @@ enum QrItemKind {
     keys => exportable.keys.length,
     passkeys => hidden.withoutHiddenKeys(exportable.passkeys).length,
     QrItemKind.contacts => contacts.length,
+    safeCodes => hidden.withoutHiddenSafeCodes(exportable.safeCodes).length,
   };
 }
 
@@ -46,6 +48,7 @@ VaultState qrScoped(VaultState vault, Set<QrItemKind> kinds) => vault.copyWith(
   keys: kinds.contains(QrItemKind.keys) ? vault.keys : const [],
   passkeys: kinds.contains(QrItemKind.passkeys) ? vault.passkeys : const [],
   contacts: kinds.contains(QrItemKind.contacts) ? vault.contacts : const <Contact>[],
+  safeCodes: kinds.contains(QrItemKind.safeCodes) ? vault.safeCodes : const [],
   files: const [],
 );
 
@@ -60,4 +63,5 @@ QrItems qrItemsOf(ExportableVault exportable, List<Contact> contacts, HiddenPass
   keys: exportable.keys,
   passkeys: hidden.withoutHiddenKeys(exportable.passkeys),
   contacts: contacts,
+  safeCodes: hidden.withoutHiddenSafeCodes(exportable.safeCodes),
 );

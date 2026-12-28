@@ -85,7 +85,7 @@ void main() {
   test('the filter offers Logins first, in the extension’s order, with Keys and All last', () {
     expect(
       [for (final kind in VaultFilter.values) kind.name],
-      ['logins', 'passkeys', 'notes', 'cards', 'identities', 'files', 'keys', 'all'],
+      ['logins', 'passkeys', 'notes', 'cards', 'identities', 'safeCodes', 'files', 'keys', 'all'],
     );
   });
 

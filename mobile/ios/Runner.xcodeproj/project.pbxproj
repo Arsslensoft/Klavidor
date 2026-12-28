@@ -77,6 +77,19 @@
 		881865B660C18F33E6AE365B /* LoginProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266AC342B43EF92C65B3BDD0 /* LoginProvider.swift */; };
 		D7DEE221E0DC15C9B7B5B145 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F6658C3DE910EFB2D5E04458 /* PrivacyInfo.xcprivacy */; };
 		6C78E9D62A7BD1E1B6C31A77 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C31D56679DCC725EEF4AA484 /* PrivacyInfo.xcprivacy */; };
+		C41100000000000000000001 /* SafeCodeOtp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000101 /* SafeCodeOtp.swift */; };
+		C41100000000000000000002 /* SafeCodeOtp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000101 /* SafeCodeOtp.swift */; };
+		C41100000000000000000003 /* CallVerifyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000102 /* CallVerifyStore.swift */; };
+		C41100000000000000000004 /* CallVerifyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000102 /* CallVerifyStore.swift */; };
+		C41100000000000000000005 /* CallVerifyChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000103 /* CallVerifyChannel.swift */; };
+		C41100000000000000000006 /* SafeCodeOtpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000104 /* SafeCodeOtpTests.swift */; };
+		C41100000000000000000007 /* CallVerifyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000105 /* CallVerifyWidget.swift */; };
+		C41100000000000000000008 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000109 /* PrivacyInfo.xcprivacy */; };
+		C41100000000000000000009 /* CallVerifyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C4110000000000000000010A /* CallVerifyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C4110000000000000000000A /* OpenCallVerifyIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4110000000000000000010C /* OpenCallVerifyIntent.swift */; };
+		C4110000000000000000000B /* OpenCallVerifyIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4110000000000000000010C /* OpenCallVerifyIntent.swift */; };
+		C41100000000000000000502 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000501 /* Localizable.strings */; };
+		C41100000000000000000512 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000511 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +114,13 @@
 			remoteGlobalIDString = 68B5FE1203D5924EE01B9F04;
 			remoteInfo = Share;
 		};
+		C41100000000000000000201 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C41100000000000000000301;
+			remoteInfo = CallVerifyWidget;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -112,6 +132,7 @@
 			files = (
 				BE4C8FD14D4C29BD190D4D8E /* AutoFill.appex in Embed Foundation Extensions */,
 				3DC459232CCCFB4C4CD350AE /* Share.appex in Embed Foundation Extensions */,
+				C41100000000000000000009 /* CallVerifyWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -203,6 +224,21 @@
 		266AC342B43EF92C65B3BDD0 /* LoginProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginProvider.swift; sourceTree = "<group>"; };
 		F6658C3DE910EFB2D5E04458 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C31D56679DCC725EEF4AA484 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C41100000000000000000101 /* SafeCodeOtp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SafeCodeOtp.swift; sourceTree = "<group>"; };
+		C41100000000000000000102 /* CallVerifyStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CallVerifyStore.swift; sourceTree = "<group>"; };
+		C41100000000000000000103 /* CallVerifyChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CallVerifyChannel.swift; sourceTree = "<group>"; };
+		C41100000000000000000104 /* SafeCodeOtpTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SafeCodeOtpTests.swift; sourceTree = "<group>"; };
+		C41100000000000000000105 /* CallVerifyWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CallVerifyWidget.swift; sourceTree = "<group>"; };
+		C41100000000000000000106 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C41100000000000000000107 /* CallVerifyWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = CallVerifyWidget.entitlements; sourceTree = "<group>"; };
+		C41100000000000000000108 /* CallVerifyWidget.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = CallVerifyWidget.xcconfig; sourceTree = "<group>"; };
+		C41100000000000000000109 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C4110000000000000000010A /* CallVerifyWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CallVerifyWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C4110000000000000000010C /* OpenCallVerifyIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenCallVerifyIntent.swift; sourceTree = "<group>"; };
+		C41100000000000000000503 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C41100000000000000000504 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C41100000000000000000513 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C41100000000000000000514 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -222,6 +258,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		F71B2A568864138B77433DEF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C41100000000000000000303 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -256,6 +299,7 @@
 				C29CA47193768256EC21D008 /* SharedItemTests.swift */,
 				E36B58D2A7C1049F8B3E6A15 /* CredentialExchangeTests.swift */,
 				A636BE4C48ADF5A817CD5C3D /* GeneratorTests.swift */,
+				C41100000000000000000104 /* SafeCodeOtpTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -289,6 +333,20 @@
 			path = Share;
 			sourceTree = "<group>";
 		};
+		C4110000000000000000010B /* CallVerifyWidget */ = {
+			isa = PBXGroup;
+			children = (
+				C41100000000000000000105 /* CallVerifyWidget.swift */,
+				C41100000000000000000106 /* Info.plist */,
+				C41100000000000000000107 /* CallVerifyWidget.entitlements */,
+				C41100000000000000000108 /* CallVerifyWidget.xcconfig */,
+				C41100000000000000000109 /* PrivacyInfo.xcprivacy */,
+				C41100000000000000000501 /* Localizable.strings */,
+			);
+			name = CallVerifyWidget;
+			path = CallVerifyWidget;
+			sourceTree = "<group>";
+		};
 		655274BAAAAD1EBC7FB907E5 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
@@ -305,6 +363,9 @@
 				BE86DDD1C8403EA0D3527F58 /* SharedItemFile.swift */,
 				266AC342B43EF92C65B3BDD0 /* LoginProvider.swift */,
 				CFF3A5C143E2EC4AACABDC9F /* Generator.swift */,
+				C41100000000000000000101 /* SafeCodeOtp.swift */,
+				C41100000000000000000102 /* CallVerifyStore.swift */,
+				C4110000000000000000010C /* OpenCallVerifyIntent.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -330,6 +391,7 @@
 				655274BAAAAD1EBC7FB907E5 /* Shared */,
 				5F29696CFE4DB44B0E7F8BBB /* AutoFill */,
 				0C8867AE1F93961AF6FB8DB3 /* Share */,
+				C4110000000000000000010B /* CallVerifyWidget */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				D7F1B24C0B1F6F79067BE522 /* Frameworks */,
@@ -343,6 +405,7 @@
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				8924BB67A923D8F160C928BE /* AutoFill.appex */,
 				32071AFF69C5C9E0D12607D2 /* Share.appex */,
+				C4110000000000000000010A /* CallVerifyWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -371,7 +434,9 @@
 				BCD6462A713C4E8D8EDC4C5B /* SecurityKeyChannel.swift */,
 				8CAE331B1FE202C4F67A45FB /* SharedItemsChannel.swift */,
 				2D8B40F6A91E735CC5A03B18 /* CredentialExchangeChannel.swift */,
+				C41100000000000000000103 /* CallVerifyChannel.swift */,
 				F6658C3DE910EFB2D5E04458 /* PrivacyInfo.xcprivacy */,
+				C41100000000000000000511 /* Localizable.strings */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -421,6 +486,7 @@
 			dependencies = (
 				C53BEF5EED6C8E1B602B5EEC /* PBXTargetDependency */,
 				6D374236ACE3EE5843C727E2 /* PBXTargetDependency */,
+				C41100000000000000000202 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -464,6 +530,23 @@
 			productReference = 32071AFF69C5C9E0D12607D2 /* Share.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C41100000000000000000301 /* CallVerifyWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C41100000000000000000400 /* Build configuration list for PBXNativeTarget "CallVerifyWidget" */;
+			buildPhases = (
+				C41100000000000000000302 /* Sources */,
+				C41100000000000000000303 /* Frameworks */,
+				C41100000000000000000304 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CallVerifyWidget;
+			productName = CallVerifyWidget;
+			productReference = C4110000000000000000010A /* CallVerifyWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -504,6 +587,7 @@
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				DE9DA10D862B89F5EBEFBA1F /* AutoFill */,
 				68B5FE1203D5924EE01B9F04 /* Share */,
+				C41100000000000000000301 /* CallVerifyWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -537,11 +621,21 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C41100000000000000000512 /* Localizable.strings in Resources */,
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				D7DEE221E0DC15C9B7B5B145 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C41100000000000000000304 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C41100000000000000000502 /* Localizable.strings in Resources */,
+				C41100000000000000000008 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -601,6 +695,18 @@
 				D569767A8A5DEF2E669834EC /* SharedItemTests.swift in Sources */,
 				9A4F27C1E0D83B65F2A71D90 /* CredentialExchangeTests.swift in Sources */,
 				D9C6D8B482D5A0647834CECC /* GeneratorTests.swift in Sources */,
+				C41100000000000000000006 /* SafeCodeOtpTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C41100000000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C41100000000000000000007 /* CallVerifyWidget.swift in Sources */,
+				C41100000000000000000002 /* SafeCodeOtp.swift in Sources */,
+				C41100000000000000000004 /* CallVerifyStore.swift in Sources */,
+				C4110000000000000000000B /* OpenCallVerifyIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -644,6 +750,10 @@
 				7C3E91A4D2B65F08A1E94C27 /* CredentialExchangeChannel.swift in Sources */,
 				74EA4E25507AD20515E4CBCC /* LoginProvider.swift in Sources */,
 				297C74F335A873284D4627EB /* Generator.swift in Sources */,
+				C41100000000000000000001 /* SafeCodeOtp.swift in Sources */,
+				C41100000000000000000003 /* CallVerifyStore.swift in Sources */,
+				C41100000000000000000005 /* CallVerifyChannel.swift in Sources */,
+				C4110000000000000000000A /* OpenCallVerifyIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -689,6 +799,12 @@
 			target = 68B5FE1203D5924EE01B9F04 /* Share */;
 			targetProxy = 10C283D0BCC6B1E90DD3EE71 /* PBXContainerItemProxy */;
 		};
+		C41100000000000000000202 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = CallVerifyWidget;
+			target = C41100000000000000000301 /* CallVerifyWidget */;
+			targetProxy = C41100000000000000000201 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -722,6 +838,24 @@
 			children = (
 				54C3FC105D95CC1B0C523F1B /* en */,
 				FCC2315A293FA1F1EFB42B0B /* fr */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		C41100000000000000000501 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C41100000000000000000503 /* en */,
+				C41100000000000000000504 /* fr */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		C41100000000000000000511 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C41100000000000000000513 /* en */,
+				C41100000000000000000514 /* fr */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -1163,6 +1297,83 @@
 			};
 			name = Profile;
 		};
+		C41100000000000000000401 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C41100000000000000000108 /* CallVerifyWidget.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CallVerifyWidget/CallVerifyWidget.entitlements;
+				ENABLE_BITCODE = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CallVerifyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.arsslensoft.kemlock.callverify;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C41100000000000000000402 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C41100000000000000000108 /* CallVerifyWidget.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CallVerifyWidget/CallVerifyWidget.entitlements;
+				ENABLE_BITCODE = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CallVerifyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.arsslensoft.kemlock.callverify;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C41100000000000000000403 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C41100000000000000000108 /* CallVerifyWidget.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = CallVerifyWidget/CallVerifyWidget.entitlements;
+				ENABLE_BITCODE = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = CallVerifyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.arsslensoft.kemlock.callverify;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1192,6 +1403,16 @@
 				42B23AF54A94848E596DE158 /* Release */,
 				713FBB9B596299BA862234A2 /* Debug */,
 				2B4EFC1B6F03A404E43E6E58 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C41100000000000000000400 /* Build configuration list for PBXNativeTarget "CallVerifyWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C41100000000000000000401 /* Release */,
+				C41100000000000000000402 /* Debug */,
+				C41100000000000000000403 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

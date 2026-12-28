@@ -132,14 +132,15 @@ void main() {
     final project = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
     expect(
       {for (final match in RegExp('PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);').allMatches(project)) match.group(1)},
-      {id, '$id.autofill', '$id.share', '$id.RunnerTests'},
+      {id, '$id.autofill', '$id.callverify', '$id.share', '$id.RunnerTests'},
     );
-    for (final entitlements in ['Runner/Runner', 'AutoFill/AutoFill', 'Share/Share']) {
+    for (final entitlements in ['Runner/Runner', 'AutoFill/AutoFill', 'CallVerifyWidget/CallVerifyWidget', 'Share/Share']) {
       holds('ios/$entitlements.entitlements', ['<string>group.$id</string>']);
     }
     holds('ios/Shared/AutofillStore.swift', ['appGroup = "group.$id"']);
     holds('ios/Shared/SharedItemFile.swift', ['appGroup = "group.$id"']);
-    for (final target in ['Runner', 'AutoFill']) {
+    holds('ios/Shared/CallVerifyStore.swift', ['appGroup = "group.$id"']);
+    for (final target in ['Runner', 'AutoFill', 'CallVerifyWidget']) {
       holds('ios/$target/Info.plist', ['<key>${upper}KeychainGroup</key>', '$id.shared</string>']);
       holds('ios/$target/$target.entitlements', ['<string>\$(AppIdentifierPrefix)$id.shared</string>']);
     }

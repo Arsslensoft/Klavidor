@@ -19,6 +19,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import '../fakes/fake_approval_notice.dart';
 import '../fakes/fake_attachments.dart';
 import '../fakes/fake_autofill.dart';
+import '../fakes/fake_call_verify.dart';
 import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_live_server.dart';
 import '../fakes/fake_owner_biometrics.dart';
@@ -66,6 +67,7 @@ class TestApp {
     FakeBiometrics? biometrics,
     FakeOwnerBiometrics? ownerBiometrics,
     FakeAutofill? autofill,
+    FakeCallVerify? callVerify,
     FakeSetupLinks? links,
     FakeIosCredentialExchange? exchange,
     FakeAttachmentStore? attachments,
@@ -79,6 +81,7 @@ class TestApp {
        ownerBiometrics = ownerBiometrics ?? FakeOwnerBiometrics(),
        unlockKeys = unlockKeys ?? FakeUnlockKeys(available: biometrics?.available ?? false),
        autofill = autofill ?? FakeAutofill(),
+       callVerify = callVerify ?? FakeCallVerify(),
        links = links ?? FakeSetupLinks(),
        exchange = exchange ?? FakeIosCredentialExchange(),
        reminders = reminders ?? FakeReminders();
@@ -97,6 +100,9 @@ class TestApp {
 
   /// The phone's autofill, which keeps what the app hands it.
   final FakeAutofill autofill;
+
+  /// The phone's Call Verify widget bridge, kept in memory.
+  final FakeCallVerify callVerify;
 
   /// The set-up links other apps hand the app.
   final FakeSetupLinks links;
@@ -133,6 +139,7 @@ class TestApp {
     ownerBiometricsProvider.overrideWithValue(ownerBiometrics),
     unlockKeys.asOverride,
     autofill.asOverride,
+    callVerify.asOverride,
     links.asOverride,
     exchange.asOverride,
     reminders.asOverride,
@@ -185,6 +192,7 @@ class TestApp {
       ownerBiometrics: ownerBiometrics,
       unlockKeys: unlockKeys,
       autofill: autofill,
+      callVerify: callVerify,
       links: links,
       exchange: exchange,
       reminders: reminders,

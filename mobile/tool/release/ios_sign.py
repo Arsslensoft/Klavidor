@@ -10,7 +10,7 @@ have no team prefix in the Keychain access groups.
       `xcodebuild -exportArchive` then carries over to the distribution signature.
 
   ios_sign.py check --ipa <file.ipa> --ios <mobile/ios> --team T --prefix P. --build-number N
-      checks that the exported app and both extensions have their ids, version, Keychain groups and
+      checks that the exported app and its extensions have their ids, version, Keychain groups and
       entitlements, before anything is uploaded.
 
 Standard library and the system's codesign only. It reads no key.
@@ -27,6 +27,7 @@ import zipfile
 # Each bundle, deepest first: where it is in the app, its id, and its folder under mobile/ios
 EXTENSIONS = (
     ("PlugIns/AutoFill.appex", "com.arsslensoft.kemlock.autofill", "AutoFill"),
+    ("PlugIns/CallVerifyWidget.appex", "com.arsslensoft.kemlock.callverify", "CallVerifyWidget"),
     ("PlugIns/Share.appex", "com.arsslensoft.kemlock.share", "Share"),
 )
 APP = ("", "com.arsslensoft.kemlock", "Runner")
@@ -81,7 +82,7 @@ def groups_of(ios, folder, prefix, bundle_id):
 
 
 def bundles_of(app):
-    """The app and its two extensions, and nothing else that would be an extension."""
+    """The app and its extensions, and nothing else that would be an extension."""
     plugins = os.path.join(app, "PlugIns")
     found = sorted(os.listdir(plugins)) if os.path.isdir(plugins) else []
     expected = sorted(os.path.basename(path) for path, _, _ in EXTENSIONS)
@@ -187,7 +188,7 @@ def check(args):
                 problems.append(f"{folder}: signed for debugging (get-task-allow)")
         if problems:
             fail("the exported app is not the one the project describes:\n  " + "\n  ".join(problems))
-    print("The app and both extensions have the entitlements a store build gets; uploading.")
+    print("The app and its extensions have the entitlements a store build gets; uploading.")
 
 
 def main():

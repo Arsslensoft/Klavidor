@@ -16,6 +16,7 @@ Iterable<int> addedTimes(VaultState state) => [
   for (final entry in state.cards) entry.addedAt,
   for (final entry in state.identities) entry.addedAt,
   for (final entry in state.files) entry.addedAt,
+  for (final entry in state.safeCodes) entry.addedAt,
 ];
 
 /// How many items were added after [since] (epoch ms), i.e. are missing from the last backup. Everything counts when [since]

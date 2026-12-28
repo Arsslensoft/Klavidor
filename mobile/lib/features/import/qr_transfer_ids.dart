@@ -69,6 +69,7 @@ QrTransfer withIdsFor(QrTransfer transfer, {required List<OtpAccount> accounts, 
     keys: movedLinks(transfer.keys, remap),
     passkeys: movedLinks(transfer.passkeys, remap),
     contacts: movedLinks(transfer.contacts, remap),
+    safeCodes: movedLinks(transfer.safeCodes, remap),
     version: transfer.version,
   );
 }

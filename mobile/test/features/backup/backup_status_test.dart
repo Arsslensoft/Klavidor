@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/backup/backup_status.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 
 void main() {
@@ -27,8 +28,9 @@ void main() {
           Login(id: 'l', name: 'L', addedAt: 2),
           Login(id: 't', name: 'T', addedAt: 3, trashedAt: 4),
         ],
+        safeCodes: [SafeCode(id: 's', name: 'Family', secret: 'S', addedAt: 5)],
       );
-      expect(addedTimes(state), [1, 2]);
+      expect(addedTimes(state), [1, 2, 5]);
     });
   });
 }

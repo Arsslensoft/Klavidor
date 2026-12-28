@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import com.arsslensoft.klavidor.ObscuredTouches
 import com.arsslensoft.klavidor.autofill.AutofillChannel
+import com.arsslensoft.klavidor.callverify.CallVerifyChannel
 import com.arsslensoft.klavidor.engine.KemlockEngine
 import com.arsslensoft.klavidor.engine.SharedEngineActivity
 import com.arsslensoft.klavidor.securitykey.SecurityKeyChannel
@@ -62,6 +63,7 @@ class MailRequestActivity : FlutterFragmentActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         // The lock screen's biometric unlock and the rest need this activity while it has the engine
         AutofillChannel(this, messenger)
+        CallVerifyChannel(this, messenger)
         UnlockKeyChannel(this, messenger)
         SecurityKeyChannel(this, messenger)
         val id = requestId ?: return

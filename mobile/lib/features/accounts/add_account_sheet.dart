@@ -10,6 +10,8 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/unsaved_guard.dart';
 import '../import/importers.dart';
+import '../safe_codes/safe_code_edit_sheet.dart';
+import '../safe_codes/safe_code_otp.dart';
 import '../scan/qr_viewfinder.dart';
 import '../security_keys/key_account_transfer.dart';
 import 'add_account/keep_it.dart';
@@ -98,6 +100,20 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
 
   /// A QR code from the camera or a picture: one account, or a Google Authenticator transfer batch.
   void _onCode(String data) {
+    if (parseSafeCodeUri(data) case final safeCode?) {
+      final root = Navigator.of(context, rootNavigator: true).context;
+      Navigator.of(context).pop();
+      if (root.mounted) unawaited(showSafeCodeEditSheet(root, imported: safeCode));
+      return;
+    }
+    if (isSafeCodeLinkCandidate(data)) {
+      setState(() {
+        _scanned = null;
+        _migration = null;
+        _scanError = context.t('safeCodes.import.invalidLink');
+      });
+      return;
+    }
     if (_migrationLink.hasMatch(data)) {
       final result = parseGoogleMigration(data);
       setState(() {

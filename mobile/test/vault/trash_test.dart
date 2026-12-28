@@ -12,6 +12,7 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
 import 'package:kemlock/models/vault_key.dart';
@@ -77,6 +78,7 @@ const _file = VaultFile(
   file: NoteAttachment(id: 'att-1', name: 'Lease.pdf', size: 10, key: 'AAAA', addedAt: 1),
   addedAt: 1,
 );
+const _safeCode = SafeCode(id: 's1', name: 'Family', secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', addedAt: 1);
 const _code = OtpAccount(id: 'o1', issuer: 'GitHub', label: 'ada', secret: 'JBSWY3DPEHPK3PXP', addedAt: 1);
 
 void main() {
@@ -123,6 +125,7 @@ void main() {
     await vaultStore.saveLogins(logins, session);
     await vaultStore.saveCards([_visa], session);
     await vaultStore.saveIdentities([_me], session);
+    await vaultStore.saveSafeCodes([_safeCode], session);
     await vaultStore.saveNotes([_note], session);
     await vaultStore.saveKeys([_key], session);
     await vaultStore.savePasskeys([_passkey], session);
@@ -158,25 +161,27 @@ void main() {
       await controller().deleteLogin(state().logins.first);
       await controller().deleteCard(state().cards.single);
       await controller().deleteIdentity(state().identities.single);
+      await controller().deleteSafeCode(state().safeCodes.single);
       await controller().deleteNote(state().notes.single);
       await controller().deleteKey(state().keys.single);
       await controller().deletePasskey(state().passkeys.single);
       await controller().deleteFile(state().files.single);
       await controller().deleteAccount(state().accounts.single);
 
-      expect(state().trashCount, 8);
+      expect(state().trashCount, 9);
       expect(
         [
           state().logins,
           state().cards,
           state().identities,
+          state().safeCodes,
           state().notes,
           state().keys,
           state().passkeys,
           state().files,
           state().accounts,
         ].map((list) => list.length),
-        [1, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0],
       );
       expect(state().trash.entries.map((entry) => entry.kind).toSet(), TrashKind.values.toSet());
     });

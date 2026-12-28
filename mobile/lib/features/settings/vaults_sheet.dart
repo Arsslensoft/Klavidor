@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart' show StorageWriteError;
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
+import '../../platform/call_verify.dart';
 import '../../ui/ui.dart';
 import '../../vault/key_unlock.dart';
 import '../../vault/vault_controller.dart';
@@ -13,6 +15,7 @@ import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../lock/password_checks.dart';
 import '../lock/password_strength.dart';
+import 'prefs.dart';
 
 /// Adds, renames, hides, switches and deletes vaults, `VaultsDialog.tsx`.
 Future<void> showVaultsSheet(BuildContext context) =>
@@ -84,7 +87,23 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
     if (_hideRefused) return setState(() {});
     // A hidden vault opens with its password only, and the lock screen never asks biometrics for it: entries
     // left behind would open it for whoever reads the phone's storage, and could never be turned off again
-    if (!listed) unawaited(turnBiometricUnlockOff(ref));
+    if (!listed) {
+      unawaited(turnBiometricUnlockOff(ref));
+      // Hidden vaults must never keep Call Verify widget copies on disk.
+      if (ref.read(prefsProvider).callVerify || ref.read(prefsProvider).callVerifyInstant) {
+        ref.read(prefsProvider.notifier).update((p) => p.copyWith(callVerify: false, callVerifyInstant: false));
+      }
+      final platform = ref.read(callVerifyPlatformProvider);
+      final store = ref.read(keyValueStoreProvider);
+      final revision = ref.read(callVerifySyncRevisionProvider.notifier);
+      final toasts = ref.read(toastsProvider.notifier);
+      final errorMsg = context.t('callVerify.removeFailed');
+      unawaited(
+        removeCallVerifyVaultReliably(platform, store, current.id, onDone: revision.bump).then((ok) {
+          if (!ok) toasts.show(errorMsg, severity: ToastSeverity.error);
+        }),
+      );
+    }
     ref.read(vaultRegistryProvider).setListed(current.id, listed);
     ref.read(vaultControllerProvider.notifier).vaultChanged();
     setState(() {});

@@ -11,6 +11,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_entry.dart';
 import '../../models/vault_key.dart';
@@ -31,6 +32,7 @@ String entryName(VaultEntry<Object?> entry) => switch (entry) {
   final Passkey passkey => passkey.displayName,
   final KeyAccount account => account.displayName,
   final VaultFile file => file.name,
+  final SafeCode code => code.name,
   _ => '',
 };
 
@@ -47,6 +49,7 @@ IconData entryIcon(VaultEntry<Object?> entry) => switch (entry) {
   Passkey() => VaultItemKind.passkey.icon,
   KeyAccount() => Icons.usb_rounded,
   VaultFile() => Icons.insert_drive_file_outlined,
+  SafeCode() => Icons.verified_user_outlined,
   _ => Icons.link_rounded,
 };
 
@@ -63,6 +66,7 @@ List<String> entrySearchText(VaultEntry<Object?> entry) => [
     final Identity identity => [?identity.fullName, ?identity.email, ?identity.company],
     final Passkey passkey => [passkey.rpId, passkey.userName],
     final KeyAccount account => [account.issuer, account.label],
+    final SafeCode code => [?code.note],
     _ => const <String>[],
   },
 ];

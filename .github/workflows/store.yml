@@ -280,6 +280,7 @@ jobs:
             mobile/tool/release
             mobile/ios/Runner
             mobile/ios/AutoFill
+            mobile/ios/CallVerifyWidget
             mobile/ios/Share
 
       - name: The commit is on main

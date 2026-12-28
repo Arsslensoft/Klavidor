@@ -31,6 +31,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/login.dart';
 import '../../models/passkey.dart';
+import '../../models/safe_code.dart';
 import '../../models/vault_entry.dart';
 import '../sync/sync.dart' show SyncSettings;
 import '../sync/sync_store.dart' show syncProvider;
@@ -206,6 +207,12 @@ class HiddenPasswords {
   List<Login> withoutHidden(List<Login> logins) => [
     for (final login in logins)
       if (!hides(login)) login,
+  ];
+
+  /// [safeCodes] less the ones whose secret is hidden from this account, for file exports and QR transfers.
+  List<SafeCode> withoutHiddenSafeCodes(List<SafeCode> safeCodes) => [
+    for (final code in safeCodes)
+      if (!hides(code)) code,
   ];
 
   /// The ids of the logins among [logins] whose password is hidden from this account.

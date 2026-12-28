@@ -2182,6 +2182,34 @@
       [{"count":12345},"12,345 attached files aren’t in the archive: other items name different files the same way. An export that leaves files out isn’t counted as a backup."],
       [{"count":1000000},"1,000,000 attached files aren’t in the archive: other items name different files the same way. An export that leaves files out isn’t counted as a backup."],
       [{"count":1234567},"1,234,567 attached files aren’t in the archive: other items name different files the same way. An export that leaves files out isn’t counted as a backup."]
+    ],
+    "export.chip.safeCodes": [
+      [{"count":0},"0 safe codes"],
+      [{"count":1},"1 safe code"],
+      [{"count":2},"2 safe codes"],
+      [{"count":3},"3 safe codes"],
+      [{"count":5},"5 safe codes"],
+      [{"count":21},"21 safe codes"],
+      [{"count":100},"100 safe codes"],
+      [{"count":1000},"1,000 safe codes"],
+      [{"count":1001},"1,001 safe codes"],
+      [{"count":12345},"12,345 safe codes"],
+      [{"count":1000000},"1,000,000 safe codes"],
+      [{"count":1234567},"1,234,567 safe codes"]
+    ],
+    "callVerify.enable.hint": [
+      [{"count":0},"No safe codes in this vault yet"],
+      [{"count":1},"1 safe code ready"],
+      [{"count":2},"2 safe codes ready"],
+      [{"count":3},"3 safe codes ready"],
+      [{"count":5},"5 safe codes ready"],
+      [{"count":21},"21 safe codes ready"],
+      [{"count":100},"100 safe codes ready"],
+      [{"count":1000},"1,000 safe codes ready"],
+      [{"count":1001},"1,001 safe codes ready"],
+      [{"count":12345},"12,345 safe codes ready"],
+      [{"count":1000000},"1,000,000 safe codes ready"],
+      [{"count":1234567},"1,234,567 safe codes ready"]
     ]
   },
   "fr": {
@@ -4414,6 +4442,34 @@
       [{"count":12345},"12 345 fichiers joints ne sont pas dans l’archive : d’autres éléments désignent des fichiers différents de la même façon. Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde."],
       [{"count":1000000},"1 000 000 fichiers joints ne sont pas dans l’archive : d’autres éléments désignent des fichiers différents de la même façon. Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde."],
       [{"count":1234567},"1 234 567 fichiers joints ne sont pas dans l’archive : d’autres éléments désignent des fichiers différents de la même façon. Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde."]
+    ],
+    "export.chip.safeCodes": [
+      [{"count":0},"0 code sûr"],
+      [{"count":1},"1 code sûr"],
+      [{"count":2},"2 codes sûrs"],
+      [{"count":3},"3 codes sûrs"],
+      [{"count":5},"5 codes sûrs"],
+      [{"count":21},"21 codes sûrs"],
+      [{"count":100},"100 codes sûrs"],
+      [{"count":1000},"1 000 codes sûrs"],
+      [{"count":1001},"1 001 codes sûrs"],
+      [{"count":12345},"12 345 codes sûrs"],
+      [{"count":1000000},"1 000 000 codes sûrs"],
+      [{"count":1234567},"1 234 567 codes sûrs"]
+    ],
+    "callVerify.enable.hint": [
+      [{"count":0},"Aucun code sûr dans ce coffre"],
+      [{"count":1},"1 code sûr prêt"],
+      [{"count":2},"2 codes sûrs prêts"],
+      [{"count":3},"3 codes sûrs prêts"],
+      [{"count":5},"5 codes sûrs prêts"],
+      [{"count":21},"21 codes sûrs prêts"],
+      [{"count":100},"100 codes sûrs prêts"],
+      [{"count":1000},"1 000 codes sûrs prêts"],
+      [{"count":1001},"1 001 codes sûrs prêts"],
+      [{"count":12345},"12 345 codes sûrs prêts"],
+      [{"count":1000000},"1 000 000 codes sûrs prêts"],
+      [{"count":1234567},"1 234 567 codes sûrs prêts"]
     ]
   }
 }

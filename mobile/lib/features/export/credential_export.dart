@@ -19,6 +19,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
+import '../../models/safe_code.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
@@ -109,7 +110,7 @@ enum ExportKind {
 }
 
 /// What the vault holds that has no Credential Exchange type, by how it is told to the person.
-enum ExportNotCarried { backupServices, contacts, onKey, files, attachments }
+enum ExportNotCarried { backupServices, contacts, onKey, files, safeCodes, attachments }
 
 /// What an export of the open vault could hold, and what it could not.
 class CredentialExportPlan {
@@ -237,6 +238,8 @@ CredentialExportPlan planCredentialExport(
     identities: [for (final identity in allowed<Identity>(vault.identities, (item) => item.spaceId)) _bare(identity, identity.extra)],
     keys: allowed<VaultKey>(vault.keys, (item) => item.spaceId),
   );
+  // Counted before the plan takes the shared spaces' total, which these are part of
+  final safeCodes = allowed<SafeCode>(vault.safeCodes, (item) => item.spaceId).length;
   return CredentialExportPlan._(
     all: all,
     counts: {
@@ -255,6 +258,7 @@ CredentialExportPlan planCredentialExport(
       ExportNotCarried.contacts: vault.contacts.length,
       ExportNotCarried.onKey: vault.keyAccounts.length,
       ExportNotCarried.files: allowed<VaultFile>(vault.files, (item) => item.spaceId).length,
+      ExportNotCarried.safeCodes: safeCodes,
       // A note goes without the files attached to it: counted once per note
       ExportNotCarried.attachments: all.notes.where((note) => note.files.isNotEmpty).length,
     },

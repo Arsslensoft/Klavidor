@@ -1,0 +1,25 @@
+/* Le widget et les commandes de vérification d’appel de Klavidor, en français. */
+"Safe Code" = "Code sûr";
+"Safe Codes" = "Codes sûrs";
+"Klavidor Safe Code" = "Code sûr Klavidor";
+"Family" = "Famille";
+"Widget Layout" = "Disposition du widget";
+"Extra-large card (1 code)" = "Très grande carte (1 code)";
+"Multiple codes (up to 3)" = "Plusieurs codes (3 au maximum)";
+"Choose Safe Code" = "Choisir un code sûr";
+"Pick which family or contact Safe Code to pin to this widget." = "Choisissez le code sûr d’un proche ou d’un contact à afficher sur ce widget.";
+"Primary Safe Code" = "Code sûr principal";
+"Medium Layout" = "Disposition du widget moyen";
+"Reveal Safe Code" = "Afficher le code sûr";
+"Shows the live family verification code in the widget for 60 seconds." = "Affiche le code de vérification familiale dans le widget pendant 60 secondes.";
+"Safe Code ID" = "Identifiant du code sûr";
+"Hide Safe Code" = "Masquer le code sûr";
+"Prev: %@ (%@)" = "Précédent : %@ (%@)";
+"Prev: %@" = "Précédent : %@";
+"Tap to verify" = "Touchez pour vérifier";
+"Enable Call Verify in Settings" = "Activez la vérification d’appel dans les réglages";
+"Verify" = "Vérifier";
+"Verify a family member or contact during a phone or VoIP call." = "Vérifiez un proche ou un contact pendant un appel.";
+"Verify Call" = "Vérifier l’appel";
+"Open your family Safe Code during an active call." = "Ouvrez votre code sûr familial pendant un appel en cours.";
+"Opens Klavidor to verify a family member or contact during a call." = "Ouvre Klavidor pour vérifier un proche ou un contact pendant un appel.";

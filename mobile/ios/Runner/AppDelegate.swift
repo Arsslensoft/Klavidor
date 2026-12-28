@@ -69,6 +69,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockAutofill") {
       AutofillChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockCallVerify") {
+      CallVerifyChannel.shared.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockUnlockKeys") {
       UnlockKeyChannel.register(with: registrar)
     }

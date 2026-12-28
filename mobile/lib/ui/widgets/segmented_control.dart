@@ -64,8 +64,8 @@ class SegmentedControl<T> extends StatelessWidget {
   /// label as its name for screen readers and as a tooltip. Every option needs an icon.
   final bool iconsWhenTight;
 
-  /// The narrowest an option is as an icon: below it the row scrolls.
-  static const _minIconWidth = 34.0;
+  /// The narrowest an option is as an icon: below it the row scrolls. The vault's nine kinds fit a 320px phone at this width.
+  static const _minIconWidth = 31.0;
 
   /// Whether the options show as icons in [available] pixels.
   bool _iconic(BuildContext context, double available, bool small) =>

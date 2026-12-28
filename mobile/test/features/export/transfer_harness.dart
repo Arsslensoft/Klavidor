@@ -13,6 +13,7 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
 import 'package:kemlock/models/vault_key.dart';
@@ -106,6 +107,7 @@ class RecordingVault extends VaultController {
     List<PaymentCard> cards = const [],
     List<Identity> identities = const [],
     List<VaultFile> files = const [],
+    List<SafeCode> safeCodes = const [],
   }) async {
     imports.add((accounts: accounts, backupServices: services));
     loginImports.add(logins);

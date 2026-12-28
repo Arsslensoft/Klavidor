@@ -44,6 +44,7 @@ import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
 import '../passkeys/passkey_sheet.dart';
 import '../pgp/pgp_actions.dart';
+import '../safe_codes/safe_code_sheet.dart';
 import '../security/change_password_requests.dart' show changePasswordRequestsProvider, mayEditRequestedLogin;
 import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
@@ -230,6 +231,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       case VaultItemKind.identity:
         final identity = ref.read(vaultControllerProvider).identities.where((i) => i.id == item.id).firstOrNull;
         if (identity != null) unawaited(showIdentitySheet(context, identity));
+      case VaultItemKind.safeCode:
+        final safeCode = ref.read(vaultControllerProvider).safeCodes.where((c) => c.id == item.id).firstOrNull;
+        if (safeCode != null) unawaited(showSafeCodeSheet(context, safeCode));
       case VaultItemKind.note:
         context.go('/vault/notes/${item.id}');
       case VaultItemKind.file:
@@ -353,9 +357,22 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   @override
   Widget build(BuildContext context) {
     // Only what the page shows of the vault: a change to anything else doesn't build it
-    final (open, vault, logins, cards, identities, keys, notes, files, passkeys, contacts, accounts) = ref.watch(
+    final (open, vault, logins, cards, identities, safeCodes, keys, notes, files, passkeys, contacts, accounts) = ref.watch(
       vaultControllerProvider.select(
-        (s) => (s.isUnlocked, s.vault, s.logins, s.cards, s.identities, s.keys, s.notes, s.files, s.passkeys, s.contacts, s.accounts),
+        (s) => (
+          s.isUnlocked,
+          s.vault,
+          s.logins,
+          s.cards,
+          s.identities,
+          s.safeCodes,
+          s.keys,
+          s.notes,
+          s.files,
+          s.passkeys,
+          s.contacts,
+          s.accounts,
+        ),
       ),
     );
     if (!open) _listed = null;
@@ -364,7 +381,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final policies = ref.watch(spacePoliciesProvider);
     // Everything a row says comes of these: while they are the same, so are the rows
     final from = <Object?>[
-      ...[logins, cards, identities, keys, notes, files, passkeys, contacts, accounts],
+      ...[logins, cards, identities, safeCodes, keys, notes, files, passkeys, contacts, accounts],
       context.messages,
       locale,
       // Ages and expiry dates are told against the clock
@@ -641,6 +658,7 @@ IconData _filterIcon(VaultFilter filter) => switch (filter) {
   VaultFilter.logins => VaultItemKind.login.icon,
   VaultFilter.cards => VaultItemKind.card.icon,
   VaultFilter.identities => VaultItemKind.identity.icon,
+  VaultFilter.safeCodes => VaultItemKind.safeCode.icon,
   VaultFilter.keys => VaultItemKind.key.icon,
   VaultFilter.notes => VaultItemKind.note.icon,
   VaultFilter.files => VaultItemKind.file.icon,
