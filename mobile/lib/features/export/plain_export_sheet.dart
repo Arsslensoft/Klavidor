@@ -157,8 +157,8 @@ class _PlainExportSheetState extends ConsumerState<PlainExportSheet> {
     final leftOutRules = csvLeftOutRules(loginItems);
     final codes = exportable.accounts.length;
     final others = exportable.cards.length + exportable.identities.length + exportable.notes.length + exportable.keys.length;
-    // Passkeys, files and other people's keys have no item in Bitwarden's file
-    final noItem = exportable.passkeys.length + exportable.files.length + vault.contacts.length;
+    // Passkeys, files, safe codes and other people's keys have no item in Bitwarden's file
+    final noItem = exportable.passkeys.length + exportable.files.length + exportable.safeCodes.length + vault.contacts.length;
     final held = switch (_format) {
       PlainExportFormat.csv => logins + exportable.notes.length,
       PlainExportFormat.links => codes,

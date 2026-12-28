@@ -64,6 +64,7 @@ typedef ExportedCounts = ({
   int logins,
   int cards,
   int identities,
+  int safeCodes,
 
   /// Codes kept on a security key, of which the export holds only that they are there.
   int onKey,
@@ -82,6 +83,7 @@ List<String> _countLabels(BuildContext context, ExportedCounts counts, {bool fil
   if (counts.logins > 0) context.t('export.chip.logins', {'count': counts.logins}),
   if (counts.cards > 0) context.t('export.chip.cards', {'count': counts.cards}),
   if (counts.identities > 0) context.t('export.chip.identities', {'count': counts.identities}),
+  if (counts.safeCodes > 0) context.t('export.chip.safeCodes', {'count': counts.safeCodes}),
 ];
 
 /// The export sheet: encrypted by default, under an export password typed
@@ -324,6 +326,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               logins: logins.length,
               cards: exportable.cards.length,
               identities: exportable.identities.length,
+              safeCodes: safeCodes.length,
               onKey: vault.keyAccounts.length,
             ),
           );
@@ -374,6 +377,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
       logins: ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length,
       cards: exportable.cards.length,
       identities: exportable.identities.length,
+      safeCodes: ref.watch(hiddenPasswordsProvider).withoutHiddenSafeCodes(exportable.safeCodes).length,
       onKey: vault.keyAccounts.length,
     );
     final carriesFiles = attached > 0 && exportCarriesFiles(encrypted: _encrypted, includeFiles: _wantsFiles(attached > 0));
@@ -592,6 +596,7 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
           restored.logins.length == counts.logins &&
           restored.cards.length == counts.cards &&
           restored.identities.length == counts.identities &&
+          restored.safeCodes.length == counts.safeCodes &&
           restored.keyAccounts.length == counts.onKey &&
           restored.fileCount == counts.files;
       verdict = matches ? _Verdict.ok : _Verdict.mismatch;

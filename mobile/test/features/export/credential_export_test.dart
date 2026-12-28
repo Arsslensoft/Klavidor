@@ -21,6 +21,7 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_entry.dart';
 import 'package:kemlock/models/website_rule.dart';
@@ -829,6 +830,24 @@ void main() {
   });
 
   group('the plan', () {
+    test('counts the safe codes as staying behind, and those of a shared space among its items', () {
+      const code = SafeCode(id: 's1', name: 'Family', secret: 'GEZDGNBVGY3TQOJQ', addedAt: 0);
+      final plan = planCredentialExport(
+        VaultState(
+          phase: VaultPhase.unlocked,
+          safeCodes: [
+            code,
+            code.copyWith(id: 's2', spaceId: 'family'),
+          ],
+          vault: const VaultInfo(id: 'test'),
+        ),
+        inServerSpace: (id) => id == 'family',
+      );
+
+      expect(plan.notCarried[ExportNotCarried.safeCodes], 1);
+      expect(plan.serverSpaceItems, 1);
+    });
+
     test('counts the notes whose attached files stay behind', () {
       const file = NoteAttachment(id: 'f1', name: 'scan.pdf', size: 1, key: 'AA==', addedAt: 0);
       final plan = planCredentialExport(
