@@ -1,0 +1,10 @@
+Safe codes: check that a caller really is who they say.
+
+• Share a safe code with family or colleagues, then compare the words or digits during a call
+• Share it by QR code in person, or in a shared space
+• Change its secret if someone else may have seen it
+• See it from a widget on your home screen
+
+Also many fixes to shared spaces, imports and replacing your keys.
+
+Using safe codes with a server needs an up-to-date Klavidor Server.
