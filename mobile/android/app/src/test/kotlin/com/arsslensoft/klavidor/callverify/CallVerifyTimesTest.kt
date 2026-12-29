@@ -15,15 +15,28 @@ class CallVerifyTimesTest {
         val twoSecondsLeft = start + 298
         assertTrue(CallVerifyTimes.showNext(300, twoSecondsLeft, minute))
         assertEquals(302_000L, CallVerifyTimes.coveredMs(300, twoSecondsLeft, minute))
-        assertEquals(minute, CallVerifyTimes.alarmDelayMs(300, twoSecondsLeft, minute))
     }
 
     @Test
-    fun theNextCodeIsShownOnlyWhenALateAlarmCouldOutliveTheCurrentOne() {
-        // 105 s is the latest a minute's alarm comes
-        assertTrue(CallVerifyTimes.showNext(300, start + 196, minute))
-        assertFalse(CallVerifyTimes.showNext(300, start + 195, minute))
+    fun theNextCodeIsShownOnlyWhenTheCurrentOneEndsBeforeTheReveal() {
+        // A little more than the minute, for an alarm the system puts off by its shortest delay
+        assertTrue(CallVerifyTimes.showNext(300, start + 231, minute))
+        assertFalse(CallVerifyTimes.showNext(300, start + 230, minute))
         assertFalse(CallVerifyTimes.showNext(300, start, minute))
+    }
+
+    @Test
+    fun aRevealIsOverWithinTheMinuteHoweverLateItsAlarmsCome() {
+        for (period in listOf(30, 300)) {
+            for (second in 0 until period) {
+                var shown = 0L
+                while (CallVerifyTimes.redraws(minute - shown)) {
+                    val delay = CallVerifyTimes.alarmDelayMs(period, start + second + shown / 1000, minute - shown)
+                    shown += CallVerifyTimes.latestAlarmMs(delay)
+                }
+                assertTrue("$period s at $second: $shown", shown <= minute)
+            }
+        }
     }
 
     @Test
@@ -35,14 +48,14 @@ class CallVerifyTimesTest {
                     val delay = CallVerifyTimes.alarmDelayMs(period, now, left)
                     val latest = CallVerifyTimes.latestAlarmMs(delay)
                     assertTrue("$period s at $second, $left left", latest <= CallVerifyTimes.coveredMs(period, now, left))
-                    assertTrue("$period s at $second, $left left", delay in 5_000L..left)
+                    assertTrue("$period s at $second, $left left", delay in 1_000L..left)
                 }
             }
         }
     }
 
     @Test
-    fun thirtySecondCodesAreDrawnAgainUntilTheMinuteIsOver() {
+    fun theCodesAreDrawnAgainUntilTheMinuteIsOver() {
         for (second in 0 until 30) {
             // Every alarm on time, the earliest it can come
             var shown = 0L

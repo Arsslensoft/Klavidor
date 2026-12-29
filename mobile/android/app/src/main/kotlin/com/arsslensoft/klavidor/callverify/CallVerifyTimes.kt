@@ -9,8 +9,8 @@ package com.arsslensoft.klavidor.callverify
  * - each code is written with the time it is good until or from ("Until 14:35", "From 14:35"), never as just the
  *   current one, next to a countdown the launcher runs by itself;
  * - the next code is shown too when the current one can expire while still on screen;
- * - the alarm is asked for early enough that even a late one comes before the last code shown expires. When that is
- *   before the minute is over (30-second codes), it draws the new pair of codes and asks again.
+ * - the alarm is asked for early enough that even a late one comes before the minute is over and before the last code
+ *   shown expires. When it comes sooner it draws the codes of then and asks again, until the minute is nearly over.
  */
 object CallVerifyTimes {
     /** How long an instant reveal stays on a widget. */
@@ -19,15 +19,18 @@ object CallVerifyTimes {
     /** With no more than this left, the reveal is over rather than drawn again. */
     const val MIN_REDRAW_MS = 5_000L
 
+    /** The system puts an alarm asked for sooner than its shortest delay off to that. */
+    private const val SLACK_MS = 10_000L
+
     /** The latest an inexact alarm asked for after [delayMs] comes, the phone being awake. */
     fun latestAlarmMs(delayMs: Long): Long = delayMs * 7 / 4
 
     /** When the code [offset] periods from the one of [nowSec] starts, in Unix seconds. */
     fun startsAt(period: Int, nowSec: Long, offset: Int = 0): Long = SafeCodeOtp.counter(period, nowSec, offset) * period
 
-    /** Whether the current code can expire before the alarm that ends the [leftMs] still to show has come. */
+    /** Whether the current code can expire before the [leftMs] still to show are over. */
     fun showNext(period: Int, nowSec: Long, leftMs: Long): Boolean =
-        SafeCodeOtp.secondsRemaining(period, nowSec) * 1000L < latestAlarmMs(leftMs)
+        SafeCodeOtp.secondsRemaining(period, nowSec) * 1000L < leftMs + SLACK_MS
 
     /** How long the codes shown at [nowSec] stay good: to the end of the current one, or of the next. */
     fun coveredMs(period: Int, nowSec: Long, leftMs: Long): Long {
@@ -35,9 +38,9 @@ object CallVerifyTimes {
         return (SafeCodeOtp.secondsRemaining(period, nowSec) + next) * 1000L
     }
 
-    /** The delay to ask the alarm for: the rest of the reveal, or less so a late one still comes in time. */
+    /** The delay to ask the alarm for, so that a late one still comes in time. */
     fun alarmDelayMs(period: Int, nowSec: Long, leftMs: Long): Long =
-        minOf(leftMs, coveredMs(period, nowSec, leftMs) * 4 / 7)
+        minOf(leftMs, coveredMs(period, nowSec, leftMs)) * 4 / 7
 
     fun redraws(leftMs: Long): Boolean = leftMs > MIN_REDRAW_MS
 
