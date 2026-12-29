@@ -413,6 +413,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
       await tester.pumpAndSettle();
 
+      // It is the account's only second step: the recovery code comes next, for a code that is mailed
+      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsOneWidget);
+      expect(find.text(t('kemlock.acct.twoStep.recoverySaveMailed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-proof-send')), findsOneWidget);
+
       final params = Uri.splitQueryString(browser.opened.single.fragment);
       expect(browser.opened.single.path, '/kem/v1/webauthn');
       expect(params['mode'], 'create');

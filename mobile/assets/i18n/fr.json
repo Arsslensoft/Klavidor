@@ -3527,6 +3527,7 @@
   "kemlock.acct.twoStep.recoverySpent": "Le code de récupération a été utilisé. Voici le nouveau.",
   "kemlock.acct.twoStep.recoveryDone": "Je l’ai enregistré",
   "kemlock.acct.twoStep.recoverySave": "Enregistrez maintenant votre code de récupération\u00a0: sans lui, perdre cette deuxième étape vous bloque l’accès. Pour le voir, saisissez un nouveau code de l’étape que vous venez d’activer.",
+  "kemlock.acct.twoStep.recoverySaveMailed": "Enregistrez maintenant votre code de récupération\u00a0: sans lui, perdre cette deuxième étape vous bloque l’accès. Pour le voir, faites-vous envoyer un code par e-mail.",
   "kemlock.acct.twoStep.recoveryPasswordBody": "Saisissez votre mot de passe principal pour afficher le code de récupération. Le serveur demande une preuve récente avant de le faire.",
   "kemlock.acct.passkeys.title": "Clés d’accès",
   "kemlock.acct.passkeys.hint": "Les clés d’accès qui ouvrent ce compte",

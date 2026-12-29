@@ -3527,6 +3527,7 @@
   "kemlock.acct.twoStep.recoverySpent": "The recovery code was used. This is the new one.",
   "kemlock.acct.twoStep.recoveryDone": "I saved it",
   "kemlock.acct.twoStep.recoverySave": "Now save your recovery code: without it, losing this second step locks you out. To see it, enter a new code of the step you just turned on.",
+  "kemlock.acct.twoStep.recoverySaveMailed": "Now save your recovery code: without it, losing this second step locks you out. To see it, have a code mailed to you.",
   "kemlock.acct.twoStep.recoveryPasswordBody": "Enter your master password to show the recovery code. The server asks for a fresh proof before it does.",
   "kemlock.acct.passkeys.title": "Passkeys",
   "kemlock.acct.passkeys.hint": "The passkeys that sign in to this account",

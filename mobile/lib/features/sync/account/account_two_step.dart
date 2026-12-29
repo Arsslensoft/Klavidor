@@ -54,8 +54,8 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   var _sent = false;
   var _codeMailed = false;
 
-  /// The recovery code is asked for because a first step was just turned on, not from its own row.
-  var _savingRecovery = false;
+  /// What to say when the recovery code is asked for because a first step was just turned on, not from its own row.
+  String? _savingRecovery;
   final _input = TextEditingController();
   final _address = TextEditingController();
   final _proof = TextEditingController();
@@ -120,7 +120,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     _password.clear();
     _resetProofMode();
     _usePasskeyProof = false;
-    _savingRecovery = false;
+    _savingRecovery = null;
   });
 
   /// Whether the master password may be the proof of a change that adds a step or a key: no second step is on, and the account has a
@@ -201,11 +201,11 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   /// Says that a step is on. After the account's first one comes the recovery code, the one way in for whoever loses that step:
   /// left in a row of the list, it was never seen. The server shows it for a new code of the step alone.
-  void _turnedOn(String message) {
+  void _turnedOn(String message, {bool recovery = true, bool mailed = false}) {
     final first = !(_list?.anyOn ?? true);
-    if (first) {
+    if (first && recovery) {
       _ask(_Proof.recovery);
-      _savingRecovery = true;
+      _savingRecovery = mailed ? 'kemlock.acct.twoStep.recoverySaveMailed' : 'kemlock.acct.twoStep.recoverySave';
     } else {
       _go(_Step.list);
     }
@@ -331,9 +331,8 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       _go(_Step.list);
       return;
     }
-    _go(_Step.list);
-    setState(() => notice = context.t('kemlock.acct.twoStep.keyAdded'));
-    unawaited(_load());
+    // The page shows the recovery code for a mailed code, never for a touch of the key: with no mail there is nothing to lead to
+    _turnedOn('kemlock.acct.twoStep.keyAdded', recovery: _list?.emailOffered ?? true, mailed: true);
   }
 
   // ─── Views ──────────────────────────────────────────────────────────
@@ -647,7 +646,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             ),
           ),
         ] else ...[
-          SheetText(context.t(_savingRecovery ? 'kemlock.acct.twoStep.recoverySave' : 'kemlock.acct.twoStep.proofBody')),
+          SheetText(context.t(_savingRecovery ?? 'kemlock.acct.twoStep.proofBody')),
           ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
           if (_proofCanUsePasskey)
             Align(
