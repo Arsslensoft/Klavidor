@@ -89,7 +89,14 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
     final nextSecret = generateSafeCodeSecret();
     final ok = await ref.read(vaultControllerProvider.notifier).rotateSafeCode(code, nextSecret);
     if (!ok || !mounted) return;
-    ref.read(toastsProvider.notifier).show(context.t('safeCodes.rotate.done'));
+    final waits = ref.read(hiddenPasswordsProvider).keysWaitFor(code);
+    ref
+        .read(toastsProvider.notifier)
+        .show(
+          waits
+              ? context.t('safeCodes.rotate.doneWaits', {'name': shownSpaceName(ref, code.spaceId!)})
+              : context.t('safeCodes.rotate.done'),
+        );
     // For offline QR-shared codes, immediately open the new QR so relatives can re-scan.
     if (!inSpace) {
       final updated = ref.read(vaultControllerProvider).safeCodes.firstWhereOrNull((c) => c.id == _id);

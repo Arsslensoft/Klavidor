@@ -13,7 +13,9 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
+import '../spaces/hidden_passwords.dart' show hiddenPasswordsProvider;
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/read_only_notice.dart' show SpaceKeysWaitNotice;
 import '../spaces/server_spaces.dart' show spaceCacheForRestored;
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'account/account_emergency_access.dart';
@@ -304,6 +306,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          for (final waiting in ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.keysWaitIn.join(' '))).split(' '))
+            if (waiting.isNotEmpty) SpaceKeysWaitNotice(space: waiting, message: 'space.keysWait.sync'),
           if (space != null && space.problem != problem) AppAlert(severity: AlertSeverity.warning, child: Text(statusText(context, space))),
           if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': unsent}))),
           if (older.isNotEmpty)

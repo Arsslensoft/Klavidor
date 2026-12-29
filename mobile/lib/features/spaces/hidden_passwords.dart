@@ -152,6 +152,35 @@ class HiddenPasswords {
     return hold != null && !hold.chain.collectionsOf(hold.account).any((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
   }
 
+  /// The spaces whose verified chain has a key that waits to be replaced, since someone who held it left. Nothing is written under
+  /// such a key, so changes made here wait on this phone until then.
+  Set<String> get keysWaitIn => {
+    for (final MapEntry(key: space, value: hold) in spaces.entries)
+      if (hold.chain.keysNeedReplacing) space,
+  };
+
+  /// Whether a change to [entry] waits on this phone for its space's keys to be replaced ([keysWaitIn]).
+  bool keysWaitFor(VaultEntry<Object?> entry) {
+    final space = entry.spaceId;
+    if (space == null || space.isEmpty) {
+      return false;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    if (hold == null) {
+      return false;
+    }
+    final collection = hold.collections[entry.id];
+    return hold.chain.spaceKeyMarked ||
+        (collection == null ? hold.chain.keysNeedReplacing : hold.chain.markedCollections.contains(collection));
+  }
+
+  /// Whether this account is an Owner or Admin of [space], who may replace all of its keys.
+  bool replacesKeysOf(String space) {
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    final role = hold?.chain.member(hold.account)?.role;
+    return role == SpaceRole.owner || role == SpaceRole.admin;
+  }
+
   /// Whether a change to [entry] would stay on this phone alone, so it is refused: its space doesn't let this account write it,
   /// or hasn't said yet. It fails closed: an entry of a space is refused while the sync settings aren't read.
   bool refusesWrite(VaultEntry<Object?> entry, {CollectionPick? pick}) => !canEdit(entry, pick: pick);
