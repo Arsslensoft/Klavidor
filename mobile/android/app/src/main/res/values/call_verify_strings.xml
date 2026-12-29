@@ -13,6 +13,9 @@
     <string name="call_verify_prompt_subtitle">Unlock to show your family safe code</string>
     <string name="call_verify_prompt_ask">Ask the caller to read these words or digits back</string>
     <string name="call_verify_renews_in">Renews in %1$s</string>
+    <string name="call_verify_until_countdown">Until %1$s · %%s</string>
+    <string name="call_verify_widget_until">Until %1$s: %2$s</string>
+    <string name="call_verify_widget_from">From %1$s: %2$s</string>
     <string name="call_verify_previous_both">Previous: %1$s (%2$s)</string>
     <string name="call_verify_previous_digits">Previous: %1$s</string>
     <string name="call_verify_not_configured">Enable Call Verify in Klavidor Settings and add a Safe Code first.</string>
