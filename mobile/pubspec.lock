@@ -575,8 +575,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "419c89020b39938b6e054f4a0723959dac88f0ee"
-      resolved-ref: "419c89020b39938b6e054f4a0723959dac88f0ee"
+      ref: "fc8d790ba4085a4f91c338be9cdfec977c796e1a"
+      resolved-ref: "fc8d790ba4085a4f91c338be9cdfec977c796e1a"
       url: "https://github.com/Arsslensoft/Klavidor-core.git"
     source: git
     version: "0.1.0"

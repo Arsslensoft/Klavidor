@@ -33,7 +33,7 @@ dependencies:
   kemlock_core:
     git:
       url: https://github.com/Arsslensoft/Klavidor-core.git
-      ref: 419c89020b39938b6e054f4a0723959dac88f0ee
+      ref: fc8d790ba4085a4f91c338be9cdfec977c796e1a
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports
