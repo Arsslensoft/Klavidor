@@ -593,7 +593,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         : newKeys(preview, vault.allKeys).length +
               newNotes(preview, vault.allNotes).length +
               newPasskeys(preview, vault.allPasskeys).length;
-    // The logins, cards, identities and files the review counts together
+    // The logins, cards, identities, files and safe codes the review counts together
     final others = preview == null
         ? 0
         : preview.logins.length + preview.cards.length + preview.identities.length + preview.files.length + preview.safeCodes.length;
@@ -682,7 +682,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               icon: const Icon(Icons.lock_open_outlined, size: 18),
               label: Text(context.t('import.keepass.source')),
             ),
-            if (_fileName != null) TransferTag(_fileName!, onDelete: _loading || _importing ? null : _clearFile),
+            if (_fileName != null)
+              TransferTag(_fileName!, onDelete: _loading || _importing ? null : _clearFile, deleteLabel: context.t('import.file.clear')),
             if (detected != null) TransferTag(_detectedLabel(context, detected), tone: TagTone.accent),
           ],
         ),
@@ -850,6 +851,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
                 if (preview.cards.isNotEmpty) TransferTag(context.t('export.chip.cards', {'count': preview.cards.length})),
                 if (preview.identities.isNotEmpty) TransferTag(context.t('export.chip.identities', {'count': preview.identities.length})),
                 if (preview.files.isNotEmpty) TransferTag(context.t('import.chip.fileItems', {'count': preview.files.length})),
+                if (preview.safeCodes.isNotEmpty) TransferTag(context.t('export.chip.safeCodes', {'count': preview.safeCodes.length})),
               ],
             ),
             const SizedBox(height: 8),

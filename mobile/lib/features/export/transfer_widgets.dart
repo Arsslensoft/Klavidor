@@ -186,11 +186,14 @@ enum TagTone {
 /// cross at its end removes it, named for screen readers as Flutter's
 /// chips name theirs.
 class TransferTag extends StatelessWidget {
-  const TransferTag(this.label, {super.key, this.tone = TagTone.neutral, this.onDelete});
+  const TransferTag(this.label, {super.key, this.tone = TagTone.neutral, this.onDelete, this.deleteLabel});
 
   final String label;
   final TagTone tone;
   final VoidCallback? onDelete;
+
+  /// What a screen reader calls the cross, when "Delete" would say too much.
+  final String? deleteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +231,7 @@ class TransferTag extends StatelessWidget {
           if (onDelete != null)
             Semantics(
               button: true,
-              label: MaterialLocalizations.of(context).deleteButtonTooltip,
+              label: deleteLabel ?? MaterialLocalizations.of(context).deleteButtonTooltip,
               excludeSemantics: true,
               onTap: onDelete,
               child: GestureDetector(
