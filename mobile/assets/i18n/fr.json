@@ -2999,8 +2999,8 @@
   "kemlock.key.notTouched": "La clé n’a pas été touchée à temps. Réessayez.",
 
   "spaces.title": "Espaces partagés",
-  "spaces.body": "Partagez des comptes, des codes de récupération, des clés, des notes et des clés d’accès avec votre famille ou une équipe ; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Chaque membre d’un espace doit avoir accès au même dossier WebDAV, comme un dossier Nextcloud partagé. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
-  "spaces.body.server": "Partagez des comptes, des codes de récupération, des clés, des notes et des clés d’accès avec votre famille ou une équipe ; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
+  "spaces.body": "Partagez des identifiants, des codes, des codes sûrs, des cartes, des identités, des fichiers, des notes, des clés et des clés d’accès avec votre famille ou une équipe\u00a0; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Chaque membre d’un espace doit avoir accès au même dossier WebDAV, comme un dossier Nextcloud partagé. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
+  "spaces.body.server": "Partagez des identifiants, des codes, des codes sûrs, des cartes, des identités, des fichiers, des notes, des clés et des clés d’accès avec votre famille ou une équipe\u00a0; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
   "spaces.empty": "Vous ne faites encore partie d’aucun espace.",
   "spaces.row": "{count, plural, one {# élément} other {# éléments}} · {host}",
   "spaces.invite": "Inviter",
