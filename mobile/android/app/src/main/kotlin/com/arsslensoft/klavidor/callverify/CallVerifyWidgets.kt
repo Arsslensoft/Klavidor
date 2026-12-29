@@ -9,12 +9,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.util.TypedValue
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.RemoteViews
 import com.arsslensoft.klavidor.R
 import java.text.SimpleDateFormat
@@ -44,6 +47,24 @@ object CallVerifyWidgets {
     const val EXTRA_CODE_ID = "code_id"
     const val EXTRA_IS_MEDIUM = "is_medium"
     const val EXTRA_UNTIL = "until_elapsed"
+
+    // The text sizes of the two layouts, for a widget too small for the phone's larger text
+    private val SMALL_TEXT = mapOf(
+        R.id.widget_title to 14f,
+        R.id.widget_words to 15f,
+        R.id.widget_digits to 18f,
+        R.id.widget_timer to 11f,
+        R.id.widget_next to 12f,
+        R.id.widget_previous to 10f,
+    )
+    private val MEDIUM_TEXT = mapOf(
+        R.id.widget_title to 16f,
+        R.id.widget_words to 22f,
+        R.id.widget_digits to 22f,
+        R.id.widget_timer to 13f,
+        R.id.widget_next to 14f,
+        R.id.widget_previous to 11f,
+    )
 
     private val revealedWidgets = Collections.synchronizedSet(HashSet<Int>())
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -218,6 +239,7 @@ object CallVerifyWidgets {
                 val pattern = CallVerifyTimes.clockPattern(epochSec, DateFormat.is24HourFormat(context))
                 return SimpleDateFormat(pattern, texts.resources.configuration.locales[0]).format(Date(epochSec * 1000L))
             }
+            val fontScale = context.resources.configuration.fontScale
             // Stacked on the small widget, on one line on the wide one
             fun code(words: String?, digits: String): String = when {
                 words == null -> digits
@@ -225,51 +247,61 @@ object CallVerifyWidgets {
                 else -> "$words\n$digits"
             }
 
-            val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
-            views.setTextViewText(R.id.widget_title, entry.name)
-            views.setViewVisibility(R.id.widget_status, View.GONE)
-            views.setViewVisibility(R.id.widget_multi_container, View.GONE)
-            views.setViewVisibility(R.id.widget_code_container, View.VISIBLE)
-            if (snap.formattedWords != null) {
-                views.setViewVisibility(R.id.widget_words, View.VISIBLE)
-                views.setTextViewText(R.id.widget_words, snap.formattedWords)
-            } else {
-                views.setViewVisibility(R.id.widget_words, View.GONE)
-            }
-            views.setTextViewText(R.id.widget_digits, snap.formattedDigits)
-            views.setChronometerCountDown(R.id.widget_timer, true)
-            views.setChronometer(
-                R.id.widget_timer,
-                SystemClock.elapsedRealtime() + (endsAt * 1000L - now),
-                texts.getString(R.string.call_verify_until_countdown, clock(endsAt)),
-                true,
-            )
-            if (CallVerifyTimes.showNext(entry.period, nowSec, leftMs)) {
-                val words = SafeCodeOtp.wordsAt(entry.key, entry.period, nowSec, wordlist, offset = 1)
-                val digits = SafeCodeOtp.formatDigits(SafeCodeOtp.digitsAt(entry.key, entry.period, nowSec, offset = 1))
-                views.setViewVisibility(R.id.widget_next, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_next,
-                    texts.getString(R.string.call_verify_widget_from, clock(endsAt), code(words?.let(SafeCodeOtp::formatWords), digits)),
+            fun draw(step: CallVerifyFit.Step): RemoteViews {
+                val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
+                views.setTextViewText(R.id.widget_title, entry.name)
+                views.setViewVisibility(R.id.widget_status, View.GONE)
+                views.setViewVisibility(R.id.widget_multi_container, View.GONE)
+                views.setViewVisibility(R.id.widget_code_container, View.VISIBLE)
+                if (snap.formattedWords != null) {
+                    views.setViewVisibility(R.id.widget_words, View.VISIBLE)
+                    views.setTextViewText(R.id.widget_words, snap.formattedWords)
+                } else {
+                    views.setViewVisibility(R.id.widget_words, View.GONE)
+                }
+                views.setTextViewText(R.id.widget_digits, snap.formattedDigits)
+                views.setChronometerCountDown(R.id.widget_timer, true)
+                views.setChronometer(
+                    R.id.widget_timer,
+                    SystemClock.elapsedRealtime() + (endsAt * 1000L - now),
+                    texts.getString(R.string.call_verify_until_countdown, clock(endsAt)),
+                    true,
                 )
-            } else {
-                views.setViewVisibility(R.id.widget_next, View.GONE)
+                if (step.next && CallVerifyTimes.showNext(entry.period, nowSec, leftMs)) {
+                    val words = SafeCodeOtp.wordsAt(entry.key, entry.period, nowSec, wordlist, offset = 1)
+                    val digits = SafeCodeOtp.formatDigits(SafeCodeOtp.digitsAt(entry.key, entry.period, nowSec, offset = 1))
+                    views.setViewVisibility(R.id.widget_next, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.widget_next,
+                        texts.getString(R.string.call_verify_widget_from, clock(endsAt), code(words?.let(SafeCodeOtp::formatWords), digits)),
+                    )
+                } else {
+                    views.setViewVisibility(R.id.widget_next, View.GONE)
+                }
+                val previousDigits = snap.previousDigits
+                if (step.previous && previousDigits != null) {
+                    val startedAt = CallVerifyTimes.startsAt(entry.period, nowSec)
+                    views.setViewVisibility(R.id.widget_previous, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.widget_previous,
+                        texts.getString(R.string.call_verify_widget_until, clock(startedAt), code(snap.previousWords, previousDigits)),
+                    )
+                } else {
+                    views.setViewVisibility(R.id.widget_previous, View.GONE)
+                }
+                // Tapping again hides immediately.
+                views.setOnClickPendingIntent(R.id.widget_root, hidePendingIntent(context, widgetId, isMedium))
+                if (step.textScale < fontScale) {
+                    for ((id, size) in if (isMedium) MEDIUM_TEXT else SMALL_TEXT) {
+                        views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * step.textScale)
+                    }
+                }
+                return views
             }
-            val previousDigits = snap.previousDigits
-            if (previousDigits != null) {
-                val startedAt = CallVerifyTimes.startsAt(entry.period, nowSec)
-                views.setViewVisibility(R.id.widget_previous, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_previous,
-                    texts.getString(R.string.call_verify_widget_until, clock(startedAt), code(snap.previousWords, previousDigits)),
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_previous, View.GONE)
-            }
-            // Tapping again hides immediately.
-            views.setOnClickPendingIntent(R.id.widget_root, hidePendingIntent(context, widgetId, isMedium))
 
-            manager.updateAppWidget(widgetId, views)
+            val (width, height) = sizeOf(context, manager, widgetId)
+            val step = CallVerifyFit.choose(CallVerifyFit.steps(fontScale), height) { heightOf(context, draw(it), width) }
+            manager.updateAppWidget(widgetId, draw(step))
             revealedWidgets.add(widgetId)
             registerScreenOffCleaner(context)
             scheduleTick(
@@ -280,6 +312,29 @@ object CallVerifyWidgets {
         } finally {
             for (s in secrets) s.wipe()
         }
+    }
+
+    /** The widget's width and height in pixels, zero where the launcher doesn't say. */
+    private fun sizeOf(context: Context, manager: AppWidgetManager, widgetId: Int): Pair<Int, Int> {
+        val options = manager.getAppWidgetOptions(widgetId)
+        val metrics = context.resources.displayMetrics
+        // The launcher gives both ways up in one: upright is the narrow and tall of them
+        val upright = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val width = if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+        val height = if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        fun px(option: String) = (options.getInt(option) * metrics.density).toInt()
+        val size = px(width) to px(height)
+        return if (size.first > 0) size else 0 to 0
+    }
+
+    /** The height [views] take at [width], in pixels. */
+    private fun heightOf(context: Context, views: RemoteViews, width: Int): Int {
+        val view = views.apply(context, FrameLayout(context))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return view.measuredHeight
     }
 
     private fun resolveEntries(
