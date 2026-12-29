@@ -81,7 +81,11 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
       context,
       icon: const Icon(Icons.refresh_rounded),
       title: context.t('safeCodes.rotate.title'),
-      body: Text(context.t(inSpace ? 'safeCodes.rotate.bodySpace' : 'safeCodes.rotate.bodyLocal', {'name': code.name})),
+      body: Text(
+        ref.read(hiddenPasswordsProvider).keysWaitFor(code)
+            ? context.t('safeCodes.rotate.bodyWaits', {'name': code.name, 'space': shownSpaceName(ref, code.spaceId!)})
+            : context.t(inSpace ? 'safeCodes.rotate.bodySpace' : 'safeCodes.rotate.bodyLocal', {'name': code.name}),
+      ),
       confirmLabel: context.t('safeCodes.rotate.confirm'),
       cancelLabel: context.t('safeCodes.cancel'),
     );

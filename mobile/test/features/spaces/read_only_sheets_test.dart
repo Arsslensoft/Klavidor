@@ -256,6 +256,8 @@ void main() {
     await tester.tap(find.text(t('safeCodes.rotate')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('syncs the new code'), findsNothing, reason: 'it waits like any change');
+    expect(find.textContaining('The others get the new code once'), findsOneWidget);
     await tester.tap(find.text(t('safeCodes.rotate.confirm')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

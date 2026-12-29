@@ -4740,6 +4740,7 @@
   "safeCodes.rotate": "Renouveler le secret",
   "safeCodes.rotate.title": "Renouveler le secret du code sûr ?",
   "safeCodes.rotate.bodySpace": "Remplace immédiatement le secret de « {name} » et synchronise le nouveau code aux membres restants de cet espace partagé. Les personnes retirées ne pourront plus vérifier.",
+  "safeCodes.rotate.bodyWaits": "Le secret de « {name} » est remplacé sur ce téléphone. Les autres reçoivent le nouveau code une fois les clés de {space} remplacées.",
   "safeCodes.rotate.bodyLocal": "Remplace immédiatement le secret de « {name} » sur ce téléphone. Les proches ayant scanné l’ancien QR devront scanner le nouveau en personne.",
   "safeCodes.rotate.confirm": "Renouveler",
   "safeCodes.rotate.done": "Secret renouvelé.",

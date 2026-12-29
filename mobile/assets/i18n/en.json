@@ -4740,6 +4740,7 @@
   "safeCodes.rotate": "Rotate secret",
   "safeCodes.rotate.title": "Rotate safe code secret?",
   "safeCodes.rotate.bodySpace": "This immediately replaces the secret for “{name}” and syncs the new code to remaining members of this shared space. Anyone removed can no longer verify.",
+  "safeCodes.rotate.bodyWaits": "This replaces the secret for “{name}” on this phone. The others get the new code once the keys of {space} are replaced.",
   "safeCodes.rotate.bodyLocal": "This immediately replaces the secret for “{name}” on this phone. Relatives who scanned the old QR code will need to scan the new one in person.",
   "safeCodes.rotate.confirm": "Rotate now",
   "safeCodes.rotate.done": "Secret rotated.",
