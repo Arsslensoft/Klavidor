@@ -675,6 +675,28 @@ void main() {
         expect(find.text(messages.t('space.confirm.failed', {'problem': 'network'})).hitTestable(), findsOneWidget);
       });
 
+      testWidgets('an address that can’t be one is not looked up', (tester) async {
+        final asked = <String>[];
+        await pumpScreen(
+          tester,
+          sheet(
+            alice,
+            lookup: (email) async {
+              asked.add(email);
+              throw const InviteLookupError(InviteLookupProblem.malformed);
+            },
+          ),
+          locale: locale,
+        );
+        await tester.pump(const Duration(seconds: 10));
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+        await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'cleo@example.cocleo@example.com');
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+
+        expect(asked, isEmpty);
+        expect(find.text(messages.t('space.invite.unknown')), findsOneWidget);
+      });
+
       testWidgets('"Not now" confirms nothing', (tester) async {
         final confirmed = <String>[];
         await pumpScreen(

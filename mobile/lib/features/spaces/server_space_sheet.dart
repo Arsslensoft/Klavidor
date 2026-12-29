@@ -694,11 +694,22 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     await _make(() => widget.actions!.grant(collection, grantee, permission));
   }
 
+  static final _address = RegExp(r'^[^@\s]+@[^@\s]+$');
+
   Future<void> _invite() async {
     final lookup = widget.lookupAccount;
     final actions = widget.actions;
     final email = _email.text.trim();
     if (lookup == null || actions == null || email.isEmpty) {
+      return;
+    }
+    // Nobody has it, and the server only answers that it couldn't be looked up
+    if (!_address.hasMatch(email)) {
+      setState(() {
+        _lookupFailed = true;
+        _lookupProblem = null;
+        _problem = null;
+      });
       return;
     }
     setState(() {
