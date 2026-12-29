@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0](https://github.com/Arsslensoft/Klavidor/compare/v0.3.0...v0.4.0) (2026-12-29)
+
+
+### Features
+
+* **security:** approve what AI agents ask for on the phone in flutter ([#107](https://github.com/Arsslensoft/Klavidor/issues/107)) ([e7fc305](https://github.com/Arsslensoft/Klavidor/commit/e7fc305560bd334f634c7c431f7164c20d291637))
+* **vault:** add safe codes for call verification, with widgets ([#108](https://github.com/Arsslensoft/Klavidor/issues/108)) ([e5135a3](https://github.com/Arsslensoft/Klavidor/commit/e5135a3cfc09303aaffd7322c6ffb7c8d147b016))
+
+
+### Bug Fixes
+
+* **vault:** make safe codes and shared spaces hold up in a full test ([#113](https://github.com/Arsslensoft/Klavidor/issues/113)) ([1d44012](https://github.com/Arsslensoft/Klavidor/commit/1d44012c31500558326af42c647d3f3cc4ce4034))
+
+
+### Documentation
+
+* **security:** add the threat model ([#112](https://github.com/Arsslensoft/Klavidor/issues/112)) ([453b93d](https://github.com/Arsslensoft/Klavidor/commit/453b93d354602124665d098bbe32bf81fdf0731b))
+
 ## [0.3.0](https://github.com/Arsslensoft/Klavidor/compare/v0.2.2...v0.3.0) (2026-12-27)
 
 

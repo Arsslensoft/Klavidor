@@ -1,0 +1,10 @@
+Codes sûrs : vérifiez que la personne qui appelle est bien celle qu’elle dit être.
+
+• Partagez un code sûr avec vos proches ou collègues, puis comparez les mots ou les chiffres pendant l’appel
+• Partagez-le par QR code en personne, ou dans un espace partagé
+• Changez son secret si quelqu’un a pu le voir
+• Affichez-le depuis un widget
+
+Aussi : espaces partagés, imports et remplacement des clés corrigés.
+
+Avec un serveur, il faut un Klavidor Server à jour.
