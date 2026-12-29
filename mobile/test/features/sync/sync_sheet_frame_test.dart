@@ -35,7 +35,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return (failed) => fails.value = failed;
+    return (bool failed) => fails.value = failed;
   }
 
   Finder shown() => find.byWidget(problem).hitTestable();
