@@ -59,10 +59,15 @@ void main() {
   late SpaceState chain;
   late List<String> calls;
 
+  var opened = 0;
+
   SpaceActions actionsFor(Person who) => SpaceActions(
     account: who.id,
     readChain: () async => chain,
-    openKeyring: (state) async => throw StateError('no key is opened in these tests'),
+    openKeyring: (state) async {
+      opened++;
+      throw StateError('no key is opened in these tests');
+    },
     append: (request) async {
       final signed = SignedChainEntry.fromJson((request['records']! as List<Object?>).single);
       chain = chain.apply(signed.entry);
@@ -134,6 +139,7 @@ void main() {
   setUp(() {
     chain = build().state;
     calls = [];
+    opened = 0;
   });
 
   MemberOffer offerOf(Person person) => (bundle: person.bundle, bundleSignature: person.bundleSignature);
@@ -184,6 +190,37 @@ void main() {
     await read(offerOf(theo.withNewKeys()));
 
     expect(tester.widget<FilledButton>(matches).onPressed, isNull);
+  });
+
+  testWidgets('shares the keys with a member who still waits for them, when an owner opens the space', (tester) async {
+    // Confirmed, and the app was closed before the keys followed
+    chain =
+        (ChainBuilder(space)
+              ..create(alice, collection: everyone)
+              ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
+              ..confirm(alice, bob))
+            .state;
+    await pumpScreen(tester, sheet(alice));
+    await tester.pumpAndSettle();
+    expect(opened, 1, reason: 'the keys are opened to be shared');
+  });
+
+  testWidgets('shares no keys when nobody waits, or while a restore waits for an answer', (tester) async {
+    final waiting = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
+      ..confirm(alice, bob);
+    chain = waiting.state;
+    await pumpScreen(tester, sheet(alice, returned: {bob.id}));
+    await tester.pumpAndSettle();
+    expect(opened, 0);
+
+    waiting.seal(alice, [const KeyRef.space(), KeyRef.collection(everyone)]);
+    chain = waiting.state;
+    await tester.pumpWidget(const SizedBox());
+    await pumpScreen(tester, sheet(alice));
+    await tester.pumpAndSettle();
+    expect(opened, 0);
   });
 
   testWidgets('offers signed changes only to an owner, not to a member', (tester) async {

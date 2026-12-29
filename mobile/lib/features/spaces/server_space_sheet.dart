@@ -307,6 +307,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (_confirmed) {
       unawaited(_readUnderOld());
+      unawaited(_shareWaitingKeys());
     }
     if (_waiting) {
       _asking = Timer.periodic(_askEvery, (_) => unawaited(_askConfirmed()));
@@ -337,6 +338,27 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       _asked = false;
     }
   }
+
+  /// Shares the space's keys with whoever still waits for them: a member confirmed by a phone that closed before the keys followed,
+  /// or by someone who didn't hold them. The next holder to open the space does it, as in the web vault; nothing is said when it
+  /// fails, as the one after tries again.
+  Future<void> _shareWaitingKeys() async {
+    final actions = widget.actions;
+    // A restore's question comes first, and records go to the home alone
+    if (actions == null || widget.homeDown != null || widget.returned.isNotEmpty || !_someoneWaits(_state)) return;
+    try {
+      final next = await actions.shareKeys();
+      if (!mounted || _someoneWaits(next)) return;
+      setState(() => _state = next);
+      widget.onChanged?.call(next);
+    } catch (_) {
+      // Tried again when the space is opened next
+    }
+  }
+
+  bool _someoneWaits(SpaceState state) =>
+      state.awaiting(const KeyRef.space()).isNotEmpty ||
+      state.collections.keys.any((id) => state.awaiting(KeyRef.collection(id)).isNotEmpty);
 
   /// Items a replacement that stopped left under an old key. A read that fails counts none: it is asked again next time.
   Future<void> _readUnderOld() async {
