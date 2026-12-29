@@ -111,6 +111,7 @@ class GroupRow extends StatelessWidget {
     this.labelled = false,
     this.selected = false,
     this.inset = 14,
+    this.stacked,
   });
 
   final Widget? icon;
@@ -164,13 +165,16 @@ class GroupRow extends StatelessWidget {
   /// fields above and under it.
   final double inset;
 
+  /// Whether what stands at the right goes under the texts; null leaves it to the text size ([rowStacks]).
+  final bool? stacked;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     final tappable = onTap != null && control == null;
     // From the phone's accessibility text sizes, what stands at the right would leave the texts a letter a line: it goes under them
-    final below = rowStacks(context);
+    final below = stacked ?? rowStacks(context);
     final shownValue = value == null
         ? null
         : DefaultTextStyle.merge(

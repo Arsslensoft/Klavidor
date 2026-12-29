@@ -53,22 +53,24 @@ void main() {
     }
   }
 
-  testWidgets('at 150% text the theme and the language get the whole row for their choices', (tester) async {
-    await open(tester);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-    await tester.pump(const Duration(milliseconds: 500));
-    await tapOn(tester, tab('nav.settings'));
-    for (final (label, choice) in [('settings.theme', 'settings.theme.dark'), ('app.settings.language', null)]) {
-      final row = find.widgetWithText(GroupRow, t(label));
-      await tester.scrollUntilVisible(row, 300, scrollable: find.byType(Scrollable).hitTestable().first);
-      await tester.pump(const Duration(seconds: 1));
-      final title = tester.getRect(find.descendant(of: row, matching: find.text(t(label))));
-      final control = tester.getRect(find.descendant(of: row, matching: find.byWidgetPredicate((w) => w is SegmentedControl)));
-      expect(control.top, greaterThanOrEqualTo(title.bottom), reason: label);
-      expect(control.width, greaterThan(210), reason: label);
-      if (choice != null) expect(find.descendant(of: row, matching: find.text(t(choice))), findsOneWidget);
-    }
-  });
+  for (final scale in [1.3, 1.5]) {
+    testWidgets('at ${(scale * 100).round()}% text the theme and the language get the whole row for their choices', (tester) async {
+      await open(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pump(const Duration(milliseconds: 500));
+      await tapOn(tester, tab('nav.settings'));
+      for (final (label, choice) in [('settings.theme', 'settings.theme.dark'), ('app.settings.language', null)]) {
+        final row = find.widgetWithText(GroupRow, t(label));
+        await tester.scrollUntilVisible(row, 300, scrollable: find.byType(Scrollable).hitTestable().first);
+        await tester.pump(const Duration(seconds: 1));
+        final title = tester.getRect(find.descendant(of: row, matching: find.text(t(label))));
+        final control = tester.getRect(find.descendant(of: row, matching: find.byWidgetPredicate((w) => w is SegmentedControl)));
+        expect(control.top, greaterThanOrEqualTo(title.bottom), reason: label);
+        expect(control.width, greaterThan(210), reason: label);
+        if (choice != null) expect(find.descendant(of: row, matching: find.text(t(choice))), findsOneWidget);
+      }
+    });
+  }
 
   for (final page in ['nav.vault', 'nav.codes', 'nav.generator', 'nav.settings']) {
     testWidgets('the $page page fits at 200% text', (tester) async {
