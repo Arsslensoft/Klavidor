@@ -36,6 +36,9 @@ the same line of vaults: a flaw in how they sealed one, which Klavidor still ope
 
 ## What is in scope
 
+What we defend against, from whom, and what is left out on purpose is written down in the
+[threat model](../THREAT-MODEL.md).
+
 - **The app**: the lock screen, the auto-lock and the wrong-password limit, how keys and secrets are
   kept in memory and on disk, the clipboard, screenshots and backups, AutoFill on Android and iOS,
   passkeys, deep links and the QR codes it reads.
