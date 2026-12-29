@@ -29,6 +29,15 @@ Future<void> _tapOn(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Answers the sharing of keys when the test says so.
+class _Shared extends Fake implements SpaceActions {
+  final answer = Completer<SpaceState>();
+  SpaceState? last;
+
+  @override
+  Future<SpaceState> shareKeys() async => last = await answer.future;
+}
+
 // The sheet of a server space (task 5.1) and the actions it offers (tasks 5.2 to 5.6): each member with their role and
 // state, the collections with their grants, the policies and keys, what each role is offered, the confirmation by the
 // fingerprint, removing, leaving and inviting. The chain is kept in memory and the sheet reads and appends to it.
@@ -90,11 +99,13 @@ void main() {
     Future<({int left, int held, bool reportStale})> Function(void Function(int, int) onBatch, Set<String> holdUnreadable)? replaceKeys,
     Future<int> Function(SpaceState state)? loadUnderOldKey,
     Set<String> returned = const {},
+    bool returnedKnown = true,
     Future<void> Function(String member)? keepReturned,
     Set<String> unchecked = const {},
     Map<String, String>? names,
     Set<String> declined = const {},
     SpaceActions? actions,
+    ValueChanged<SpaceState>? onChanged,
     Future<SpaceState> Function()? reloadState,
     VoidCallback? onConfirmed,
     Future<bool?> Function()? signedOnly,
@@ -109,6 +120,7 @@ void main() {
       sign: (entry) async => SignedChainEntry(entry, fakeSignature(who.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
       reloadState: reloadState ?? () async => chain,
       onConfirmed: onConfirmed,
+      onChanged: onChanged,
       now: () => 2000,
       actions: actions ?? (withActions ? actionsFor(who) : null),
       copyOpen: copyOpen,
@@ -120,6 +132,7 @@ void main() {
       replaceKeys: replaceKeys,
       loadUnderOldKey: loadUnderOldKey,
       returned: returned,
+      returnedKnown: returnedKnown,
       keepReturned: keepReturned,
       unchecked: unchecked,
       signedOnly: signedOnly,
@@ -203,6 +216,44 @@ void main() {
     await pumpScreen(tester, sheet(alice));
     await tester.pumpAndSettle();
     expect(opened, 1, reason: 'the keys are opened to be shared');
+  });
+
+  testWidgets('shows the keys as shared once they are, and never an older chain', (tester) async {
+    final builder = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
+      ..confirm(alice, bob);
+    final before = chain = builder.state;
+    final shared = _Shared();
+    SpaceState? told;
+    await pumpScreen(tester, sheet(alice, actions: shared, onChanged: (state) => told = state));
+    await tester.pumpAndSettle();
+    builder.seal(alice, [const KeyRef.space(), KeyRef.collection(everyone)]);
+    shared.answer.complete(builder.state);
+    await tester.pumpAndSettle();
+    expect(told, same(shared.last));
+
+    final late = _Shared();
+    chain = builder.state;
+    told = null;
+    await tester.pumpWidget(const SizedBox());
+    chain = before;
+    await pumpScreen(tester, sheet(alice, actions: late, onChanged: (state) => told = state));
+    late.answer.complete((ChainBuilder(space)..create(alice, collection: everyone)).state);
+    await tester.pumpAndSettle();
+    expect(told, isNull);
+  });
+
+  testWidgets('shares no keys while it is not known whether a restore brought someone back', (tester) async {
+    chain =
+        (ChainBuilder(space)
+              ..create(alice, collection: everyone)
+              ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
+              ..confirm(alice, bob))
+            .state;
+    await pumpScreen(tester, sheet(alice, returnedKnown: false));
+    await tester.pumpAndSettle();
+    expect(opened, 0);
   });
 
   testWidgets('shares no keys when nobody waits, or while a restore waits for an answer', (tester) async {

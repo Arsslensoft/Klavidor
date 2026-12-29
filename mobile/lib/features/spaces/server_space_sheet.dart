@@ -113,6 +113,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.openReport,
     this.copyOpen = false,
     this.returned = const {},
+    this.returnedKnown = true,
     this.keepReturned,
     this.unchecked = const {},
     this.signedOnly,
@@ -239,6 +240,10 @@ class ServerSpaceSheet extends StatefulWidget {
   /// The members a restore of the server brought back after they had been removed: nothing is written until each is
   /// removed again or kept with [keepReturned].
   final Set<String> returned;
+
+  /// Whether [returned] could be read. When it couldn't, a member may be back without anyone having been asked, and the sheet does
+  /// nothing for them by itself.
+  final bool returnedKnown;
   final Future<void> Function(String member)? keepReturned;
 
   /// Those of [returned] the restore could not be told of whether they had been removed.
@@ -345,10 +350,12 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   Future<void> _shareWaitingKeys() async {
     final actions = widget.actions;
     // A restore's question comes first, and records go to the home alone
-    if (actions == null || widget.homeDown != null || widget.returned.isNotEmpty || !_someoneWaits(_state)) return;
+    if (actions == null || widget.homeDown != null || !widget.returnedKnown || widget.returned.isNotEmpty) return;
+    if (!_someoneWaits(_state)) return;
     try {
       final next = await actions.shareKeys();
-      if (!mounted || _someoneWaits(next)) return;
+      // Something done here meanwhile may already show a later chain than the one the sharing ended with
+      if (!mounted || next.nextSeq <= _state.nextSeq) return;
       setState(() => _state = next);
       widget.onChanged?.call(next);
     } catch (_) {
