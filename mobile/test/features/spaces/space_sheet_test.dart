@@ -29,6 +29,16 @@ Future<void> _tapOn(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Shares the keys as the test says.
+class _Shares extends Fake implements SpaceActions {
+  _Shares(this.share);
+
+  final Future<SpaceState> Function() share;
+
+  @override
+  Future<SpaceState> shareKeys() => share();
+}
+
 /// Answers the sharing of keys when the test says so.
 class _Shared extends Fake implements SpaceActions {
   final answer = Completer<SpaceState>();
@@ -615,6 +625,54 @@ void main() {
 
         expect(confirmed, [theo.id]);
         expect(find.text('Example Co'), findsOneWidget, reason: 'back on the space');
+      });
+
+      testWidgets('a confirmation the server took goes back to the space, and the keys that didn’t follow go out', (tester) async {
+        final shared = <String>[];
+        final before = chain;
+        final kit = build()..confirm(alice, theo);
+        await pumpScreen(
+          tester,
+          sheet(
+            alice,
+            actions: _Shares(() async {
+              shared.add('keys');
+              return chain;
+            }),
+            // The connection went between the confirmation and the keys
+            confirmMember: (member, offer) async {
+              chain = kit.state;
+              throw const KmError(KmProblem.network);
+            },
+          ),
+          locale: locale,
+        );
+        await tester.pump(const Duration(seconds: 10));
+        expect(before.member(theo.id)!.isConfirmed, isFalse);
+        shared.clear();
+
+        await _tapOn(tester, find.byKey(actionKey('member-confirm', theo.id)));
+        await typeAskedGroups(tester);
+        await _tapOn(tester, find.byKey(const ValueKey('space-confirm-matches')));
+
+        expect(find.text('Example Co'), findsOneWidget, reason: 'back on the space');
+        expect(find.text(messages.t('space.confirm.failed', {'problem': 'network'})), findsNothing);
+        expect(find.byKey(actionKey('member-confirm', theo.id)), findsNothing);
+        expect(shared, ['keys']);
+      });
+
+      testWidgets('one the server never got says so on the same page', (tester) async {
+        await pumpScreen(
+          tester,
+          sheet(alice, confirmMember: (member, offer) async => throw const KmError(KmProblem.network)),
+          locale: locale,
+        );
+        await tester.pump(const Duration(seconds: 10));
+        await _tapOn(tester, find.byKey(actionKey('member-confirm', theo.id)));
+        await typeAskedGroups(tester);
+        await _tapOn(tester, find.byKey(const ValueKey('space-confirm-matches')));
+
+        expect(find.text(messages.t('space.confirm.failed', {'problem': 'network'})).hitTestable(), findsOneWidget);
       });
 
       testWidgets('"Not now" confirms nothing', (tester) async {

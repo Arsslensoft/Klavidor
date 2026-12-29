@@ -807,7 +807,14 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (await _make(() => confirm(member, compared))) {
       _back();
+      return;
     }
+    // The server may have taken the confirmation, and the connection gone before the keys followed
+    await _refresh();
+    if (!mounted || !(_state.member(member)?.isConfirmed ?? false)) return;
+    setState(() => _problem = null);
+    _back();
+    await _shareWaitingKeys();
   }
 
   Future<void> _scanTarget() async {
