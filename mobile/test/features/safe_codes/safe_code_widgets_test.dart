@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/export/space_export.dart';
+import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/safe_codes/safe_code_edit_sheet.dart';
 import 'package:kemlock/features/safe_codes/safe_code_otp.dart';
 import 'package:kemlock/features/safe_codes/safe_code_sheet.dart';
@@ -72,6 +74,43 @@ void main() {
       expect(expected.previousDigits, isNull);
       expect(find.text(expected.formattedDigits), findsOneWidget);
       expect(find.textContaining('Just changed'), findsNothing);
+
+      Navigator.of(context).pop();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('keeps the mode and the countdown apart, and the words on one line, at a larger text size', (tester) async {
+      tester.view.physicalSize = const Size(360, 1600);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final app = TestApp(now: () => DateTime.fromMillisecondsSinceEpoch(361 * 1000, isUtc: true));
+      final session = await app.createVault('pw');
+      final code = _code(period: 30);
+      await app.vaultStore.saveSafeCodes([code], session);
+      await app.pump(
+        tester,
+        overrides: [
+          wordListProvider.overrideWith((ref) async => ['unquestionable', 'straightforward', 'extraordinarily', 'embarrassment']),
+        ],
+      );
+      await app.unlock(tester, 'pw');
+
+      final context = tester.element(find.byType(Navigator).first);
+      unawaited(showSafeCodeSheet(context, code));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final mode = tester.getRect(find.text(t('safeCodes.mode.compat')));
+      final renews = tester.getRect(find.textContaining(RegExp('^${t('safeCodes.renewsIn', {'time': ''}).trim()}')));
+      expect(mode.right + 8 <= renews.left || mode.bottom <= renews.top, isTrue, reason: '$mode $renews');
+      final words = safeCodeSnapshotAt(code, 361, const ['unquestionable', 'straightforward', 'extraordinarily', 'embarrassment']);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(words.formattedWords!), matching: find.byType(RichText)),
+      );
+      expect(paragraph.size.height, lessThan(paragraph.text.style!.fontSize! * 1.3 * 2));
 
       Navigator.of(context).pop();
       await tester.pumpAndSettle();
