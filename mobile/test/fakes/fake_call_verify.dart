@@ -21,6 +21,9 @@ class FakeCallVerify implements CallVerifyPlatform {
 
   final List<String> calls = [];
 
+  /// The language last given to the native side.
+  String? language;
+
   /// How many of the next writes the platform side refuses.
   int failingWrites = 0;
   final _incoming = StreamController<String>.broadcast();
@@ -37,6 +40,11 @@ class FakeCallVerify implements CallVerifyPlatform {
     activeVaultId: activeVaultId,
     instantReveal: activeInstantReveal,
   );
+
+  @override
+  Future<void> setLanguage(String code) async {
+    language = code;
+  }
 
   @override
   Future<bool> write({

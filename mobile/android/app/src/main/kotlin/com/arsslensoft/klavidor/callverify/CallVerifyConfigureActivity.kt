@@ -1,6 +1,7 @@
 package com.arsslensoft.klavidor.callverify
 
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -25,6 +26,10 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var isMedium = false
     private val selected = LinkedHashSet<String>()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(CallVerifyLanguage.localized(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

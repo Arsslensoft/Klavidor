@@ -62,6 +62,16 @@ void main() {
     expect(((app.callVerify.activeIndex!['entries']! as List).first as Json).containsKey('key'), isFalse);
   });
 
+  testWidgets('tells the widgets the language chosen in the app, without waiting for an unlock', (tester) async {
+    await setUpApp(tester);
+    expect(app.callVerify.language, 'en');
+
+    app.store.setItem(keyLocale, 'fr');
+    await tester.pumpAndSettle();
+    expect(app.callVerify.language, 'fr');
+    expect(app.callVerify.calls, isEmpty, reason: 'the copy of the Safe Codes is not written for it');
+  });
+
   testWidgets('short-circuits on unrelated vault edits and updates on Safe Code changes', (tester) async {
     await setUpApp(tester);
     await app.unlock(tester, 'pw');

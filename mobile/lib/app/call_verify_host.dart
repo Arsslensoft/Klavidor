@@ -10,6 +10,7 @@ import '../features/export/space_export.dart';
 import '../features/safe_codes/call_verify_copy.dart';
 import '../features/settings/prefs.dart';
 import '../features/spaces/hidden_passwords.dart';
+import '../i18n/messages.dart';
 import '../models/safe_code.dart';
 import '../platform/call_verify.dart';
 import '../vault/vault_controller.dart';
@@ -23,6 +24,7 @@ const callVerifyRetryDelay = Duration(seconds: 5);
 /// Mounted at the root app scope (above [ShellRoute]) so it survives vault lock:
 /// - Always drains persistent pending removal markers ([keyPendingCallVerifyRemovals])
 ///   even while locked or on cold start.
+/// - Passes the app's language on as it changes, locked or not.
 /// - Writes only while a non-hidden vault is unlocked and opted in (`prefs.callVerify`).
 /// - Strictly excludes hidden vaults and Safe Codes in Shared Spaces whose
 ///   policy forbids export, hides secrets, or is unverified (fail-closed).
@@ -56,6 +58,9 @@ class _CallVerifyHostState extends ConsumerState<CallVerifyHost> {
     ref.listenManual(prefsProvider, (_, _) => _schedule());
     ref.listenManual(hiddenPasswordsProvider, (_, _) => _schedule());
     ref.listenManual(spaceExportRuleProvider, (_, _) => _schedule());
+    ref.listenManual(localeProvider, (_, locale) {
+      unawaited(ref.read(callVerifyPlatformProvider).setLanguage(locale.name));
+    }, fireImmediately: true);
   }
 
   @override

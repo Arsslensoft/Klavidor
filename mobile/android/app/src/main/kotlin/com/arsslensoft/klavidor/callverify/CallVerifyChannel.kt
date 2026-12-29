@@ -50,6 +50,14 @@ class CallVerifyChannel(
                     main.post { result.success(payload) }
                 }
             }
+            "setLanguage" -> {
+                val language = call.argument<String>("language")
+                ioExecutor.execute {
+                    val changed = CallVerifyLanguage.write(CallVerifyLanguage.file(appContext), language)
+                    if (changed) CallVerifyWidgets.refreshAll(appContext)
+                    main.post { result.success(null) }
+                }
+            }
             "write" -> {
                 val copy = call.argument<String>("copy")
                 val index = call.argument<String>("index")

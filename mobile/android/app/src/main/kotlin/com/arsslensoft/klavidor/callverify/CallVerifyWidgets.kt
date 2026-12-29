@@ -109,11 +109,13 @@ object CallVerifyWidgets {
         unregisterScreenOffCleanerIfIdle(context)
         val index = CallVerifyStore.readIndex(context)
         val config = CallVerifyStore.readWidgetConfig(context, widgetId)
+        // Every text of the widget is set from here: what the layout says by itself is in the phone's language
+        val texts = CallVerifyLanguage.localized(context)
         val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
 
         if (index == null || index.entries.isEmpty()) {
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.call_verify_widget_title))
-            views.setTextViewText(R.id.widget_status, context.getString(R.string.call_verify_widget_setup_hint))
+            views.setTextViewText(R.id.widget_title, texts.getString(R.string.call_verify_widget_title))
+            views.setTextViewText(R.id.widget_status, texts.getString(R.string.call_verify_widget_setup_hint))
             views.setViewVisibility(R.id.widget_code_container, View.GONE)
             views.setViewVisibility(R.id.widget_multi_container, View.GONE)
             views.setViewVisibility(R.id.widget_status, View.VISIBLE)
@@ -137,7 +139,7 @@ object CallVerifyWidgets {
 
         views.setViewVisibility(R.id.widget_code_container, View.GONE)
         if (showMulti) {
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.call_verify_widget_title))
+            views.setTextViewText(R.id.widget_title, texts.getString(R.string.call_verify_widget_title))
             views.setViewVisibility(R.id.widget_status, View.GONE)
             views.setViewVisibility(R.id.widget_multi_container, View.VISIBLE)
             val rowIds = listOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3)
@@ -145,7 +147,7 @@ object CallVerifyWidgets {
                 if (i < resolved.size) {
                     val entry = resolved[i]
                     views.setViewVisibility(rowIds[i], View.VISIBLE)
-                    views.setTextViewText(rowIds[i], context.getString(R.string.call_verify_widget_verify_row, entry.name))
+                    views.setTextViewText(rowIds[i], texts.getString(R.string.call_verify_widget_verify_row, entry.name))
                     views.setOnClickPendingIntent(
                         rowIds[i],
                         tapPendingIntent(context, widgetId, slot = i, codeId = entry.id, isMedium = isMedium, instantReveal = useInstant),
@@ -159,7 +161,7 @@ object CallVerifyWidgets {
             views.setTextViewText(R.id.widget_title, primary.name)
             views.setViewVisibility(R.id.widget_multi_container, View.GONE)
             views.setViewVisibility(R.id.widget_status, View.VISIBLE)
-            views.setTextViewText(R.id.widget_status, context.getString(R.string.call_verify_widget_tap_to_verify))
+            views.setTextViewText(R.id.widget_status, texts.getString(R.string.call_verify_widget_tap_to_verify))
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 tapPendingIntent(context, widgetId, slot = 0, codeId = primary.id, isMedium = isMedium, instantReveal = useInstant),
@@ -205,6 +207,7 @@ object CallVerifyWidgets {
         }
         try {
             val entry = secrets.firstOrNull { it.id == codeId } ?: secrets.first()
+            val texts = CallVerifyLanguage.localized(context)
             val wordlist = SafeCodeOtp.loadWordlist(context)
             val now = System.currentTimeMillis()
             val nowSec = now / 1000L
@@ -213,7 +216,7 @@ object CallVerifyWidgets {
             val endsAt = CallVerifyTimes.startsAt(entry.period, nowSec, 1)
             fun clock(epochSec: Long): String {
                 val pattern = CallVerifyTimes.clockPattern(epochSec, DateFormat.is24HourFormat(context))
-                return SimpleDateFormat(pattern, context.resources.configuration.locales[0]).format(Date(epochSec * 1000L))
+                return SimpleDateFormat(pattern, texts.resources.configuration.locales[0]).format(Date(epochSec * 1000L))
             }
             // Stacked on the small widget, on one line on the wide one
             fun code(words: String?, digits: String): String = when {
@@ -238,7 +241,7 @@ object CallVerifyWidgets {
             views.setChronometer(
                 R.id.widget_timer,
                 SystemClock.elapsedRealtime() + (endsAt * 1000L - now),
-                context.getString(R.string.call_verify_until_countdown, clock(endsAt)),
+                texts.getString(R.string.call_verify_until_countdown, clock(endsAt)),
                 true,
             )
             if (CallVerifyTimes.showNext(entry.period, nowSec, leftMs)) {
@@ -247,7 +250,7 @@ object CallVerifyWidgets {
                 views.setViewVisibility(R.id.widget_next, View.VISIBLE)
                 views.setTextViewText(
                     R.id.widget_next,
-                    context.getString(R.string.call_verify_widget_from, clock(endsAt), code(words?.let(SafeCodeOtp::formatWords), digits)),
+                    texts.getString(R.string.call_verify_widget_from, clock(endsAt), code(words?.let(SafeCodeOtp::formatWords), digits)),
                 )
             } else {
                 views.setViewVisibility(R.id.widget_next, View.GONE)
@@ -258,7 +261,7 @@ object CallVerifyWidgets {
                 views.setViewVisibility(R.id.widget_previous, View.VISIBLE)
                 views.setTextViewText(
                     R.id.widget_previous,
-                    context.getString(R.string.call_verify_widget_until, clock(startedAt), code(snap.previousWords, previousDigits)),
+                    texts.getString(R.string.call_verify_widget_until, clock(startedAt), code(snap.previousWords, previousDigits)),
                 )
             } else {
                 views.setViewVisibility(R.id.widget_previous, View.GONE)
