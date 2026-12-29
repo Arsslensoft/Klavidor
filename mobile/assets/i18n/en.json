@@ -4762,7 +4762,7 @@
   "callVerify.instant.hint": "Tap the widget to show the code in place for 60s without an extra biometric prompt (helpful for older relatives)",
   "callVerify.securityBiometric": "Biometric reveal sheet: tapping a widget asks for biometrics or device lock before decrypting your Safe Codes.",
   "callVerify.securityBiometric.ios": "Tapping a widget opens Klavidor, and you unlock your vault to see your Safe Codes.",
-  "callVerify.securityInstant": "Instant reveal is on: anyone holding your already-unlocked phone can tap the widget to see your family verification code (never your passwords or 2FA codes), Home Screen widgets cannot block screenshots/recordings and temporary codes pass through the OS widget renderer. Rotate the secret anytime if a phone is lost.",
+  "callVerify.securityInstant": "Instant reveal is on: anyone holding your already-unlocked phone can tap the widget to see your family verification code, and near its end the next one too (never your passwords or 2FA codes), Home Screen widgets cannot block screenshots/recordings and temporary codes pass through the OS widget renderer. Rotate the secret anytime if a phone is lost.",
   "callVerify.howToAdd": "How to add",
   "callVerify.howToAdd.ios": "Long-press your Home Screen or Lock Screen to add the Klavidor Safe Code widget, or swipe down Control Center to add the Verify Call control (also assignable to the Action Button).",
   "callVerify.howToAdd.android": "Long-press your Home Screen to add the Klavidor Safe Code widget (Small or Medium), or pull down Quick Settings and tap Edit to add the Verify Call tile."
