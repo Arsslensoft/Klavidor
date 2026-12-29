@@ -26,4 +26,7 @@
     <string name="call_verify_layout_large">Extra-large card (1 code)</string>
     <string name="call_verify_layout_multi">Multiple codes (up to 3)</string>
     <string name="call_verify_configure_save">Save widget</string>
+    <string name="call_verify_preview_name">Family (example)</string>
+    <string name="call_verify_preview_words">apple · river</string>
+    <string name="call_verify_preview_digits" translatable="false">123 456</string>
 </resources>

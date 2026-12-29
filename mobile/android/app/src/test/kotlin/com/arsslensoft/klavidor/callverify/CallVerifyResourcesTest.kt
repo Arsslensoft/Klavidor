@@ -48,4 +48,17 @@ class CallVerifyResourcesTest {
         assertTrue("@color/call_verify_primary" in reveal)
         assertTrue("@drawable/call_verify_button_outline" in reveal)
     }
+
+    @Test
+    fun theWidgetPickerShowsAnExampleOfEachWidget() {
+        for (size in listOf("small", "medium")) {
+            val info = text("res/xml/call_verify_widget_${size}_info.xml")
+            assertTrue(size, "android:previewLayout=\"@layout/widget_call_verify_${size}_preview\"" in info)
+            val preview = text("res/layout/widget_call_verify_${size}_preview.xml")
+            assertTrue(size, "@string/call_verify_preview_name" in preview)
+            // Only views a RemoteViews may hold, or the picker shows nothing
+            val views = Regex("<([A-Z][A-Za-z]+)").findAll(preview).map { it.groupValues[1] }.toSet()
+            assertEquals(size, setOf("LinearLayout", "TextView"), views)
+        }
+    }
 }

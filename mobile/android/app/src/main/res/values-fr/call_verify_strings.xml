@@ -26,4 +26,6 @@
     <string name="call_verify_layout_large">Grande carte lisible (1 code)</string>
     <string name="call_verify_layout_multi">Plusieurs codes (jusqu’à 3)</string>
     <string name="call_verify_configure_save">Enregistrer le widget</string>
+    <string name="call_verify_preview_name">Famille (exemple)</string>
+    <string name="call_verify_preview_words">pomme · rivière</string>
 </resources>
