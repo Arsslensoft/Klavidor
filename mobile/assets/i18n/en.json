@@ -3263,6 +3263,8 @@
   "kemlock.rotate.afterPassword": "A new password doesn’t help against someone who already has a copy of your vault or of the server. If that may have happened, also replace your vault key.",
   "kemlock.rotate.proof.title": "Confirm it’s you",
   "kemlock.rotate.proof.mailFailed": "The code couldn’t be sent. Try again.",
+  "kemlock.rotate.proof.install": "This confirms the change to a new vault key. Once it is made, a second confirmation deletes the old key from the server.",
+  "kemlock.rotate.proof.previousKeys": "Your vault key is replaced. One last confirmation, with a new code, deletes the old key from the server.",
   "kemlock.rotate.phase.plan": "Reading what your account holds",
   "kemlock.rotate.phase.items": "Encrypting items again: {done} of {total}",
   "kemlock.rotate.phase.sends": "Encrypting Sends again: {done} of {total}",

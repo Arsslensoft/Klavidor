@@ -735,14 +735,14 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
   }
 
   KmRotationPrompts _prompts(KmConnection connection, KmProfile profile) => KmRotationPrompts(
-    proof: (use) => _asPerson(() => _askProof(connection, profile)),
+    proof: (use) => _asPerson(() => _askProof(use, connection, profile)),
     confirmSaved: (save) => _asPerson(() => _confirmSaved(save, profile)),
     passkeyPrf: (passkey, input) => _asPerson(() => _passkeyOutput(connection, passkey, input)),
     deviceCopy: (rootKey, accountId, keyVersion) => _deviceCopy(connection, rootKey, accountId, keyVersion),
     proofRefused: (use) => _proofRefused = true,
   );
 
-  Future<KmFreshProof?> _askProof(KmConnection connection, KmProfile profile) async {
+  Future<KmFreshProof?> _askProof(KmRotationProofUse use, KmConnection connection, KmProfile profile) async {
     if (!mounted) return null;
     final refused = _proofRefused;
     _proofRefused = false;
@@ -750,6 +750,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       context,
       label: context.t('kemlock.rotate.proof.title'),
       builder: (_) => _ProofStep(
+        use: use,
         refused: refused,
         twoStep: profile.twoStep,
         canMail: profile.mail,
@@ -1315,7 +1316,10 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
 /// The proof of a change for an account with a second step, or with no password: a code, or a passkey or security key.
 class _ProofStep extends StatefulWidget {
-  const _ProofStep({required this.refused, required this.twoStep, required this.canMail, required this.mail});
+  const _ProofStep({required this.use, required this.refused, required this.twoStep, required this.canMail, required this.mail});
+
+  /// What the proof is for. The change asks for two, and without a word on it the second looks like a refusal of the first.
+  final KmRotationProofUse use;
 
   /// The server didn't take what was given just before.
   final bool refused;
@@ -1373,6 +1377,12 @@ class _ProofStepState extends State<_ProofStep> {
         ),
       ],
       children: [
+        SheetText(
+          context.t(switch (widget.use) {
+            KmRotationProofUse.install => 'kemlock.rotate.proof.install',
+            KmRotationProofUse.previousKeys => 'kemlock.rotate.proof.previousKeys',
+          }),
+        ),
         if (widget.refused) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.rotate.problem.proofRefused'))),
         if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.rotate.proof.mailFailed'))),
         FreshProofFields(

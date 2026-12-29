@@ -3263,6 +3263,8 @@
   "kemlock.rotate.afterPassword": "Un nouveau mot de passe ne protège pas contre quelqu’un qui a déjà une copie de votre coffre ou du serveur. Si c’est possible, remplacez aussi la clé du coffre.",
   "kemlock.rotate.proof.title": "Confirmez que c’est vous",
   "kemlock.rotate.proof.mailFailed": "Le code n’a pas pu être envoyé. Réessayez.",
+  "kemlock.rotate.proof.install": "Ceci confirme le passage à une nouvelle clé de coffre. Une fois qu’il est fait, une deuxième confirmation supprime l’ancienne clé du serveur.",
+  "kemlock.rotate.proof.previousKeys": "Votre clé de coffre est remplacée. Une dernière confirmation, avec un nouveau code, supprime l’ancienne clé du serveur.",
   "kemlock.rotate.phase.plan": "Lecture du contenu de votre compte",
   "kemlock.rotate.phase.items": "Rechiffrement des éléments : {done} sur {total}",
   "kemlock.rotate.phase.sends": "Rechiffrement des envois : {done} sur {total}",
