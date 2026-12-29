@@ -545,7 +545,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 ],
                 const SizedBox(height: 18),
                 // Taken home, the form must no longer name the space, or saving would put the item back there
-                SpaceGoneNotice(
+                ItemSpaceNotice(
                   entry: key,
                   moved: () => setState(() {
                     _spaceId = null;

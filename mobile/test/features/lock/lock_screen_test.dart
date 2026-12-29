@@ -801,6 +801,18 @@ void main() {
       expect(passwordField(), findsNothing);
     });
 
+    testWidgets('a phone on its side shows how to unlock without scrolling', (tester) async {
+      final phone = await withBiometric(tester);
+      await open(tester, phone);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(915, 411);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VaultDial), findsNothing);
+      expect(tester.getBottomLeft(quickButton()).dy, lessThan(411));
+      expect(tester.getBottomLeft(find.text(t('unlock.usePassword'))).dy, lessThan(411));
+    });
+
     testWidgets('unlocks with biometrics, through the hardware key', (tester) async {
       final phone = await withBiometric(tester);
       await open(tester, phone);

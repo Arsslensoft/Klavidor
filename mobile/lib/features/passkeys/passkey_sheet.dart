@@ -272,7 +272,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 const SizedBox(height: 14),
                 if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 // Taken home, the form must no longer name the space, or saving would put the item back there
-                SpaceGoneNotice(
+                ItemSpaceNotice(
                   entry: passkey,
                   moved: () => setState(() {
                     _spaceId = null;

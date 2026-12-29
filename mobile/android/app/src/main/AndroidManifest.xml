@@ -279,7 +279,7 @@
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
-            android:theme="@style/Theme.AppCompat.DayNight">
+            android:theme="@style/CallVerifyConfigureTheme">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

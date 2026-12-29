@@ -438,10 +438,11 @@ class SettingsPage extends ConsumerWidget {
           children: [
             GroupRow(
               first: true,
+              stacked: _choicesStack(context),
               icon: const Icon(Icons.dark_mode_outlined),
               primary: context.t('settings.theme'),
               control: SizedBox(
-                width: rowStacks(context) ? double.infinity : 196,
+                width: _choicesStack(context) ? double.infinity : 196,
                 child: SegmentedControl<ThemeChoice>(
                   size: SegmentSize.small,
                   semanticLabel: context.t('settings.theme'),
@@ -455,10 +456,11 @@ class SettingsPage extends ConsumerWidget {
               ),
             ),
             GroupRow(
+              stacked: _choicesStack(context),
               icon: const Icon(Icons.translate_rounded),
               primary: context.t('app.settings.language'),
               control: SizedBox(
-                width: rowStacks(context) ? double.infinity : 196,
+                width: _choicesStack(context) ? double.infinity : 196,
                 child: SegmentedControl<AppLocale>(
                   size: SegmentSize.small,
                   semanticLabel: context.t('app.settings.language'),
@@ -943,6 +945,10 @@ class _UnlockEraseConfirmation extends StatelessWidget {
     ],
   );
 }
+
+/// Whether the theme and the language take the whole row for their choices. Sooner than other rows ([rowStacks]): from 130 % text a
+/// third of the usual width cuts "Système".
+bool _choicesStack(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 11.5;
 
 /// "Lock vault now": a wide soft red button under the groups.
 class _LockButton extends StatelessWidget {

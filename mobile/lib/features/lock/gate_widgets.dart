@@ -8,7 +8,7 @@ import '../../ui/ui.dart';
 /// the notch and 28 above the home bar. It is at least as tall as the
 /// screen, so an [Expanded] in [child] pushes what follows it to the
 /// bottom, and it scrolls when the keyboard or a large text size leaves too
-/// little room.
+/// little room. A phone on its side ([isShort]) gets less room at the top and bottom.
 class GateLayout extends StatelessWidget {
   const GateLayout({super.key, required this.maxWidth, required this.child});
 
@@ -18,9 +18,13 @@ class GateLayout extends StatelessWidget {
   /// must not hold a [LayoutBuilder] that isn't inside a box of fixed size.
   final Widget child;
 
+  /// Whether the screen is as low as a phone's on its side, where a picture leaves no room for the button under it.
+  static bool isShort(BuildContext context) => MediaQuery.sizeOf(context).height < 480;
+
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
+    final short = isShort(context);
     return LayoutBuilder(
       builder: (context, constraints) => StatusBarScrim(
         child: SingleChildScrollView(
@@ -29,7 +33,10 @@ class GateLayout extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth, minHeight: constraints.maxHeight),
               child: IntrinsicHeight(
-                child: Padding(padding: EdgeInsets.fromLTRB(24, safe.top + 48, 24, safe.bottom + 28), child: child),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(24, safe.top + (short ? 12 : 48), 24, safe.bottom + (short ? 8 : 28)),
+                  child: child,
+                ),
               ),
             ),
           ),

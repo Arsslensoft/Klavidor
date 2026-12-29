@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's dark scheme (lib/ui/theme/tokens.dart). -->
+<resources>
+    <color name="call_verify_ground">#0A0B0D</color>
+    <color name="call_verify_paper">#131417</color>
+    <color name="call_verify_text">#F3F4F6</color>
+    <color name="call_verify_text_secondary">#9BA0A8</color>
+    <color name="call_verify_primary">#5AA9FF</color>
+    <color name="call_verify_on_primary">#051220</color>
+    <color name="call_verify_accent_text">#7DBBFF</color>
+    <color name="call_verify_accent_soft">#245AA9FF</color>
+    <color name="call_verify_accent_line">#735AA9FF</color>
+    <color name="call_verify_line">#1FFFFFFF</color>
+    <color name="call_verify_scrim">#B3000000</color>
+    <color name="call_verify_ripple">#33FFFFFF</color>
+    <bool name="call_verify_light_bars">false</bool>
+</resources>

@@ -703,6 +703,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// The members a restore brought back, and those of them it could not be told of whether they had been removed.
   var _returned = const <String>{};
+  var _returnedKnown = false;
   var _unchecked = const <String>{};
 
   /// Whether the chain records another key for this account than the one this phone holds, so it is not the space it seems.
@@ -772,11 +773,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       // Only an admin is told; for anyone else, or when the server can't say, nothing is offered
       var members = const SpaceMembers();
       var returned = const <String>{};
+      var returnedKnown = false;
       var unchecked = const <String>{};
       if (first == null) {
         try {
           returned = await source.returnedMembers(space, state);
           unchecked = await source.uncheckedMembers(space, state);
+          returnedKnown = true;
         } catch (_) {
           // What was read stays held; one that couldn't be told apart reads as removed before
         }
@@ -818,6 +821,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _restored = restored;
           _vouched = first?.kind == ContactKind.creator || first?.kind == ContactKind.vouched;
           _returned = returned;
+          _returnedKnown = returnedKnown;
           _unchecked = unchecked;
           _state = state;
           _own = own;
@@ -1147,6 +1151,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       ownBundle: _own,
       compared: _compared,
       returned: _returned,
+      returnedKnown: _returnedKnown,
       unchecked: _unchecked,
       keepReturned: _keepReturned,
       matchingSeen: _matchingSeen,

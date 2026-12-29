@@ -100,6 +100,43 @@ class AppAlert extends StatelessWidget {
         ),
       ),
     );
-    return glows ? Glow(borderRadius: radius, period: const Duration(milliseconds: 3400), child: alert) : alert;
+    if (glows) return Glow(borderRadius: radius, period: const Duration(milliseconds: 3400), child: alert);
+    final reveals = severity == AlertSeverity.error && context.getInheritedWidgetOfExactType<RevealsErrors>() != null;
+    return reveals ? _Reveal(child: alert) : alert;
   }
+}
+
+/// Put in the scrolling part of a page whose error alerts scroll themselves into view as they come up. What failed was pressed
+/// somewhere on a long page, and an alert out of sight says nothing. Not for a list that builds its rows as they scroll by: a
+/// row coming back would pull the page to it.
+class RevealsErrors extends InheritedWidget {
+  const RevealsErrors({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(RevealsErrors oldWidget) => false;
+}
+
+class _Reveal extends StatefulWidget {
+  const _Reveal({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> {
+  @override
+  void initState() {
+    super.initState();
+    // A page that opens with the alert has not been laid out yet, and starts at its top
+    final page = context.findAncestorStateOfType<ScrollableState>()?.position;
+    if (page == null || !page.hasContentDimensions) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.findRenderObject()?.showOnScreen(duration: Durations.medium2, curve: Curves.easeOut);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

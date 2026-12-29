@@ -81,7 +81,11 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
       context,
       icon: const Icon(Icons.refresh_rounded),
       title: context.t('safeCodes.rotate.title'),
-      body: Text(context.t(inSpace ? 'safeCodes.rotate.bodySpace' : 'safeCodes.rotate.bodyLocal', {'name': code.name})),
+      body: Text(
+        ref.read(hiddenPasswordsProvider).keysWaitFor(code)
+            ? context.t('safeCodes.rotate.bodyWaits', {'name': code.name, 'space': shownSpaceName(ref, code.spaceId!)})
+            : context.t(inSpace ? 'safeCodes.rotate.bodySpace' : 'safeCodes.rotate.bodyLocal', {'name': code.name}),
+      ),
       confirmLabel: context.t('safeCodes.rotate.confirm'),
       cancelLabel: context.t('safeCodes.cancel'),
     );
@@ -89,7 +93,14 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
     final nextSecret = generateSafeCodeSecret();
     final ok = await ref.read(vaultControllerProvider.notifier).rotateSafeCode(code, nextSecret);
     if (!ok || !mounted) return;
-    ref.read(toastsProvider.notifier).show(context.t('safeCodes.rotate.done'));
+    final waits = ref.read(hiddenPasswordsProvider).keysWaitFor(code);
+    ref
+        .read(toastsProvider.notifier)
+        .show(
+          waits
+              ? context.t('safeCodes.rotate.doneWaits', {'name': shownSpaceName(ref, code.spaceId!)})
+              : context.t('safeCodes.rotate.done'),
+        );
     // For offline QR-shared codes, immediately open the new QR so relatives can re-scan.
     if (!inSpace) {
       final updated = ref.read(vaultControllerProvider).safeCodes.firstWhereOrNull((c) => c.id == _id);
@@ -185,7 +196,7 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
                 LinkedItemsSection(entry: code),
                 const SizedBox(height: 16),
                 SpaceLine(entry: code),
-                SpaceGoneNotice(entry: code),
+                ItemSpaceNotice(entry: code),
                 if (readOnly)
                   const SpaceReadOnlyNotice()
                 else ...[
@@ -316,10 +327,14 @@ class _LiveSafeCodeCardState extends ConsumerState<_LiveSafeCodeCard> {
               onTap: () => widget.onCopyWords(words),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Text(
-                  words,
-                  style: AppType.h2.copyWith(color: p.text, fontWeight: FontWeight.w700, letterSpacing: 0.4),
-                  textAlign: TextAlign.center,
+                // One line, smaller when it has to be: two lines would leave the dot hanging at the end of the first
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    words,
+                    style: AppType.h2.copyWith(color: p.text, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                    maxLines: 1,
+                  ),
                 ),
               ),
             ),
@@ -348,18 +363,23 @@ class _LiveSafeCodeCardState extends ConsumerState<_LiveSafeCodeCard> {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                context.t(code.isCompatibilityMode ? 'safeCodes.mode.compat' : 'safeCodes.mode.standard'),
-                style: AppType.caption.copyWith(color: p.textSecondary),
-              ),
-              Text(
-                context.t('safeCodes.renewsIn', {'time': formatRemainingTime(snapshot.secondsRemaining, period: code.period)}),
-                style: mono.copyWith(fontSize: 12, color: urgent ? p.warning : p.textSecondary),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  context.t(code.isCompatibilityMode ? 'safeCodes.mode.compat' : 'safeCodes.mode.standard'),
+                  style: AppType.caption.copyWith(color: p.textSecondary),
+                ),
+                Text(
+                  context.t('safeCodes.renewsIn', {'time': formatRemainingTime(snapshot.secondsRemaining, period: code.period)}),
+                  style: mono.copyWith(fontSize: 12, color: urgent ? p.warning : p.textSecondary),
+                ),
+              ],
+            ),
           ),
           if (snapshot.previousDigits case final prevDigits?) ...[
             const SizedBox(height: 12),

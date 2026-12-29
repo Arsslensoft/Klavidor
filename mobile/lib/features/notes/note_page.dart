@@ -512,7 +512,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(padding.left, 16, padding.right, MediaQuery.paddingOf(context).bottom + 32),
                       children: [
-                        SpaceGoneNotice(
+                        ItemSpaceNotice(
                           entry: held,
                           save: () async => !_dirty || await _save(),
                           moved: () {

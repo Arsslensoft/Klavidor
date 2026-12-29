@@ -1638,11 +1638,12 @@ class VaultController extends Notifier<VaultState> {
       _updateItem(_safeCodes, code, from: from, opened: opened, collection: collection);
 
   /// Replaces a Safe Code's shared secret immediately and records [SafeCode.rotatedAt].
-  Future<bool> rotateSafeCode(SafeCode code, String newSecret) {
+  /// [period] and [wordlist] come with a secret scanned from the other phone, whose code may differ in them too.
+  Future<bool> rotateSafeCode(SafeCode code, String newSecret, {int? period, String? wordlist}) {
     if (ref.read(hiddenPasswordsProvider).hides(code)) return Future.value(false);
     return _updateItem(
       _safeCodes,
-      code.copyWith(secret: newSecret, rotatedAt: _now),
+      code.copyWith(secret: newSecret, period: period, wordlist: wordlist, rotatedAt: _now),
       from: code,
     );
   }

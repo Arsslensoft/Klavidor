@@ -132,6 +132,11 @@ class CallVerifyStatus {
 abstract interface class CallVerifyPlatform {
   Future<CallVerifyStatus> status();
 
+  /// Tells the widgets, the tile and their native screens the language chosen
+  /// in the app, a code such as `fr`. They are drawn outside Flutter and would
+  /// otherwise follow the phone's. Not a secret, and needs no unlocked vault.
+  Future<void> setLanguage(String code);
+
   /// Seals [copyJson] under a dedicated hardware-backed key (separate from the
   /// vault key and autofill key), stores the non-secret [indexJson], and
   /// reloads all active widgets. Replaces any previous vault's copy so only
@@ -183,6 +188,17 @@ class ChannelCallVerifyPlatform implements CallVerifyPlatform {
       return CallVerifyStatus.unsupported;
     } on PlatformException {
       return CallVerifyStatus.unsupported;
+    }
+  }
+
+  @override
+  Future<void> setLanguage(String code) async {
+    try {
+      await _channel.invokeMethod<void>('setLanguage', {'language': code});
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
     }
   }
 

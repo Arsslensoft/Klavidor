@@ -6,6 +6,7 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_call_verify_medium"
+    android:previewLayout="@layout/widget_call_verify_medium_preview"
     android:configure="com.arsslensoft.klavidor.callverify.CallVerifyConfigureActivity"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"

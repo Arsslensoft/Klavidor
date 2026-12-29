@@ -3,7 +3,9 @@
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
@@ -30,6 +32,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/test_app.dart';
+import '../../spaces/chain_kit.dart';
 import '../sync_screen_kit.dart';
 
 const _target = KemlockTarget(
@@ -208,6 +211,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(t('sync.unsent', {'count': 2})), findsOneWidget);
+  });
+
+  testWidgets('names a space whose changes wait for new keys, and leads its Owner to them', (tester) async {
+    final kit = await _open(tester);
+    final space = uuid(0x5a);
+    final everyone = uuid(0xe0);
+    final alice = Person(1);
+    final bob = Person(2);
+    final chain = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
+      ..confirm(alice, bob)
+      ..seal(alice, [const KeyRef.space(), KeyRef.collection(everyone)]);
+    void hold() => kit.container.read(hiddenPasswordsProvider.notifier).remember(space, SpaceHold(chain: chain.state, account: alice.id));
+    hold();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('space-keys-wait')), findsNothing);
+
+    chain.remove(alice, bob, replace: [const KeyRef.space(), KeyRef.collection(everyone)]);
+    hold();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('space-keys-wait')), findsOneWidget);
+    expect(find.byKey(const ValueKey('space-keys-wait-open')), findsOneWidget);
+    expect(find.text(t('space.keysWait.ask')), findsNothing);
   });
 
   testWidgets('says why a sync stopped, in words, and that the session ended', (tester) async {

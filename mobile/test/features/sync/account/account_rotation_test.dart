@@ -440,6 +440,32 @@ void main() {
     expect(find.text(t('kemlock.rotate.notReplaced')), findsOneWidget);
   });
 
+  testWidgets('each of the two confirmations says what it is for', (tester) async {
+    engine.rotates = (prompts) async {
+      await prompts.proof(KmRotationProofUse.install);
+      await prompts.proof(KmRotationProofUse.previousKeys);
+      return done(null);
+    };
+    await open(tester);
+    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('rotation-start')));
+    await tester.tap(find.byKey(const ValueKey('rotation-start')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(t('kemlock.rotate.proof.install')), findsOneWidget);
+    expect(find.text(t('kemlock.rotate.proof.previousKeys')), findsNothing);
+
+    await tester.tap(find.text(t('changePw.cancel')).last);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(t('kemlock.rotate.proof.previousKeys')), findsOneWidget);
+    expect(find.text(t('kemlock.rotate.proof.install')), findsNothing);
+
+    await tester.tap(find.text(t('changePw.cancel')).last);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a key the server did not take can be finished or dropped, and says which kit counts', (tester) async {
     engine
       ..rotates = (prompts) async {

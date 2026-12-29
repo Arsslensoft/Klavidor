@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.arsslensoft.klavidor.R
 
 /**
  * Zero-permission Quick Settings Tile ("Verify call") reachable with one swipe
@@ -14,6 +15,7 @@ class CallVerifyTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         val tile = qsTile ?: return
+        tile.label = CallVerifyLanguage.localized(this).getString(R.string.call_verify_tile_label)
         if (isLocked) {
             // Do not disclose whether Call Verify is configured on the lock screen.
             tile.state = Tile.STATE_INACTIVE

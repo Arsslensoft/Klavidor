@@ -7,6 +7,7 @@ import 'package:kemlock/features/recovery/recovery_shares.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/vault/vault_export.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
@@ -216,6 +217,18 @@ void main() {
       expect(sheet.lastImport.accounts, [existing]);
     });
 
+    testWidgets('lists an export’s safe codes among what it brings', (tester) async {
+      final sheet = await _open(tester);
+      const code = SafeCode(id: 'sc1', name: 'Family', secret: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', addedAt: 0);
+
+      await sheet.choose(exportVaultPlaintext([], [], safeCodes: const [code]));
+      await tapOn(tester, find.text(t('import.read')));
+
+      expect(find.text(t('export.chip.safeCodes', {'count': 1})), findsOneWidget);
+      expect(find.text(t('import.info.others', {'newCount': 1, 'dupCount': 0})), findsOneWidget);
+      expect(t('import.info.others', {'newCount': 2, 'dupCount': 0}), contains('safe codes'));
+    });
+
     testWidgets('says which items are of a shared space the vault isn’t in, and that they won’t sync', (tester) async {
       final sheet = await _open(tester);
       const own = Login(id: 'l1', name: 'GitHub', username: 'octocat', password: 'hunter2', addedAt: 0);
@@ -329,7 +342,7 @@ void main() {
 
     await sheet.choose(aegisVault, 'aegis-export.json');
     expect(find.text(t('import.step2.hint')), findsNothing);
-    await tapOn(tester, find.bySemanticsLabel('Delete'));
+    await tapOn(tester, find.bySemanticsLabel(t('import.file.clear')));
 
     expect(find.text('aegis-export.json'), findsNothing);
     expect(find.text(t('import.read')), findsNothing);

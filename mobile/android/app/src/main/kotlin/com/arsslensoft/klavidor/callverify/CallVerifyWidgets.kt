@@ -9,13 +9,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
+import android.text.format.DateFormat
+import android.util.TypedValue
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.RemoteViews
 import com.arsslensoft.klavidor.R
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
 
 /**
  * Shared Tap-to-Verify widget controller for both Small (2×2) and Medium (4×2)
@@ -27,17 +34,37 @@ import java.util.Collections
  *   Background Activity Launch rules).
  * - Opt-in instant reveal mode while unlocked: dispatches to the non-exported
  *   [CallVerifyActionReceiver], decrypts `active.instant.copy` in place,
- *   renders live spoken words + 6-digit code + native `Chronometer` countdown,
- *   schedules a Doze-safe `AlarmManager.setAndAllowWhileIdle` auto-hide, and
- *   listens for `ACTION_SCREEN_OFF` to clear revealed widgets immediately on lock.
+ *   renders the spoken words and 6 digits with the times they are good for and a
+ *   native `Chronometer` countdown, for a minute (see [CallVerifyTimes]), and
+ *   listens for the screen turning off or on to clear revealed widgets. A tap
+ *   hides them at once.
  */
 object CallVerifyWidgets {
     const val ACTION_REVEAL = "com.arsslensoft.klavidor.callverify.ACTION_REVEAL"
     const val ACTION_HIDE = "com.arsslensoft.klavidor.callverify.ACTION_HIDE"
+    const val ACTION_TICK = "com.arsslensoft.klavidor.callverify.ACTION_TICK"
     const val EXTRA_WIDGET_ID = "widget_id"
     const val EXTRA_CODE_ID = "code_id"
     const val EXTRA_IS_MEDIUM = "is_medium"
-    private const val AUTO_HIDE_MS = 60_000L
+    const val EXTRA_UNTIL = "until_elapsed"
+
+    // The text sizes of the two layouts, for a widget too small for the phone's larger text
+    private val SMALL_TEXT = mapOf(
+        R.id.widget_title to 14f,
+        R.id.widget_words to 15f,
+        R.id.widget_digits to 18f,
+        R.id.widget_timer to 11f,
+        R.id.widget_next to 12f,
+        R.id.widget_previous to 10f,
+    )
+    private val MEDIUM_TEXT = mapOf(
+        R.id.widget_title to 16f,
+        R.id.widget_words to 22f,
+        R.id.widget_digits to 22f,
+        R.id.widget_timer to 13f,
+        R.id.widget_next to 14f,
+        R.id.widget_previous to 11f,
+    )
 
     private val revealedWidgets = Collections.synchronizedSet(HashSet<Int>())
     private var screenOffReceiver: BroadcastReceiver? = null
@@ -49,12 +76,13 @@ object CallVerifyWidgets {
             if (screenOffReceiver != null) return
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context, intent: Intent) {
-                    if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    // On as well as off: a frozen process may get the screen's turning off only later
+                    if (intent.action == Intent.ACTION_SCREEN_OFF || intent.action == Intent.ACTION_SCREEN_ON) {
                         refreshAll(ctx)
                     }
                 }
             }
-            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 appContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -102,11 +130,13 @@ object CallVerifyWidgets {
         unregisterScreenOffCleanerIfIdle(context)
         val index = CallVerifyStore.readIndex(context)
         val config = CallVerifyStore.readWidgetConfig(context, widgetId)
+        // Every text of the widget is set from here: what the layout says by itself is in the phone's language
+        val texts = CallVerifyLanguage.localized(context)
         val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
 
         if (index == null || index.entries.isEmpty()) {
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.call_verify_widget_title))
-            views.setTextViewText(R.id.widget_status, context.getString(R.string.call_verify_widget_setup_hint))
+            views.setTextViewText(R.id.widget_title, texts.getString(R.string.call_verify_widget_title))
+            views.setTextViewText(R.id.widget_status, texts.getString(R.string.call_verify_widget_setup_hint))
             views.setViewVisibility(R.id.widget_code_container, View.GONE)
             views.setViewVisibility(R.id.widget_multi_container, View.GONE)
             views.setViewVisibility(R.id.widget_status, View.VISIBLE)
@@ -130,7 +160,7 @@ object CallVerifyWidgets {
 
         views.setViewVisibility(R.id.widget_code_container, View.GONE)
         if (showMulti) {
-            views.setTextViewText(R.id.widget_title, context.getString(R.string.call_verify_widget_title))
+            views.setTextViewText(R.id.widget_title, texts.getString(R.string.call_verify_widget_title))
             views.setViewVisibility(R.id.widget_status, View.GONE)
             views.setViewVisibility(R.id.widget_multi_container, View.VISIBLE)
             val rowIds = listOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3)
@@ -138,7 +168,7 @@ object CallVerifyWidgets {
                 if (i < resolved.size) {
                     val entry = resolved[i]
                     views.setViewVisibility(rowIds[i], View.VISIBLE)
-                    views.setTextViewText(rowIds[i], context.getString(R.string.call_verify_widget_verify_row, entry.name))
+                    views.setTextViewText(rowIds[i], texts.getString(R.string.call_verify_widget_verify_row, entry.name))
                     views.setOnClickPendingIntent(
                         rowIds[i],
                         tapPendingIntent(context, widgetId, slot = i, codeId = entry.id, isMedium = isMedium, instantReveal = useInstant),
@@ -152,7 +182,7 @@ object CallVerifyWidgets {
             views.setTextViewText(R.id.widget_title, primary.name)
             views.setViewVisibility(R.id.widget_multi_container, View.GONE)
             views.setViewVisibility(R.id.widget_status, View.VISIBLE)
-            views.setTextViewText(R.id.widget_status, context.getString(R.string.call_verify_widget_tap_to_verify))
+            views.setTextViewText(R.id.widget_status, texts.getString(R.string.call_verify_widget_tap_to_verify))
             views.setOnClickPendingIntent(
                 R.id.widget_root,
                 tapPendingIntent(context, widgetId, slot = 0, codeId = primary.id, isMedium = isMedium, instantReveal = useInstant),
@@ -161,7 +191,28 @@ object CallVerifyWidgets {
         manager.updateAppWidget(widgetId, views)
     }
 
-    fun handleReveal(context: Context, widgetId: Int, codeId: String?, isMedium: Boolean) {
+    /** The alarm of a reveal that ends at [until]: draws the codes of now while there is time left, else hides. */
+    fun handleTick(context: Context, widgetId: Int, codeId: String?, isMedium: Boolean, until: Long) {
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        // Not in the set: the process was restarted and may have missed the screen turning off
+        val showing = widgetId in revealedWidgets &&
+            CallVerifyTimes.redraws(until - SystemClock.elapsedRealtime()) &&
+            power?.isInteractive == true &&
+            !CallVerifyStore.isDeviceLocked(context)
+        if (showing) {
+            handleReveal(context, widgetId, codeId, isMedium, until)
+        } else {
+            updateHidden(context, AppWidgetManager.getInstance(context), widgetId, isMedium)
+        }
+    }
+
+    fun handleReveal(
+        context: Context,
+        widgetId: Int,
+        codeId: String?,
+        isMedium: Boolean,
+        until: Long = SystemClock.elapsedRealtime() + CallVerifyTimes.REVEAL_MS,
+    ) {
         val manager = AppWidgetManager.getInstance(context)
         val index = CallVerifyStore.readIndex(context)
         if (index == null || !index.instantReveal || CallVerifyStore.isDeviceLocked(context)) {
@@ -177,48 +228,113 @@ object CallVerifyWidgets {
         }
         try {
             val entry = secrets.firstOrNull { it.id == codeId } ?: secrets.first()
+            val texts = CallVerifyLanguage.localized(context)
             val wordlist = SafeCodeOtp.loadWordlist(context)
-            val nowSec = System.currentTimeMillis() / 1000L
+            val now = System.currentTimeMillis()
+            val nowSec = now / 1000L
             val snap = SafeCodeOtp.snapshotAt(entry.key, entry.period, nowSec, wordlist)
-
-            val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
-            views.setTextViewText(R.id.widget_title, entry.name)
-            views.setViewVisibility(R.id.widget_status, View.GONE)
-            views.setViewVisibility(R.id.widget_multi_container, View.GONE)
-            views.setViewVisibility(R.id.widget_code_container, View.VISIBLE)
-            if (snap.formattedWords != null) {
-                views.setViewVisibility(R.id.widget_words, View.VISIBLE)
-                views.setTextViewText(R.id.widget_words, snap.formattedWords)
-            } else {
-                views.setViewVisibility(R.id.widget_words, View.GONE)
+            val leftMs = until - SystemClock.elapsedRealtime()
+            val endsAt = CallVerifyTimes.startsAt(entry.period, nowSec, 1)
+            fun clock(epochSec: Long): String {
+                val pattern = CallVerifyTimes.clockPattern(epochSec, DateFormat.is24HourFormat(context))
+                return SimpleDateFormat(pattern, texts.resources.configuration.locales[0]).format(Date(epochSec * 1000L))
             }
-            views.setTextViewText(R.id.widget_digits, snap.formattedDigits)
-            val baseElapsed = SystemClock.elapsedRealtime() + snap.secondsRemaining * 1000L
-            views.setChronometerCountDown(R.id.widget_timer, true)
-            views.setChronometer(R.id.widget_timer, baseElapsed, null, true)
-            if (snap.previousDigits != null) {
-                views.setViewVisibility(R.id.widget_previous, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_previous,
-                    if (snap.previousWords != null) {
-                        context.getString(R.string.call_verify_previous_both, snap.previousWords, snap.previousDigits)
-                    } else {
-                        context.getString(R.string.call_verify_previous_digits, snap.previousDigits)
-                    },
+            val fontScale = context.resources.configuration.fontScale
+            // Stacked on the small widget, on one line on the wide one
+            fun code(words: String?, digits: String): String = when {
+                words == null -> digits
+                isMedium -> "$words ($digits)"
+                else -> "$words\n$digits"
+            }
+
+            fun draw(step: CallVerifyFit.Step): RemoteViews {
+                val views = RemoteViews(context.packageName, if (isMedium) R.layout.widget_call_verify_medium else R.layout.widget_call_verify_small)
+                views.setTextViewText(R.id.widget_title, entry.name)
+                views.setViewVisibility(R.id.widget_status, View.GONE)
+                views.setViewVisibility(R.id.widget_multi_container, View.GONE)
+                views.setViewVisibility(R.id.widget_code_container, View.VISIBLE)
+                if (snap.formattedWords != null) {
+                    views.setViewVisibility(R.id.widget_words, View.VISIBLE)
+                    views.setTextViewText(R.id.widget_words, snap.formattedWords)
+                } else {
+                    views.setViewVisibility(R.id.widget_words, View.GONE)
+                }
+                views.setTextViewText(R.id.widget_digits, snap.formattedDigits)
+                views.setChronometerCountDown(R.id.widget_timer, true)
+                views.setChronometer(
+                    R.id.widget_timer,
+                    SystemClock.elapsedRealtime() + (endsAt * 1000L - now),
+                    texts.getString(R.string.call_verify_until_countdown, clock(endsAt)),
+                    true,
                 )
-            } else {
-                views.setViewVisibility(R.id.widget_previous, View.GONE)
+                if (step.next && CallVerifyTimes.showNext(entry.period, nowSec, leftMs)) {
+                    val words = SafeCodeOtp.wordsAt(entry.key, entry.period, nowSec, wordlist, offset = 1)
+                    val digits = SafeCodeOtp.formatDigits(SafeCodeOtp.digitsAt(entry.key, entry.period, nowSec, offset = 1))
+                    views.setViewVisibility(R.id.widget_next, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.widget_next,
+                        texts.getString(R.string.call_verify_widget_from, clock(endsAt), code(words?.let(SafeCodeOtp::formatWords), digits)),
+                    )
+                } else {
+                    views.setViewVisibility(R.id.widget_next, View.GONE)
+                }
+                val previousDigits = snap.previousDigits
+                if (step.previous && previousDigits != null) {
+                    val startedAt = CallVerifyTimes.startsAt(entry.period, nowSec)
+                    views.setViewVisibility(R.id.widget_previous, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.widget_previous,
+                        texts.getString(R.string.call_verify_widget_until, clock(startedAt), code(snap.previousWords, previousDigits)),
+                    )
+                } else {
+                    views.setViewVisibility(R.id.widget_previous, View.GONE)
+                }
+                // Tapping again hides immediately.
+                views.setOnClickPendingIntent(R.id.widget_root, hidePendingIntent(context, widgetId, isMedium))
+                if (step.textScale < fontScale) {
+                    for ((id, size) in if (isMedium) MEDIUM_TEXT else SMALL_TEXT) {
+                        views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size * step.textScale)
+                    }
+                }
+                return views
             }
-            // Tapping again hides immediately.
-            views.setOnClickPendingIntent(R.id.widget_root, hidePendingIntent(context, widgetId, isMedium))
 
-            manager.updateAppWidget(widgetId, views)
+            val (width, height) = sizeOf(context, manager, widgetId)
+            val step = CallVerifyFit.choose(CallVerifyFit.steps(fontScale), height) { heightOf(context, draw(it), width) }
+            manager.updateAppWidget(widgetId, draw(step))
             revealedWidgets.add(widgetId)
             registerScreenOffCleaner(context)
-            scheduleAutoHide(context, widgetId, isMedium, minOf(AUTO_HIDE_MS, snap.secondsRemaining * 1000L))
+            scheduleTick(
+                context,
+                tickPendingIntent(context, widgetId, entry.id, isMedium, until),
+                CallVerifyTimes.alarmDelayMs(entry.period, nowSec, leftMs),
+            )
         } finally {
             for (s in secrets) s.wipe()
         }
+    }
+
+    /** The widget's width and height in pixels, zero where the launcher doesn't say. */
+    private fun sizeOf(context: Context, manager: AppWidgetManager, widgetId: Int): Pair<Int, Int> {
+        val options = manager.getAppWidgetOptions(widgetId)
+        val metrics = context.resources.displayMetrics
+        // The launcher gives both ways up in one: upright is the narrow and tall of them
+        val upright = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val width = if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+        val height = if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        fun px(option: String) = (options.getInt(option) * metrics.density).toInt()
+        val size = px(width) to px(height)
+        return if (size.first > 0) size else 0 to 0
+    }
+
+    /** The height [views] take at [width], in pixels. */
+    private fun heightOf(context: Context, views: RemoteViews, width: Int): Int {
+        val view = views.apply(context, FrameLayout(context))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return view.measuredHeight
     }
 
     private fun resolveEntries(
@@ -284,25 +400,38 @@ object CallVerifyWidgets {
         )
     }
 
-    private fun scheduleAutoHide(context: Context, widgetId: Int, isMedium: Boolean, delayMs: Long) {
+    private fun tickPendingIntent(context: Context, widgetId: Int, codeId: String?, isMedium: Boolean, until: Long): PendingIntent {
+        val intent = Intent(context, CallVerifyActionReceiver::class.java).apply {
+            action = ACTION_TICK
+            data = Uri.parse("klavidor-widget://$widgetId/tick")
+            putExtra(EXTRA_WIDGET_ID, widgetId)
+            putExtra(EXTRA_CODE_ID, codeId)
+            putExtra(EXTRA_IS_MEDIUM, isMedium)
+            putExtra(EXTRA_UNTIL, until)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            widgetId * 4 + 3,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun scheduleTick(context: Context, tick: PendingIntent, delayMs: Long) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val triggerAt = SystemClock.elapsedRealtime() + delayMs.coerceAtLeast(1_000L)
-        am.setAndAllowWhileIdle(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            triggerAt,
-            hidePendingIntent(context, widgetId, isMedium),
-        )
+        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, tick)
     }
 
     fun cancelAutoHide(context: Context, widgetId: Int, isMedium: Boolean) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        am.cancel(hidePendingIntent(context, widgetId, isMedium))
+        am.cancel(tickPendingIntent(context, widgetId, null, isMedium, 0L))
     }
 }
 
 /**
  * Non-exported receiver (`android:exported="false"`) handling widget tap-to-reveal
- * and auto-hide actions so third-party apps cannot forge reveal/hide broadcasts.
+ * and the reveal's alarm, so third-party apps cannot forge these broadcasts.
  */
 class CallVerifyActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -316,6 +445,15 @@ class CallVerifyActionReceiver : BroadcastReceiver() {
             CallVerifyWidgets.ACTION_REVEAL -> {
                 val codeId = intent.getStringExtra(CallVerifyWidgets.EXTRA_CODE_ID)
                 CallVerifyWidgets.handleReveal(context, widgetId, codeId, isMedium)
+            }
+            CallVerifyWidgets.ACTION_TICK -> {
+                CallVerifyWidgets.handleTick(
+                    context,
+                    widgetId,
+                    intent.getStringExtra(CallVerifyWidgets.EXTRA_CODE_ID),
+                    isMedium,
+                    intent.getLongExtra(CallVerifyWidgets.EXTRA_UNTIL, 0L),
+                )
             }
             CallVerifyWidgets.ACTION_HIDE -> {
                 CallVerifyWidgets.updateHidden(context, manager, widgetId, isMedium)

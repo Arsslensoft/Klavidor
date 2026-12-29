@@ -13,6 +13,9 @@
     <string name="call_verify_prompt_subtitle">Déverrouillez pour afficher votre code sûr familial</string>
     <string name="call_verify_prompt_ask">Demandez à votre interlocuteur de lire ces mots ou ces chiffres</string>
     <string name="call_verify_renews_in">Change dans %1$s</string>
+    <string name="call_verify_until_countdown">Jusqu’à %1$s · %%s</string>
+    <string name="call_verify_widget_until">Jusqu’à %1$s : %2$s</string>
+    <string name="call_verify_widget_from">À partir de %1$s : %2$s</string>
     <string name="call_verify_previous_both">Précédent : %1$s (%2$s)</string>
     <string name="call_verify_previous_digits">Précédent : %1$s</string>
     <string name="call_verify_not_configured">Activez Vérification d’appel dans les réglages Klavidor et ajoutez un code sûr.</string>
@@ -23,4 +26,6 @@
     <string name="call_verify_layout_large">Grande carte lisible (1 code)</string>
     <string name="call_verify_layout_multi">Plusieurs codes (jusqu’à 3)</string>
     <string name="call_verify_configure_save">Enregistrer le widget</string>
+    <string name="call_verify_preview_name">Famille (exemple)</string>
+    <string name="call_verify_preview_words">pomme · rivière</string>
 </resources>

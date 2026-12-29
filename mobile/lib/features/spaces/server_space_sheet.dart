@@ -113,6 +113,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.openReport,
     this.copyOpen = false,
     this.returned = const {},
+    this.returnedKnown = true,
     this.keepReturned,
     this.unchecked = const {},
     this.signedOnly,
@@ -239,6 +240,10 @@ class ServerSpaceSheet extends StatefulWidget {
   /// The members a restore of the server brought back after they had been removed: nothing is written until each is
   /// removed again or kept with [keepReturned].
   final Set<String> returned;
+
+  /// Whether [returned] could be read. When it couldn't, a member may be back without anyone having been asked, and the sheet does
+  /// nothing for them by itself.
+  final bool returnedKnown;
   final Future<void> Function(String member)? keepReturned;
 
   /// Those of [returned] the restore could not be told of whether they had been removed.
@@ -307,6 +312,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (_confirmed) {
       unawaited(_readUnderOld());
+      unawaited(_shareWaitingKeys());
     }
     if (_waiting) {
       _asking = Timer.periodic(_askEvery, (_) => unawaited(_askConfirmed()));
@@ -337,6 +343,29 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       _asked = false;
     }
   }
+
+  /// Shares the space's keys with whoever still waits for them: a member confirmed by a phone that closed before the keys followed,
+  /// or by someone who didn't hold them. The next holder to open the space does it, as in the web vault; nothing is said when it
+  /// fails, as the one after tries again.
+  Future<void> _shareWaitingKeys() async {
+    final actions = widget.actions;
+    // A restore's question comes first, and records go to the home alone
+    if (actions == null || widget.homeDown != null || !widget.returnedKnown || widget.returned.isNotEmpty) return;
+    if (!_someoneWaits(_state)) return;
+    try {
+      final next = await actions.shareKeys();
+      // Something done here meanwhile may already show a later chain than the one the sharing ended with
+      if (!mounted || next.nextSeq <= _state.nextSeq) return;
+      setState(() => _state = next);
+      widget.onChanged?.call(next);
+    } catch (_) {
+      // Tried again when the space is opened next
+    }
+  }
+
+  bool _someoneWaits(SpaceState state) =>
+      state.awaiting(const KeyRef.space()).isNotEmpty ||
+      state.collections.keys.any((id) => state.awaiting(KeyRef.collection(id)).isNotEmpty);
 
   /// Items a replacement that stopped left under an old key. A read that fails counts none: it is asked again next time.
   Future<void> _readUnderOld() async {
@@ -665,11 +694,22 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     await _make(() => widget.actions!.grant(collection, grantee, permission));
   }
 
+  static final _address = RegExp(r'^[^@\s]+@[^@\s]+$');
+
   Future<void> _invite() async {
     final lookup = widget.lookupAccount;
     final actions = widget.actions;
     final email = _email.text.trim();
     if (lookup == null || actions == null || email.isEmpty) {
+      return;
+    }
+    // Nobody has it, and the server only answers that it couldn't be looked up
+    if (!_address.hasMatch(email)) {
+      setState(() {
+        _lookupFailed = true;
+        _lookupProblem = null;
+        _problem = null;
+      });
       return;
     }
     setState(() {
@@ -778,7 +818,14 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (await _make(() => confirm(member, compared))) {
       _back();
+      return;
     }
+    // The server may have taken the confirmation, and the connection gone before the keys followed
+    await _refresh();
+    if (!mounted || !(_state.member(member)?.isConfirmed ?? false)) return;
+    setState(() => _problem = null);
+    _back();
+    await _shareWaitingKeys();
   }
 
   Future<void> _scanTarget() async {
