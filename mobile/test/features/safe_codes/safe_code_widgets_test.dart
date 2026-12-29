@@ -189,6 +189,77 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    const otherSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    /// The import sheet for [imported] over a vault that holds [held].
+    Future<TestApp> importing(WidgetTester tester, SafeCode held, SafeCode imported) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = TestApp();
+      final session = await app.createVault('pw');
+      await app.vaultStore.saveSafeCodes([held], session);
+      await app.pump(tester);
+      await app.unlock(tester, 'pw');
+      unawaited(showSafeCodeEditSheet(tester.element(find.byType(Navigator).first), imported: imported));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return app;
+    }
+
+    testWidgets('a scanned code the vault holds already is not saved a second time', (tester) async {
+      final app = await importing(tester, _code(name: 'Mum'), _code(id: '', name: 'Family'));
+
+      expect(find.text(t('safeCodes.import.held', {'name': 'Mum'})), findsOneWidget);
+      expect(find.text(t('safeCodes.import.save')), findsNothing);
+
+      await tester.tap(find.text(t('safeCodes.import.openHeld')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(SafeCodeSheet), findsOneWidget);
+      expect(app.state.safeCodes, hasLength(1));
+
+      Navigator.of(tester.element(find.byType(SafeCodeSheet))).pop();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a scanned code with the name of one here can replace its secret', (tester) async {
+      final app = await importing(
+        tester,
+        _code().copyWith(note: 'Mum and Dad'),
+        _code(id: '', name: 'family', secret: otherSecret, period: 30),
+      );
+      expect(find.text(t('safeCodes.import.namesake', {'name': 'Family'})), findsOneWidget);
+      final replace = find.widgetWithText(FilledButton, t('safeCodes.import.replace', {'name': 'Family'}));
+      expect(tester.widget<FilledButton>(replace).onPressed, isNull, reason: 'both screens are compared first');
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(replace);
+      await tester.pumpAndSettle();
+
+      final code = app.state.safeCodes.single;
+      expect((code.id, code.secret, code.period, code.name, code.note), ('sc1', otherSecret, 30, 'Family', 'Mum and Dad'));
+      expect(code.rotatedAt, isNotNull);
+    });
+
+    testWidgets('a scanned code with the name of one here can be kept beside it', (tester) async {
+      final app = await importing(tester, _code(), _code(id: '', secret: otherSecret));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(find.text(t('safeCodes.import.keepBoth')));
+      await tester.pumpAndSettle();
+      expect({for (final code in app.state.safeCodes) code.secret}, {_rfcSecret, otherSecret});
+    });
+
+    testWidgets('a shared space’s code of the same name is never replaced from a scan', (tester) async {
+      await importing(tester, _code(spaceId: 'sp1'), _code(id: '', secret: otherSecret));
+      expect(find.text(t('safeCodes.import.namesake', {'name': 'Family'})), findsNothing);
+      expect(find.text(t('safeCodes.import.save')), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SafeCodeEditSheet))).pop();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('edit mode disables Save until a field actually changes', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;

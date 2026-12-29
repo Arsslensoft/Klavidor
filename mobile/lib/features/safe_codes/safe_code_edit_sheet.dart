@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
 import '../../core/providers.dart';
+import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/custom_field.dart';
 import '../../models/json.dart';
@@ -26,6 +27,7 @@ import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'safe_code_otp.dart';
 import 'safe_code_share_sheet.dart';
+import 'safe_code_sheet.dart';
 
 /// Opens the sheet that creates a new Safe Code, imports one from a scanned QR
 /// URI ([imported]), or edits an existing [safeCode].
@@ -71,6 +73,13 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
   var _saving = false;
   var _verifiedMatch = false;
 
+  /// The code of the vault with the scanned secret, when it holds it: saving it again would make a second item of one code.
+  SafeCode? _held;
+
+  /// The person's own codes when the scan opened, which a scanned one of the same name can replace ([_namesake]). A shared space's
+  /// code is left out: its rotated secret comes by syncing.
+  var _own = const <SafeCode>[];
+
   bool get _isEditing => widget.safeCode != null;
   bool get _isImported => widget.imported != null && widget.safeCode == null;
 
@@ -88,6 +97,16 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
       _invalidImportedSecret = false;
       _secret = seed != null && isValidSecret(seed.secret) ? seed.secret : generateSafeCodeSecret();
     }
+    if (_isImported && !_invalidImportedSecret) {
+      final codes = ref.read(vaultControllerProvider).safeCodes;
+      final hidden = ref.read(hiddenPasswordsProvider);
+      final scanned = _plainSecret(_secret);
+      _held = codes.firstWhereOrNull((code) => _plainSecret(code.secret) == scanned && !hidden.hides(code));
+      _own = [
+        for (final code in codes)
+          if ((code.spaceId ?? '').isEmpty) code,
+      ];
+    }
     _compatMode = seed?.isCompatibilityMode ?? false;
     _wordlist = seed?.wordlist ?? safeCodeDefaultWordlist;
     _tags = [...?seed?.tags];
@@ -95,6 +114,14 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
     _spaceId = seed?.spaceId;
     _opened = widget.safeCode;
     _initialSnapshot = _snapshotJson(_buildDraft());
+  }
+
+  static String _plainSecret(String secret) => normalizeSecret(secret).replaceAll('=', '');
+
+  /// The person's own code with the name typed: most likely this one, before its secret was rotated.
+  SafeCode? get _namesake {
+    final name = _name.text.trim().toLowerCase();
+    return name.isEmpty ? null : _own.firstWhereOrNull((code) => code.name.trim().toLowerCase() == name);
   }
 
   @override
@@ -190,8 +217,57 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
     }
   }
 
+  /// Gives [held] the scanned secret, and keeps its note, tags and fields.
+  Future<void> _replace(SafeCode held) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final live = ref.read(vaultControllerProvider).safeCodes.firstWhereOrNull((code) => code.id == held.id);
+      if (live == null) return;
+      final ok = await ref
+          .read(vaultControllerProvider.notifier)
+          .rotateSafeCode(live, _secret, period: _periodFor(null), wordlist: _wordlist);
+      if (!ok || !mounted) return;
+      ref.read(toastsProvider.notifier).show(context.t('safeCodes.import.replaced', {'name': live.name}));
+      closeSaved(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _openHeld(SafeCode held) {
+    final root = Navigator.of(context, rootNavigator: true).context;
+    closeSaved(context);
+    unawaited(showSafeCodeSheet(root, held));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_held case final held?) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DialogHeading(icon: const Icon(Icons.verified_user_outlined), title: context.t('safeCodes.import.title')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                AppAlert(severity: AlertSeverity.info, child: Text(context.t('safeCodes.import.held', {'name': held.name}))),
+                FilledButton(
+                  style: largeButtonStyle,
+                  onPressed: () => _openHeld(held),
+                  child: Text(context.t('safeCodes.import.openHeld')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    final namesake = _namesake;
     final live = widget.safeCode == null
         ? null
         : ref.watch(vaultControllerProvider.select((s) => s.safeCodes.firstWhereOrNull((c) => c.id == widget.safeCode!.id))) ??
@@ -236,6 +312,14 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
                     AppAlert(severity: AlertSeverity.error, child: Text(context.t('safeCodes.import.invalidSecret')))
                   else if (_isImported)
                     _LiveImportPreview(code: draft, verified: _verifiedMatch, onVerifiedChanged: (v) => setState(() => _verifiedMatch = v)),
+                  if (namesake != null) ...[
+                    AppAlert(severity: AlertSeverity.warning, child: Text(context.t('safeCodes.import.namesake', {'name': namesake.name}))),
+                    FilledButton(
+                      style: largeButtonStyle,
+                      onPressed: _verifiedMatch && !_saving ? () => unawaited(_replace(namesake)) : null,
+                      child: Text(context.t('safeCodes.import.replace', {'name': namesake.name})),
+                    ),
+                  ],
                   TextField(
                     enableIMEPersonalizedLearning: false,
                     controller: _name,
@@ -287,11 +371,18 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
                       }),
                     ),
                   TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                  FilledButton(
-                    style: largeButtonStyle,
-                    onPressed: canSave ? () => unawaited(_save()) : null,
-                    child: Text(context.t(_isImported ? 'safeCodes.import.save' : 'safeCodes.save')),
-                  ),
+                  if (namesake != null)
+                    OutlinedButton(
+                      style: largeButtonStyle,
+                      onPressed: canSave ? () => unawaited(_save()) : null,
+                      child: Text(context.t('safeCodes.import.keepBoth')),
+                    )
+                  else
+                    FilledButton(
+                      style: largeButtonStyle,
+                      onPressed: canSave ? () => unawaited(_save()) : null,
+                      child: Text(context.t(_isImported ? 'safeCodes.import.save' : 'safeCodes.save')),
+                    ),
                 ],
               ),
             ),
