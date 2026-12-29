@@ -192,7 +192,7 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
                 LinkedItemsSection(entry: code),
                 const SizedBox(height: 16),
                 SpaceLine(entry: code),
-                SpaceGoneNotice(entry: code),
+                ItemSpaceNotice(entry: code),
                 if (readOnly)
                   const SpaceReadOnlyNotice()
                 else ...[

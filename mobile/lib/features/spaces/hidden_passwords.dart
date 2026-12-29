@@ -152,11 +152,17 @@ class HiddenPasswords {
     return hold != null && !hold.chain.collectionsOf(hold.account).any((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
   }
 
-  /// The spaces whose verified chain has a key that waits to be replaced, since someone who held it left. Nothing is written under
-  /// such a key, so changes made here wait on this phone until then.
+  /// The collections of [hold] this account may edit and whose changes the sync holds back, since a key they are under waits to be
+  /// replaced: someone who held it lost their access. The rule of the engine's `_mayWrite`.
+  static Iterable<String> _waiting(SpaceHold hold) => hold.chain.collections.keys.where(
+    (id) =>
+        (hold.chain.spaceKeyMarked || hold.chain.markedCollections.contains(id)) && (hold.chain.accessOf(hold.account, id)?.edit ?? false),
+  );
+
+  /// The spaces where changes of this account wait on this phone until keys are replaced.
   Set<String> get keysWaitIn => {
     for (final MapEntry(key: space, value: hold) in spaces.entries)
-      if (hold.chain.keysNeedReplacing) space,
+      if (_waiting(hold).isNotEmpty) space,
   };
 
   /// Whether a change to [entry] waits on this phone for its space's keys to be replaced ([keysWaitIn]).
@@ -170,15 +176,19 @@ class HiddenPasswords {
       return false;
     }
     final collection = hold.collections[entry.id];
-    return hold.chain.spaceKeyMarked ||
-        (collection == null ? hold.chain.keysNeedReplacing : hold.chain.markedCollections.contains(collection));
+    final waiting = _waiting(hold);
+    return collection == null ? waiting.isNotEmpty : waiting.contains(collection);
   }
 
-  /// Whether this account is an Owner or Admin of [space], who may replace all of its keys.
+  /// Whether this account can replace the keys [keysWaitIn] names [space] for: an Owner or Admin any of them, and who edits a
+  /// collection that collection's own.
   bool replacesKeysOf(String space) {
     final hold = spaces[space] ?? _heldUnderUuid(space);
-    final role = hold?.chain.member(hold.account)?.role;
-    return role == SpaceRole.owner || role == SpaceRole.admin;
+    if (hold == null) {
+      return false;
+    }
+    final role = hold.chain.member(hold.account)?.role;
+    return role == SpaceRole.owner || role == SpaceRole.admin || (!hold.chain.spaceKeyMarked && _waiting(hold).isNotEmpty);
   }
 
   /// Whether a change to [entry] would stay on this phone alone, so it is refused: its space doesn't let this account write it,

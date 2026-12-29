@@ -170,6 +170,67 @@ void main() {
     expect(app.container.read(hiddenPasswordsProvider).keysWaitIn, {space});
   });
 
+  /// A space [carol] was taken out of, or lost her access to [everyone] in ([group]), with Bob holding [permission].
+  SpaceHold waiting(CollectionPermission permission, {bool collectionOnly = false}) {
+    final carol = Person(3);
+    final chain = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, bob, grants: {everyone: permission})
+      ..confirm(alice, bob)
+      ..invite(alice, carol, grants: {everyone: CollectionPermission.edit})
+      ..confirm(alice, carol)
+      ..seal(alice, [const KeyRef.space(), KeyRef.collection(everyone)]);
+    if (collectionOnly) {
+      chain.ungrant(alice, everyone, 'user:${carol.id}', replace: [KeyRef.collection(everyone)]);
+    } else {
+      chain.remove(alice, carol, replace: [const KeyRef.space(), KeyRef.collection(everyone)]);
+    }
+    return SpaceHold(
+      chain: chain.state,
+      account: bob.id,
+      collections: {
+        for (final id in ['c1', 'n1', 'a1']) id: everyone,
+      },
+    );
+  }
+
+  final waits = find.byKey(const ValueKey('space-keys-wait'));
+
+  testWidgets('someone who may only view is not told that their changes wait', (tester) async {
+    final app = await open(tester);
+    app.container.read(hiddenPasswordsProvider.notifier).remember(space, waiting(CollectionPermission.view));
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single));
+    await tester.pumpAndSettle();
+    expect(notice, findsOneWidget);
+    expect(waits, findsNothing);
+    expect(app.container.read(hiddenPasswordsProvider).keysWaitIn, isEmpty);
+  });
+
+  testWidgets('an editor is led to the keys when only a collection’s waits', (tester) async {
+    final app = await open(tester);
+    app.container.read(hiddenPasswordsProvider.notifier).remember(space, waiting(CollectionPermission.edit, collectionOnly: true));
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single));
+    await tester.pumpAndSettle();
+    expect(waits, findsOneWidget);
+    expect(find.byKey(const ValueKey('space-keys-wait-open')), findsOneWidget);
+    expect(find.text(t('space.keysWait.ask')), findsNothing);
+  });
+
+  testWidgets('a code says its changes wait too', (tester) async {
+    final app = await open(tester);
+    app.container.read(hiddenPasswordsProvider.notifier).remember(space, waiting(CollectionPermission.edit));
+    unawaited(
+      showAccountSheet(
+        tester.element(find.byType(Scaffold).first),
+        account: app.state.accounts.single,
+        onDelete: (_) {},
+        onUpdate: (_, {collection, from}) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(waits, findsOneWidget);
+  });
+
   testWidgets('a safe code rotated while its space waits for new keys says the others don’t have it yet', (tester) async {
     final app = await open(tester);
     await app.container
