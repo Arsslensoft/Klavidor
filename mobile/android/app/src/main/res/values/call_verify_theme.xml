@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Call Verify's native screens. One definition for light and dark: the colours carry the difference. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- No action bar: from Android 15 the content is drawn edge to edge, under where the bar would be.
+         Each screen pads itself by the system bars and the cutout (padForSystemBars). -->
+    <style name="CallVerifyConfigureTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/call_verify_primary</item>
+        <item name="colorAccent">@color/call_verify_primary</item>
+        <item name="colorControlActivated">@color/call_verify_primary</item>
+        <item name="android:colorControlActivated">@color/call_verify_primary</item>
+        <item name="android:colorAccent">@color/call_verify_primary</item>
+        <item name="android:textColorPrimary">@color/call_verify_text</item>
+        <item name="android:windowBackground">@color/call_verify_ground</item>
+        <item name="android:statusBarColor">@color/call_verify_ground</item>
+        <item name="android:windowLightStatusBar">@bool/call_verify_light_bars</item>
+    </style>
+    <!-- The reveal sheet, over whatever is on screen, the call included. -->
+    <style name="CallVerifyOverlayTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/call_verify_primary</item>
+        <item name="colorAccent">@color/call_verify_primary</item>
+        <item name="colorControlActivated">@color/call_verify_primary</item>
+        <item name="android:colorControlActivated">@color/call_verify_primary</item>
+        <item name="android:colorAccent">@color/call_verify_primary</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
+</resources>

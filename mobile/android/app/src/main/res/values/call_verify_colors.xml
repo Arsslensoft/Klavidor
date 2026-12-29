@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's light scheme (lib/ui/theme/tokens.dart) for Call Verify's native screens. values-night has the dark one. -->
+<resources>
+    <color name="call_verify_ground">#F4F4F1</color>
+    <color name="call_verify_paper">#FFFFFF</color>
+    <color name="call_verify_text">#0D0E10</color>
+    <color name="call_verify_text_secondary">#50555D</color>
+    <color name="call_verify_primary">#1F6FEB</color>
+    <color name="call_verify_on_primary">#FFFFFF</color>
+    <color name="call_verify_accent_text">#1559C7</color>
+    <color name="call_verify_accent_soft">#1A1F6FEB</color>
+    <color name="call_verify_accent_line">#731F6FEB</color>
+    <color name="call_verify_line">#210C0D10</color>
+    <color name="call_verify_scrim">#99141412</color>
+    <color name="call_verify_ripple">#290C0D10</color>
+    <!-- Dark icons on the status and navigation bars. -->
+    <bool name="call_verify_light_bars">true</bool>
+</resources>

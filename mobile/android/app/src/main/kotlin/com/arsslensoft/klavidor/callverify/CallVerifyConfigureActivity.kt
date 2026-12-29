@@ -12,6 +12,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.arsslensoft.klavidor.ObscuredTouches
 import com.arsslensoft.klavidor.R
 
@@ -28,9 +29,10 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        ObscuredTouches.refuse(this)
         setResult(RESULT_CANCELED)
         setContentView(R.layout.activity_call_verify_configure)
+        ObscuredTouches.refuse(this)
+        padForSystemBars(findViewById(R.id.configure_root))
 
         widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
@@ -72,6 +74,7 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
 
         if (index == null || index.entries.isEmpty()) {
             emptyView.visibility = View.VISIBLE
+            listContainer.visibility = View.GONE
             saveButton.setOnClickListener {
                 CallVerifyWidgets.updateHidden(this, AppWidgetManager.getInstance(this), widgetId, isMedium)
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
@@ -99,6 +102,10 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
             for (entry in index.entries) {
                 val box = CheckBox(this).apply {
                     text = entry.name
+                    textSize = 16f
+                    setTextColor(ContextCompat.getColor(context, R.color.call_verify_text))
+                    minHeight = (48 * resources.displayMetrics.density).toInt()
+                    setPadding((8 * resources.displayMetrics.density).toInt(), 0, 0, 0)
                     isChecked = selected.contains(entry.id)
                     setOnCheckedChangeListener { _, checked ->
                         if (checked) {
@@ -116,7 +123,7 @@ class CallVerifyConfigureActivity : AppCompatActivity() {
                         }
                     }
                 }
-                listContainer.addView(box)
+                listContainer.addView(box, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             }
         }
 
