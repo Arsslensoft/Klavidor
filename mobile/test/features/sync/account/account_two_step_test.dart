@@ -76,6 +76,18 @@ void main() {
       },
     });
     expect(find.text(t('kemlock.acct.twoStep.totpOn')), findsOneWidget);
+
+    // The recovery code is shown now, not left for the person to find
+    expect(find.text(t('kemlock.acct.twoStep.recoverySave')), findsOneWidget);
+    routes.on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('twostep-prove')));
+    await tester.pumpAndSettle();
+    expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '654321'});
+    expect(find.text('ABCD-EFGH'), findsOneWidget);
+    await tapButton(tester, t('kemlock.acct.twoStep.recoveryDone'));
+    expect(find.byKey(const ValueKey('twostep-recovery')), findsOneWidget);
   });
 
   testWidgets('turning the authenticator on beside another step asks for a code of it, never the password', (tester) async {

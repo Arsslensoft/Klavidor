@@ -53,6 +53,9 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   String? _code;
   var _sent = false;
   var _codeMailed = false;
+
+  /// The recovery code is asked for because a first step was just turned on, not from its own row.
+  var _savingRecovery = false;
   final _input = TextEditingController();
   final _address = TextEditingController();
   final _proof = TextEditingController();
@@ -117,6 +120,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     _password.clear();
     _resetProofMode();
     _usePasskeyProof = false;
+    _savingRecovery = false;
   });
 
   /// Whether the master password may be the proof of a change that adds a step or a key: no second step is on, and the account has a
@@ -190,13 +194,23 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     );
     _forgetPassword();
     if (done == true && mounted) {
-      _go(_Step.list);
-      setState(() {
-        _totp = null;
-        notice = context.t('kemlock.acct.twoStep.totpOn');
-      });
-      unawaited(_load());
+      setState(() => _totp = null);
+      _turnedOn('kemlock.acct.twoStep.totpOn');
     }
+  }
+
+  /// Says that a step is on. After the account's first one comes the recovery code, the one way in for whoever loses that step:
+  /// left in a row of the list, it was never seen. The server shows it for a new code of the step alone.
+  void _turnedOn(String message) {
+    final first = !(_list?.anyOn ?? true);
+    if (first) {
+      _ask(_Proof.recovery);
+      _savingRecovery = true;
+    } else {
+      _go(_Step.list);
+    }
+    setState(() => notice = context.t(message));
+    unawaited(_load());
   }
 
   // ─── The code mailed to an address ──────────────────────────────────
@@ -216,12 +230,8 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     );
     _forgetPassword();
     if (done == true && mounted) {
-      _go(_Step.list);
-      setState(() {
-        _codeMailed = false;
-        notice = context.t('kemlock.acct.twoStep.emailOn');
-      });
-      unawaited(_load());
+      setState(() => _codeMailed = false);
+      _turnedOn('kemlock.acct.twoStep.emailOn');
     }
   }
 
@@ -637,7 +647,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             ),
           ),
         ] else ...[
-          SheetText(context.t('kemlock.acct.twoStep.proofBody')),
+          SheetText(context.t(_savingRecovery ? 'kemlock.acct.twoStep.recoverySave' : 'kemlock.acct.twoStep.proofBody')),
           ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
           if (_proofCanUsePasskey)
             Align(
