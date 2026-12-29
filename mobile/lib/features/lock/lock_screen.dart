@@ -504,6 +504,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
+    final short = GateLayout.isShort(context);
     final quickAvailable = _quickFor(_vaultId);
     final eraseAfter = ref.watch(unlockEraseProvider);
     final triesLeft = eraseAfter == null ? null : eraseAfter - _failures.count;
@@ -547,22 +548,24 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           maxWidth: 440,
           child: Column(
             children: [
-              _FoldingWordmark(shown: 1 - (MediaQuery.viewInsetsOf(context).bottom / 200).clamp(0, 1)),
-              VaultDial(
-                state: switch (_phase) {
-                  _Phase.open => VaultDialState.open,
-                  _Phase.idle => VaultDialState.idle,
-                  _Phase.quick || _Phase.password || _Phase.key => VaultDialState.busy,
-                },
-                icon: Icon(
-                  _phase == _Phase.open
-                      ? Icons.check_rounded
-                      : _atKey
-                      ? Icons.key_rounded
-                      : Icons.lock_rounded,
+              if (!short) ...[
+                _FoldingWordmark(shown: 1 - (MediaQuery.viewInsetsOf(context).bottom / 200).clamp(0, 1)),
+                VaultDial(
+                  state: switch (_phase) {
+                    _Phase.open => VaultDialState.open,
+                    _Phase.idle => VaultDialState.idle,
+                    _Phase.quick || _Phase.password || _Phase.key => VaultDialState.busy,
+                  },
+                  icon: Icon(
+                    _phase == _Phase.open
+                        ? Icons.check_rounded
+                        : _atKey
+                        ? Icons.key_rounded
+                        : Icons.lock_rounded,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 28),
+                const SizedBox(height: 28),
+              ],
               Semantics(
                 header: true,
                 liveRegion: true,
@@ -583,7 +586,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   ),
                 ),
               ],
-              const Expanded(child: SizedBox(height: 32)),
+              Expanded(child: SizedBox(height: short ? 12 : 32)),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
@@ -664,7 +667,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: short ? 4 : 20),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1031,6 +1034,7 @@ class _QuickUnlock extends StatelessWidget {
     final p = context.palette;
     final b = context.bmc;
     final idle = phase == _Phase.idle;
+    final short = GateLayout.isShort(context);
     Widget halo(Duration delay) => Positioned.fill(
       child: ExcludeSemantics(
         child: Halo(
@@ -1088,14 +1092,14 @@ class _QuickUnlock extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: short ? 6 : 14),
         ExcludeSemantics(
           child: Text(
             label,
             style: AppType.body2.copyWith(color: p.textSecondary, fontWeight: FontWeight.w500),
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: short ? 0 : 22),
         TextButton(
           onPressed: onUsePassword,
           style: TextButton.styleFrom(foregroundColor: b.accentText),
