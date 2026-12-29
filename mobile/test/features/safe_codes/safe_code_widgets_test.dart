@@ -192,13 +192,13 @@ void main() {
     const otherSecret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
     /// The import sheet for [imported] over a vault that holds [held].
-    Future<TestApp> importing(WidgetTester tester, SafeCode held, SafeCode imported) async {
+    Future<TestApp> importing(WidgetTester tester, SafeCode held, SafeCode imported, {SafeCode? also}) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final app = TestApp();
       final session = await app.createVault('pw');
-      await app.vaultStore.saveSafeCodes([held], session);
+      await app.vaultStore.saveSafeCodes([held, ?also], session);
       await app.pump(tester);
       await app.unlock(tester, 'pw');
       unawaited(showSafeCodeEditSheet(tester.element(find.byType(Navigator).first), imported: imported));
@@ -250,6 +250,52 @@ void main() {
       await tester.tap(find.text(t('safeCodes.import.keepBoth')));
       await tester.pumpAndSettle();
       expect({for (final code in app.state.safeCodes) code.secret}, {_rfcSecret, otherSecret});
+    });
+
+    testWidgets('a scanned code that now changes at another pace can replace the one held', (tester) async {
+      final app = await importing(tester, _code(name: 'Mum'), _code(id: '', name: 'Family', period: 30));
+      expect(find.text(t('safeCodes.import.held', {'name': 'Mum'})), findsNothing);
+      expect(find.text(t('safeCodes.import.changed', {'name': 'Mum'})), findsOneWidget);
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, t('safeCodes.import.replace', {'name': 'Mum'})));
+      await tester.pumpAndSettle();
+      expect((app.state.safeCodes.single.id, app.state.safeCodes.single.period, app.state.safeCodes.single.name), ('sc1', 30, 'Mum'));
+    });
+
+    testWidgets('no code is replaced when two here have the scanned name', (tester) async {
+      await importing(
+        tester,
+        _code(),
+        _code(id: '', secret: otherSecret),
+        also: _code(id: 'sc2', secret: 'MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK'),
+      );
+      expect(find.text(t('safeCodes.import.replace', {'name': 'Family'})), findsNothing);
+      expect(find.text(t('safeCodes.import.save')), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SafeCodeEditSheet))).pop();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('replacing asks before it drops what was typed in the form', (tester) async {
+      final app = await importing(tester, _code(), _code(id: '', secret: otherSecret));
+      await tester.enterText(find.widgetWithText(TextField, t('safeCodes.field.note')), 'Typed here');
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      final replace = find.widgetWithText(FilledButton, t('safeCodes.import.replace', {'name': 'Family'}));
+      await tester.tap(replace);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(t('app.unsaved.title')), findsOneWidget);
+      await tester.tap(find.text(t('app.unsaved.keep')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(app.state.safeCodes.single.secret, _rfcSecret);
+
+      await tester.tap(replace);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(t('app.unsaved.discard')));
+      await tester.pumpAndSettle();
+      expect(app.state.safeCodes.single.secret, otherSecret);
+      expect(find.byType(SafeCodeEditSheet), findsNothing);
     });
 
     testWidgets('a shared space’s code of the same name is never replaced from a scan', (tester) async {

@@ -73,8 +73,11 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
   var _saving = false;
   var _verifiedMatch = false;
 
-  /// The code of the vault with the scanned secret, when it holds it: saving it again would make a second item of one code.
+  /// The code of the vault that is the scanned one, when it holds it: saving it again would make a second item of one code.
   SafeCode? _held;
+
+  /// The person's own code with the scanned secret that changes at another pace: the other phone switched its mode since.
+  SafeCode? _changed;
 
   /// The person's own codes when the scan opened, which a scanned one of the same name can replace ([_namesake]). A shared space's
   /// code is left out: its rotated secret comes by syncing.
@@ -101,11 +104,16 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
       final codes = ref.read(vaultControllerProvider).safeCodes;
       final hidden = ref.read(hiddenPasswordsProvider);
       final scanned = _plainSecret(_secret);
-      _held = codes.firstWhereOrNull((code) => _plainSecret(code.secret) == scanned && !hidden.hides(code));
+      final same = [
+        for (final code in codes)
+          if (_plainSecret(code.secret) == scanned && !hidden.hides(code)) code,
+      ];
+      _held = same.firstWhereOrNull((code) => code.period == seed!.period && code.wordlist == seed.wordlist);
       _own = [
         for (final code in codes)
           if ((code.spaceId ?? '').isEmpty) code,
       ];
+      _changed = same.firstWhereOrNull(_own.contains);
     }
     _compatMode = seed?.isCompatibilityMode ?? false;
     _wordlist = seed?.wordlist ?? safeCodeDefaultWordlist;
@@ -118,10 +126,19 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
 
   static String _plainSecret(String secret) => normalizeSecret(secret).replaceAll('=', '');
 
-  /// The person's own code with the name typed: most likely this one, before its secret was rotated.
+  /// The person's own code with the name typed: most likely this one, before its secret was rotated. None when two have the name,
+  /// as replacing the wrong one would lose its secret.
   SafeCode? get _namesake {
     final name = _name.text.trim().toLowerCase();
-    return name.isEmpty ? null : _own.firstWhereOrNull((code) => code.name.trim().toLowerCase() == name);
+    if (name.isEmpty) return null;
+    final named = _own.where((code) => code.name.trim().toLowerCase() == name);
+    return named.length == 1 ? named.single : null;
+  }
+
+  /// Whether anything but the name was typed, which replacing a code drops.
+  bool _typedMore() {
+    final draft = _buildDraft();
+    return _collection != null || _snapshotJson(draft.copyWith(name: widget.imported?.name.trim())) != _initialSnapshot;
   }
 
   @override
@@ -220,6 +237,16 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
   /// Gives [held] the scanned secret, and keeps its note, tags and fields.
   Future<void> _replace(SafeCode held) async {
     if (_saving) return;
+    if (_typedMore()) {
+      final discard = await showConfirmDialog(
+        context,
+        title: context.t('app.unsaved.title'),
+        body: Text(context.t('app.unsaved.body')),
+        confirmLabel: context.t('app.unsaved.discard'),
+        cancelLabel: context.t('app.unsaved.keep'),
+      );
+      if (!discard || !mounted) return;
+    }
     setState(() => _saving = true);
     try {
       final live = ref.read(vaultControllerProvider).safeCodes.firstWhereOrNull((code) => code.id == held.id);
@@ -267,7 +294,8 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
         ],
       );
     }
-    final namesake = _namesake;
+    final paceChanged = _changed;
+    final namesake = paceChanged ?? _namesake;
     final live = widget.safeCode == null
         ? null
         : ref.watch(vaultControllerProvider.select((s) => s.safeCodes.firstWhereOrNull((c) => c.id == widget.safeCode!.id))) ??
@@ -313,7 +341,12 @@ class _SafeCodeEditSheetState extends ConsumerState<SafeCodeEditSheet> {
                   else if (_isImported)
                     _LiveImportPreview(code: draft, verified: _verifiedMatch, onVerifiedChanged: (v) => setState(() => _verifiedMatch = v)),
                   if (namesake != null) ...[
-                    AppAlert(severity: AlertSeverity.warning, child: Text(context.t('safeCodes.import.namesake', {'name': namesake.name}))),
+                    AppAlert(
+                      severity: AlertSeverity.warning,
+                      child: Text(
+                        context.t(paceChanged != null ? 'safeCodes.import.changed' : 'safeCodes.import.namesake', {'name': namesake.name}),
+                      ),
+                    ),
                     FilledButton(
                       style: largeButtonStyle,
                       onPressed: _verifiedMatch && !_saving ? () => unawaited(_replace(namesake)) : null,

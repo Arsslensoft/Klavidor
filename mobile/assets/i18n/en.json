@@ -4705,6 +4705,7 @@
   "safeCodes.import.held": "This safe code is already in your vault, as “{name}”.",
   "safeCodes.import.openHeld": "Open it",
   "safeCodes.import.namesake": "Your vault has another safe code named “{name}”. If its secret was rotated, replace it with this one: the old code no longer matches the other phone.",
+  "safeCodes.import.changed": "This is “{name}” from your vault, but it now changes at another pace. Replace it to match the other phone.",
   "safeCodes.import.replace": "Replace “{name}”",
   "safeCodes.import.keepBoth": "Keep both",
   "safeCodes.import.replaced": "“{name}” replaced.",

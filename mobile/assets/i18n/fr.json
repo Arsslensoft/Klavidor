@@ -4705,6 +4705,7 @@
   "safeCodes.import.held": "Ce code sûr est déjà dans votre coffre, sous le nom «\u00a0{name}\u00a0».",
   "safeCodes.import.openHeld": "L’ouvrir",
   "safeCodes.import.namesake": "Votre coffre contient un autre code sûr nommé «\u00a0{name}\u00a0». Si son secret a été renouvelé, remplacez-le par celui-ci\u00a0: l’ancien code ne correspond plus à l’autre téléphone.",
+  "safeCodes.import.changed": "C’est «\u00a0{name}\u00a0» de votre coffre, mais il change maintenant à un autre rythme. Remplacez-le pour qu’il corresponde à l’autre téléphone.",
   "safeCodes.import.replace": "Remplacer «\u00a0{name}\u00a0»",
   "safeCodes.import.keepBoth": "Garder les deux",
   "safeCodes.import.replaced": "«\u00a0{name}\u00a0» remplacé.",
