@@ -3,121 +3,138 @@
     android:id="@+id/call_verify_scrim"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#AA000000"
+    android:background="@color/call_verify_scrim"
+    android:clipToPadding="false"
     android:padding="20dp">
 
-    <LinearLayout
+    <!-- Scrolls with large text or a phone held sideways. A tap outside it still reaches the scrim. -->
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/call_verify_widget_bg"
-        android:orientation="vertical"
-        android:padding="22dp">
-
-        <TextView
-            android:id="@+id/call_verify_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="@string/call_verify_widget_title"
-            android:textColor="#FFFFFFFF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/call_verify_empty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center"
-            android:textColor="#FFB0B8C8"
-            android:textSize="15sp"
-            android:visibility="gone" />
+        android:layout_gravity="center">
 
         <LinearLayout
-            android:id="@+id/call_verify_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center"
+            android:background="@drawable/call_verify_card_bg"
             android:orientation="vertical"
-            android:visibility="gone">
+            android:padding="22dp">
 
             <TextView
+                android:id="@+id/call_verify_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
                 android:gravity="center"
-                android:text="@string/call_verify_prompt_ask"
-                android:textColor="#FFB0B8C8"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/call_verify_words"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textColor="#FFFFFFFF"
-                android:textSize="28sp"
+                android:text="@string/call_verify_widget_title"
+                android:textColor="@color/call_verify_text"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/call_verify_digits"
+                android:id="@+id/call_verify_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:fontFamily="monospace"
+                android:layout_marginTop="16dp"
                 android:gravity="center"
-                android:letterSpacing="0.12"
-                android:textColor="#FF7CC4FA"
-                android:textSize="30sp"
-                android:textStyle="bold" />
-
-            <ProgressBar
-                android:id="@+id/call_verify_progress"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="16dp" />
-
-            <TextView
-                android:id="@+id/call_verify_countdown"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:fontFamily="monospace"
-                android:textColor="#FF9AA5B8"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/call_verify_previous"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                android:textColor="#FF9AA5B8"
-                android:textSize="12sp"
+                android:textColor="@color/call_verify_text_secondary"
+                android:textSize="15sp"
                 android:visibility="gone" />
 
-            <HorizontalScrollView
+            <LinearLayout
+                android:id="@+id/call_verify_content"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:scrollbars="none">
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                <LinearLayout
-                    android:id="@+id/call_verify_chips"
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/call_verify_prompt_ask"
+                    android:textColor="@color/call_verify_text_secondary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/call_verify_words"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:textColor="@color/call_verify_text"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/call_verify_digits"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:letterSpacing="0.12"
+                    android:textColor="@color/call_verify_accent_text"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+                <ProgressBar
+                    android:id="@+id/call_verify_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="8dp"
+                    android:layout_marginTop="16dp"
+                    android:progressBackgroundTint="@color/call_verify_line"
+                    android:progressTint="@color/call_verify_primary" />
+
+                <TextView
+                    android:id="@+id/call_verify_countdown"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-        </LinearLayout>
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/call_verify_text_secondary"
+                    android:textSize="14sp" />
 
-        <Button
-            android:id="@+id/call_verify_close"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/call_verify_close" />
-    </LinearLayout>
+                <TextView
+                    android:id="@+id/call_verify_previous"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
+                    android:textColor="@color/call_verify_text_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/call_verify_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/call_verify_close"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/call_verify_button_outline"
+                android:minHeight="48dp"
+                android:stateListAnimator="@null"
+                android:text="@string/call_verify_close"
+                android:textAllCaps="false"
+                android:textColor="@color/call_verify_accent_text"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
 </FrameLayout>

@@ -37,4 +37,15 @@ class CallVerifyResourcesTest {
     fun everyColourOfTheNativeScreensHasItsDarkOne() {
         assertEquals(names("res/values/call_verify_colors.xml"), names("res/values-night/call_verify_colors.xml"))
     }
+
+    @Test
+    fun theNativeScreensTakeNoColourOfTheirOwn() {
+        for (screen in listOf("configure", "reveal")) {
+            val layout = text("res/layout/activity_call_verify_$screen.xml")
+            assertTrue(screen, !Regex("\"#[0-9A-Fa-f]{3,8}\"").containsMatchIn(layout))
+        }
+        val reveal = text("res/layout/activity_call_verify_reveal.xml")
+        assertTrue("@color/call_verify_primary" in reveal)
+        assertTrue("@drawable/call_verify_button_outline" in reveal)
+    }
 }

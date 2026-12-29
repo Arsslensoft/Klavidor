@@ -85,6 +85,7 @@ class CallVerifyRevealActivity : AppCompatActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         ObscuredTouches.refuse(this)
         setContentView(R.layout.activity_call_verify_reveal)
+        padForSystemBars(findViewById(R.id.call_verify_scrim))
 
         titleView = findViewById(R.id.call_verify_title)
         wordsView = findViewById(R.id.call_verify_words)
@@ -299,18 +300,29 @@ class CallVerifyRevealActivity : AppCompatActivity() {
             return
         }
         chipsContainer.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        val target = (48 * density).toInt()
+        val side = (16 * density).toInt()
         for (entry in secrets) {
             val button = Button(this).apply {
                 text = entry.name
                 isAllCaps = false
-                alpha = if (entry.id == selectedId) 1f else 0.65f
+                isSelected = entry.id == selectedId
+                setBackgroundResource(R.drawable.call_verify_chip)
+                setTextColor(ContextCompat.getColorStateList(context, R.color.call_verify_chip_text))
+                stateListAnimator = null
+                minHeight = target
+                minimumHeight = target
+                setPadding(side, 0, side, 0)
                 setOnClickListener {
                     selectedId = entry.id
                     buildChips()
                     renderCurrent()
                 }
             }
-            chipsContainer.addView(button)
+            val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            params.marginEnd = (8 * density).toInt()
+            chipsContainer.addView(button, params)
         }
     }
 
