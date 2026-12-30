@@ -2783,6 +2783,7 @@
   "about.section.promise": "Our promise",
   "about.section.credits": "Credits",
   "about.credits": "Passphrases are made from the EFF’s large word list (eff.org/dice), under CC BY 3.0 US. Which part of a web address a site owns comes from the Public Suffix List (publicsuffix.org), under MPL 2.0. On Android, the password rules of known sites come from Apple’s password-manager-resources, under the MIT licence.",
+  "about.trademarks": "Klavidor is independent. Other products and services are named, and their logos shown, only to say what Klavidor works with. Those names and logos belong to their owners, and Klavidor is not affiliated with them or endorsed by them.",
   "tags.label": "Tags",
   "tags.placeholder": "Work, Personal… press Enter to add",
 

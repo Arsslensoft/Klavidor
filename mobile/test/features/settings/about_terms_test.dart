@@ -90,6 +90,13 @@ void main() {
       expect(find.textContaining('MPL 2.0'), findsOneWidget);
     });
 
+    testWidgets('says that the names and logos of others are theirs', (tester) async {
+      await _open(tester, '/about');
+
+      expect(find.text(t('about.trademarks')), findsOneWidget);
+      expect(t('about.trademarks'), contains('not affiliated'));
+    });
+
     testWidgets('opens the licences of what the app is built from', (tester) async {
       await _open(tester, '/about');
       await tester.ensureVisible(find.text(t('about.licences')));
@@ -114,6 +121,19 @@ void main() {
       expect(free, contains('AndroidX'));
       expect(free, isNot(anyOf(contains('Google ML Kit'), contains('PDFium'))));
       expect(await packages(TargetPlatform.iOS, BuildKind.store), isNot(anyOf(contains('Google ML Kit'), contains('AndroidX'))));
+    });
+
+    test('lists the font and the code from others in every build, each with its licence', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final notices = {
+        await for (final entry in nativeLicences(TargetPlatform.iOS, BuildKind.free))
+          entry.packages.single: entry.paragraphs.map((p) => p.text).join(' '),
+      };
+
+      expect(notices['Geist'], contains('SIL OPEN FONT LICENSE'));
+      expect(notices['noble-post-quantum and noble-hashes'], contains('Paul Miller'));
+      expect(notices['OpenBSD bcrypt_pbkdf and Blowfish'], allOf(contains('Ted Unangst'), contains('Niels Provos')));
+      expect(notices['zxcvbn'], contains('Dan Wheeler'));
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"

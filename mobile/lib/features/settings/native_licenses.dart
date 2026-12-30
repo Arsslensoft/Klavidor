@@ -1,5 +1,5 @@
-/// The notices of the native libraries in the phone builds, which Flutter's licence page doesn't
-/// hold by itself: it lists the Dart and Flutter packages only.
+/// The notices Flutter's licence page doesn't hold by itself, as it lists the Dart and Flutter packages
+/// only: the native libraries in the phone builds, the fonts, and the code Klavidor-core ported.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -43,8 +43,19 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ''';
 
+/// What every build holds, by the asset with its licence.
+const _bundled = {
+  'Geist': 'assets/fonts/OFL.txt',
+  'noble-post-quantum and noble-hashes': 'assets/licenses/noble.txt',
+  'OpenBSD bcrypt_pbkdf and Blowfish': 'assets/licenses/openbsd-bcrypt.txt',
+  'zxcvbn': 'assets/licenses/zxcvbn.txt',
+};
+
 /// The notices for [platform] and [build].
 Stream<LicenseEntry> nativeLicences(TargetPlatform platform, BuildKind build) async* {
+  for (final MapEntry(key: name, value: asset) in _bundled.entries) {
+    yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString(asset));
+  }
   final android = platform == TargetPlatform.android;
   final store = build == BuildKind.store;
   final apache = [if (android) ..._androidApache, if (android && store) ..._storeApache, if (store) 'PDFium'];
