@@ -7,7 +7,8 @@ pull request is a Conventional Commit, `type(scope): what the change does`: see 
 
 - [ ] **Signed off.** Every commit has `Signed-off-by` with its author's name and email (`git commit -s`;
       `git rebase --signoff main` adds it to the ones you made), certifying the
-      [DCO](https://developercertificate.org).
+      [DCO](https://developercertificate.org) for the project's licence, its
+      [additional permissions](https://github.com/Arsslensoft/Klavidor/blob/main/ADDITIONAL-PERMISSIONS.md) included.
 - [ ] **Conventional commits, one change each.** `type(scope): description`, lowercase, no period, and
       the title of this pull request follows the same rule. AI-assisted commits end with
       `Assisted-by: <model> via <tool>`, and no `Co-Authored-By`.

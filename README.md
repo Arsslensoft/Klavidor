@@ -420,6 +420,8 @@ For help with the app, see [SUPPORT.md](SUPPORT.md).
 
 ## Licence
 
-Klavidor is free software under the [GNU Affero General Public License v3.0 only](LICENSE). The
+Klavidor is free software under the [GNU Affero General Public License v3.0 only](LICENSE), with
+[additional permissions](ADDITIONAL-PERMISSIONS.md) to combine it with Google ML Kit and Google Play
+services, which the store build for Android contains, and to publish it in app stores. The
 third-party data and code it bundles keep their own licences, listed under
 [Bundled data and assets](#bundled-data-and-assets).
