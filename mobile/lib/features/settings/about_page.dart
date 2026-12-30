@@ -146,6 +146,11 @@ class AboutPage extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text(context.t('about.credits'), style: AppType.caption.copyWith(color: p.textSecondary)),
         ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(context.t('about.trademarks'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        ),
         const SizedBox(height: 14),
         GroupCard(
           child: Column(

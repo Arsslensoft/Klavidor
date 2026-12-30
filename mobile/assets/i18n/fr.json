@@ -2783,6 +2783,7 @@
   "about.section.promise": "Notre engagement",
   "about.section.credits": "Crédits",
   "about.credits": "Les phrases de passe sont faites à partir de la grande liste de mots de l’EFF (eff.org/dice), sous licence CC BY 3.0 US. La partie d’une adresse web qui appartient à un site vient de la Public Suffix List (publicsuffix.org), sous licence MPL 2.0. Sur Android, les règles de mot de passe des sites connus viennent des password-manager-resources d’Apple, sous licence MIT.",
+  "about.trademarks": "Klavidor est indépendant. Les autres produits et services sont nommés, et leurs logos affichés, uniquement pour indiquer ce avec quoi Klavidor fonctionne. Ces noms et logos appartiennent à leurs propriétaires, et Klavidor n’est ni affilié à ces derniers ni approuvé par eux.",
   "tags.label": "Étiquettes",
   "tags.placeholder": "Travail, Perso… Entrée pour ajouter",
 

@@ -114,10 +114,49 @@ SPDX-License-Identifier = "MIT"
 
 # Have I Been Pwned's list of data breaches, trimmed, with its attribution inside.
 [[annotations]]
-path = "mobile/assets/data/breaches.json"
+path = "mobile/assets/data/reports/breaches.json"
 precedence = "override"
 SPDX-FileCopyrightText = "Have I Been Pwned (https://haveibeenpwned.com)"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# 2fa.directory's lists of the sites with two-step sign-in and with passkeys, trimmed.
+[[annotations]]
+path = "mobile/assets/data/reports/two_factor.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2021 2factorauth and Contributors (https://2fa.directory)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "mobile/assets/data/reports/passkeys.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2factorauth and Contributors (https://2fa.directory)"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# zxcvbn's word lists and keyboard layouts, trimmed.
+[[annotations]]
+path = "mobile/assets/data/reports/strength_data.json"
+precedence = "override"
+SPDX-FileCopyrightText = "2012-2016 Dan Wheeler and Dropbox, Inc. (https://github.com/dropbox/zxcvbn)"
+SPDX-License-Identifier = "MIT"
+
+# The notices of the code Klavidor-core ported, shown on the app's licence page.
+[[annotations]]
+path = "mobile/assets/licenses/noble.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2022, 2024 Paul Miller (https://paulmillr.com)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "mobile/assets/licenses/openbsd-bcrypt.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["2013 Ted Unangst", "1997 Niels Provos"]
+SPDX-License-Identifier = "ISC AND BSD-3-Clause"
+
+[[annotations]]
+path = "mobile/assets/licenses/zxcvbn.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2012-2016 Dan Wheeler and Dropbox, Inc."
+SPDX-License-Identifier = "MIT"
 
 # The EFF's large word list, byte for byte.
 [[annotations]]
