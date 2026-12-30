@@ -180,7 +180,7 @@ chore(deps): update go_router to 18.2
 
 **Sign off every commit.** Klavidor uses the [Developer Certificate of Origin](https://developercertificate.org)
 (DCO), not a contributor licence agreement: by signing off you say that you wrote the change, or
-have the right to submit it, under the project's licence, its additional permission included (see
+have the right to submit it, under the project's licence, its additional permissions included (see
 [Licensing](#licensing)). Add `-s` when you commit:
 
 ```bash
@@ -217,15 +217,15 @@ on a patch (`git add -p` is interactive). Don't rewrite pushed history of `main`
 
 ## Licensing
 
-Klavidor is under the [AGPL v3 only](LICENSE), with an
-[additional permission](ADDITIONAL-PERMISSION.md) to combine it with Google ML Kit and Google Play
-services, which the store build for Android contains. That is the project's licence, and **your
-contribution is under it too, the additional permission included**: your sign-off (DCO) is your
-statement of that. You keep the copyright to what you wrote.
+Klavidor is under the [AGPL v3 only](LICENSE), with
+[additional permissions](ADDITIONAL-PERMISSIONS.md) to combine it with Google ML Kit and Google Play
+services, which the store build for Android contains, and to publish it in app stores. That is the
+project's licence, and **your contribution is under it too, the additional permissions included**:
+your sign-off (DCO) is your statement of that. You keep the copyright to what you wrote.
 
-Code that is not yours can't get that permission from you. If you copy code from a project under the
+Code that is not yours can't get those permissions from you. If you copy code from a project under the
 GPL or the AGPL, or add a dependency under one of them, say so in the pull request: only its own
-authors can allow it in the store build.
+authors can allow it in the store builds.
 
 The repository follows the [REUSE](https://reuse.software) specification:
 [`REUSE.toml`](REUSE.toml) says which licence each file is under, and the REUSE check fails a file
