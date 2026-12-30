@@ -10,9 +10,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends git curl ca-certificates unzip xz-utils libglu1-mesa clang lld python3 \
  && rm -rf /var/lib/apt/lists/*
 
-# Flutter 3.50.3 stable, checked against the release's published SHA-256.
-RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz -o /tmp/flutter.tar.xz \
- && echo "2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  /tmp/flutter.tar.xz" | sha256sum -c - \
+# Flutter 3.50.4 stable, checked against the release's published SHA-256.
+RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz -o /tmp/flutter.tar.xz \
+ && echo "42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468  /tmp/flutter.tar.xz" | sha256sum -c - \
  && tar -xJf /tmp/flutter.tar.xz -C /opt \
  && rm /tmp/flutter.tar.xz
 

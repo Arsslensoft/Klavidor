@@ -32,18 +32,18 @@ runs:
     # repository runs only actions pinned to a commit, so it can't be used.
     # The SDK is cloned in every job and restored from no cache: the commit answers for the files of a
     # fresh clone, not for the Dart SDK and tools a used one holds in bin/cache, which git ignores.
-    - name: Flutter 3.50.3
+    - name: Flutter 3.50.4
       shell: bash
       env:
-        SDK: ${{ runner.tool_cache }}/flutter-3.50.3
+        SDK: ${{ runner.tool_cache }}/flutter-3.50.4
         # The commit of the release, "hash" in Flutter's releases_linux.json (tool/ci/check_flutter_pin.mjs
         # checks it).
-        FLUTTER_COMMIT: "493b58a7f990b9f69491a0116208c713946ece77" # release 3.50.3
+        FLUTTER_COMMIT: "fd84ba6db81a704a5cc59ea539c3ecc244c930b3" # release 3.50.4
       run: |
         # GitHub drops a clone now and then: try three times before failing the job.
         for attempt in 1 2 3; do
           rm -rf "$SDK"
-          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$SDK" && break
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$SDK" && break
           [ "$attempt" = 3 ] && exit 1
           echo "::warning::cloning Flutter failed (attempt $attempt of 3), retrying in $((attempt * 15))s"
           sleep $((attempt * 15))
