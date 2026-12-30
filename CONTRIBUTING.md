@@ -69,8 +69,8 @@ has a test in `mobile/test/flows` or beside the feature.
 ## The store build and the free build
 
 Klavidor is built twice from one tree. The **store build** is `mobile/pubspec.lock` as checked out,
-with the closed parts the stores need (`mobile/packages/parts_store`: ML Kit, Play billing, and so
-on). The **free build**, for F-Droid and the releases page, swaps those for free ones
+with the closed parts of the stores' versions (`mobile/packages/parts_store`: ML Kit and Google Play
+services). The **free build**, for F-Droid and the releases page, swaps those for free ones
 (`mobile/packages/parts_free`) and has its own lockfile, `mobile/pubspec.free.lock`. CI checks
 both, and a release is built twice from the free build and compared byte for byte
 ([docs/reproducible-builds.md](docs/reproducible-builds.md)).
@@ -180,7 +180,8 @@ chore(deps): update go_router to 18.2
 
 **Sign off every commit.** Klavidor uses the [Developer Certificate of Origin](https://developercertificate.org)
 (DCO), not a contributor licence agreement: by signing off you say that you wrote the change, or
-have the right to submit it, under the project's licence. Add `-s` when you commit:
+have the right to submit it, under the project's licence, its additional permission included (see
+[Licensing](#licensing)). Add `-s` when you commit:
 
 ```bash
 git commit -s -m "fix(qr): read a vault QR that was exported before the format bump"
@@ -216,8 +217,17 @@ on a patch (`git add -p` is interactive). Don't rewrite pushed history of `main`
 
 ## Licensing
 
-Klavidor is under the [AGPL v3 only](LICENSE), and your contribution is too: the DCO is your
-statement of that. The repository follows the [REUSE](https://reuse.software) specification:
+Klavidor is under the [AGPL v3 only](LICENSE), with an
+[additional permission](ADDITIONAL-PERMISSION.md) to combine it with Google ML Kit and Google Play
+services, which the store build for Android contains. That is the project's licence, and **your
+contribution is under it too, the additional permission included**: your sign-off (DCO) is your
+statement of that. You keep the copyright to what you wrote.
+
+Code that is not yours can't get that permission from you. If you copy code from a project under the
+GPL or the AGPL, or add a dependency under one of them, say so in the pull request: only its own
+authors can allow it in the store build.
+
+The repository follows the [REUSE](https://reuse.software) specification:
 [`REUSE.toml`](REUSE.toml) says which licence each file is under, and the REUSE check fails a file
 it doesn't cover. New third-party data, fonts or code need their licence named there, a credit in
 the README's "Bundled data and assets", and a licence that allows an AGPL-3.0-only program to
