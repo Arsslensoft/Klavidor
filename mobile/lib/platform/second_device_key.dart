@@ -190,6 +190,7 @@ class _HardwarePqDeviceKey implements KmPqDeviceKey {
     try {
       return await _keys.secondSign(_entry, message);
     } on DeviceKeyError catch (e) {
+      if (e.problem == DeviceKeyProblem.missing) throw KmSecondKeyGone(e.message);
       throw KmSecondKeyBusy(e.message);
     }
   }

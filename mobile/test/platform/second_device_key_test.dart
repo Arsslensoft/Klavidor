@@ -19,6 +19,9 @@ class _SecondKeys extends FakeDeviceKeys implements SecondDeviceKeys {
   /// A chip that signs with another key than the one it shows.
   var faulty = false;
 
+  /// What the next signatures are refused with, once the key is made.
+  DeviceKeyProblem? signRefuses;
+
   @override
   Future<SecondKeyInfo> createSecond(String tag) async {
     final seed = seeds[tag] = KmSoftwarePqDeviceKey.newSeed();
@@ -33,8 +36,10 @@ class _SecondKeys extends FakeDeviceKeys implements SecondDeviceKeys {
   }
 
   @override
-  Future<Uint8List> secondSign(Map<String, Object?> entry, Uint8List message) async =>
-      mlDsa.sign(MlDsaLevel.l87, faulty ? KmSoftwarePqDeviceKey.newSeed() : seeds[entry['tag']]!, message);
+  Future<Uint8List> secondSign(Map<String, Object?> entry, Uint8List message) async {
+    if (signRefuses case final problem?) throw DeviceKeyError(problem);
+    return mlDsa.sign(MlDsaLevel.l87, faulty ? KmSoftwarePqDeviceKey.newSeed() : seeds[entry['tag']]!, message);
+  }
 }
 
 /// The vault's values, each read a copy as a sealed store gives.
@@ -119,6 +124,17 @@ void main() {
     keys.refuses = DeviceKeyProblem.failed;
 
     await expectLater(PhoneSecondKeyStore(keys, reference).read(), throwsA(isA<KmSecondKeyBusy>()));
+  });
+
+  test('a key found gone only when it signs is said to be gone, and a failing chip to be busy', () async {
+    final keys = _SecondKeys();
+    final key = (await PhoneSecondKeyStore(keys, _reference()).readOrMake())!;
+
+    keys.signRefuses = DeviceKeyProblem.missing;
+    await expectLater(key.sign(Uint8List(88)), throwsA(isA<KmSecondKeyGone>()));
+
+    keys.signRefuses = DeviceKeyProblem.failed;
+    await expectLater(key.sign(Uint8List(88)), throwsA(isA<KmSecondKeyBusy>()));
   });
 
   test('for a stored session the key is saved before it is used, and two at once end with one', () async {
