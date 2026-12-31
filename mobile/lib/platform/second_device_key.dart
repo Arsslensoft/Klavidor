@@ -100,8 +100,9 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
     final session = await (load ?? values!.load)(keyKemlockSession);
     if (session is! Map<String, Object?>) return null;
     final deviceKey = session['deviceKey'];
-    if (deviceKey is! Map<String, Object?> || deviceKey['tag'] != reference['tag'] || deviceKey['scalar'] != reference['scalar'])
+    if (deviceKey is! Map<String, Object?> || deviceKey['tag'] != reference['tag'] || deviceKey['scalar'] != reference['scalar']) {
       return null;
+    }
     return (session: session, deviceKey: deviceKey);
   }
 

@@ -958,12 +958,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (confirming)
-            Text(context.t('kemlock.$wayOut.warning'))
-          else ...[
-            Text(problem),
-            if (hint != null) Text(hint),
-          ],
+          if (confirming) Text(context.t('kemlock.$wayOut.warning')) else ...[Text(problem), if (hint != null) Text(hint)],
           Wrap(
             spacing: 8,
             children: [
