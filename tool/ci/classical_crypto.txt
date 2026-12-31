@@ -1,0 +1,79 @@
+# Files that may use P-256, Ed25519, X25519, RSA or ristretto255, for check_classical_crypto.mjs.
+# One entry a line: a path, then why. "Partner" names the post-quantum half used beside it; "Outside"
+# who needs the older algorithm. Protocol code is Klavidor-core's, with its own list.
+
+# Tests and development tools
+mobile/test/  Tests of the listed code.
+mobile/android/app/src/test/  Tests of the listed code.
+mobile/ios/RunnerTests/  Tests of the listed code.
+mobile/packages/unified_push/test/  Tests of the listed code.
+mobile/tool/keys/  Makes and checks SSH and PGP key fixtures, run by hand.
+mobile/tool/pgp/  Makes and checks PGP fixtures, run by hand.
+
+# Device keys
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/devicekeys/DeviceKeyChannel.kt  P-256 device proofs (partner: the ML-DSA-87 device key); RSA opens trust2 copies (partner: trust3).
+mobile/ios/Runner/DeviceKeyChannel.swift  P-256 device proofs (partner: ML-DSA-87) and trust wraps (partner: trust3's secret).
+mobile/lib/platform/device_keys.dart  The P-256 device key; partner: the ML-DSA-87 device key.
+mobile/lib/features/agent_access/agent_approver_service.dart  A runner's device proof key; partner: its ML-DSA key, and sig2 and kx1 approvals.
+
+# Local autofill, Safe Codes and inbox keys: left as they are, on files that never leave the phone
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/autofill/AutofillKey.kt  Local autofill keys: RSA saves without a prompt; P-256 with the phone's binder key.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/autofill/SealBinder.kt  P-256 with a secret held by the phone's hardware.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/callverify/CallVerifyStore.kt  Safe Codes' local RSA keys, on files that never leave the phone.
+mobile/ios/Shared/AutofillKey.swift  P-256 in the Secure Enclave with the phone's binder key.
+mobile/ios/Shared/PasskeyInbox.swift  The passkey inbox: P-256 with the phone's binder key; ES256 passkeys.
+mobile/ios/Runner/AutofillChannel.swift  Checks the P-256 inbox key handed to the extension.
+mobile/lib/app/autofill_host.dart  Opens the phone's inboxes: P-256 with the hardware secret.
+mobile/lib/features/autofill/form_inbox.dart  The card and identity inbox: P-256 with the hardware secret.
+mobile/lib/features/logins/login_inbox.dart  The login inbox: P-256 with the hardware secret.
+mobile/lib/vault/vault_controller.dart  Makes the passkey inbox's P-256 key, used with the hardware secret.
+mobile/lib/crypto/p256.dart  Passes on core's P-256 for the inboxes and security keys.
+
+# Passkeys: the website chooses, ML-DSA preferred
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/P256.kt  Outside: ES256 passkeys; also the inboxes' P-256, with a hardware secret.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/PasskeyBytes.kt  Outside: ES256 passkeys for sites that take no ML-DSA.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/PasskeyKey.kt  Outside: signs with ES256 passkeys; ML-DSA preferred.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/PasskeyRequests.kt  Outside: picks ES256 only when a site takes no ML-DSA.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/PasskeyStore.kt  Outside: keeps ES256 passkeys.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/Inbox.kt  Outside: ES256 passkeys waiting to be saved.
+mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/autofill/CopyFormat.kt  Outside: ES256 passkeys in the autofill copy.
+mobile/ios/Shared/PasskeyBytes.swift  Outside: ES256 passkeys for sites that take no ML-DSA.
+mobile/ios/Shared/PasskeyKey.swift  Outside: signs with ES256 passkeys; ML-DSA preferred.
+mobile/lib/features/passkeys/passkey_inbox.dart  ES256 passkeys, sealed with P-256 and the hardware secret.
+
+# Browser push: the phone's subscription key is P-256
+mobile/packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/EndpointStore.kt  Outside: browser push.
+mobile/packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/UnifiedPushPlugin.kt  Outside: browser push.
+mobile/packages/unified_push/lib/unified_push.dart  Outside: browser push.
+mobile/packages/kemlock_ports/lib/src/push.dart  Outside: browser push.
+
+# Hardware security keys and smart cards
+mobile/lib/security_key/fido/client_pin.dart  Outside: the CTAP PIN protocol is P-256.
+mobile/lib/security_key/fido/pin_protocol.dart  Outside: the CTAP PIN protocol is P-256.
+mobile/lib/security_key/hmac_secret.dart  Outside: the CTAP PIN protocol is P-256.
+mobile/lib/security_key/openpgp_card/card_commands.dart  Outside: what OpenPGP cards take.
+mobile/lib/security_key/openpgp_card/card_data.dart  Outside: what OpenPGP cards hold.
+mobile/lib/security_key/openpgp_card/card_move.dart  Outside: moves keys onto OpenPGP cards.
+mobile/lib/security_key/openpgp_card/card_operations.dart  Outside: signing and decrypting on OpenPGP cards.
+mobile/lib/security_key/openpgp_card/card_session.dart  Outside: talks to OpenPGP cards.
+mobile/lib/security_key/piv/piv_data.dart  Outside: what PIV cards hold.
+mobile/lib/security_key/piv/piv_operations.dart  Outside: what PIV cards do.
+mobile/lib/features/security_keys/openpgp_card_keys_sheets.dart  Outside: offers an OpenPGP card's key types.
+mobile/lib/features/security_keys/piv_controller.dart  Outside: PIV card keys.
+mobile/lib/features/security_keys/piv_generate_sheet.dart  Outside: offers a PIV card's key types.
+
+# SSH, signing and PGP keys people make or import: other programs need these formats, and the
+# post-quantum types are offered first
+mobile/lib/features/keys/generate_key_sheet.dart  Outside: offers key types; post-quantum first.
+mobile/lib/features/keys/key_subkey_sheet.dart  Outside: offers subkey types; post-quantum first.
+mobile/lib/features/keys/verify_sheet.dart  Outside: verifies SSH signatures.
+mobile/lib/features/pgp/encrypt_sheet.dart  Outside: names the recipients' OpenPGP key types.
+mobile/lib/features/pgp/sign_sheet.dart  Outside: names the OpenPGP signing key types.
+mobile/lib/features/pgp/pgp_people.dart  Outside: other people's OpenPGP keys.
+mobile/lib/features/pgp/pgp_widgets.dart  Outside: names OpenPGP algorithms.
+mobile/lib/crypto/keys/openpgp/rsa.dart  Passes on core's RSA OpenPGP code.
+mobile/lib/crypto/opaque/ristretto255.dart  Passes on core's ristretto255 (partner in opaque2: ML-KEM around the OPRF).
+
+# App stores
+mobile/tool/release/play_upload.mjs  Outside: Google Play's API takes RSA service account signatures.
+mobile/tool/release/sign_bundle.sh  Outside: app store signatures.

@@ -114,6 +114,13 @@ jobs:
         working-directory: .
         run: node --test .github/scripts/dependency-guard/guard.test.mjs
 
+      # P-256, Ed25519, X25519, RSA and ristretto255 only where tool/ci/classical_crypto.txt says why
+      - name: Older public-key cryptography
+        working-directory: .
+        run: |
+          node --test tool/ci/check_classical_crypto.test.mjs
+          node tool/ci/check_classical_crypto.mjs
+
       # mldsa-native is vendored unmodified: SOURCE names every file under upstream/ with its SHA-256,
       # and there is no other
       - name: ML-DSA's sources are the ones SOURCE lists
