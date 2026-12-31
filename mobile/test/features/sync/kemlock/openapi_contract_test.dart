@@ -3,8 +3,8 @@
 // commit in SOURCE.json, never edited).
 //
 // - The checker itself (openapi_checker.dart): what it reports on made-up exchanges.
-// - The client's flows through the fakes with the checker on: the combined sign-in of `/kem/v2/auth/` and the second
-//   device key's proof wherever it goes, a second step, SSO, passkeys,
+// - The client's flows through the fakes with the checker on: the combined sign-in of `/kem/v2/auth/`, the move that may
+//   follow it, the sign-up, the second device key's proof wherever it goes, a second step, SSO, passkeys,
 //   approvals, devices, the account's keys, sync with files and the manifest, the trusted-device copy, the duplicate cleaner,
 //   Sends, and the space routes. Every request the app sends and every answer a fake gives is checked, and no violation is
 //   left but the known gaps of the spec below (told to the server session).
@@ -41,6 +41,7 @@ import 'package:kemlock/features/sync/kemlock/km_dedup_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_proof.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
+import 'package:kemlock/features/sync/kemlock/km_register.dart';
 import 'package:kemlock/features/sync/kemlock/km_rotation.dart';
 import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
@@ -383,6 +384,52 @@ void main() {
       final finish = _body(server, '/kem/v2/auth/sign-in/finish');
       expect(finish['protocol'], 2);
       expect(finish['epoch'], 1);
+    });
+
+    test('a sign-in that may move the account proves a new record and has it kept', () async {
+      final checker = _checkerOn(null);
+      final server = current()..offerMove = true;
+      await server.registerOpaque(_password, account);
+      final (:signIn, api: _) = _signIn(server, second: _SecondKey());
+
+      await signIn.ways(_email);
+      expect(await signIn.password(_email, _password), isA<KmSignedIn>());
+
+      // The client says nothing of a move that failed, so the fake's account says whether it was made
+      expect(server.accountProtocol, 2);
+      _expectClean(checker, [
+        'POST /kem/v2/auth/sign-in/finish',
+        'POST /kem/v2/account/sign-in/start',
+        'POST /kem/v2/account/sign-in/prove',
+        'POST /kem/v2/account/sign-in/commit',
+      ]);
+    });
+
+    test('a sign-up makes an opaque2 account', () async {
+      final checker = _checkerOn(null);
+      final server = current()..features.addAll(['opaque2', 'secret-key']);
+
+      final made = await registerKmAccount(
+        api: KmApi(server.client),
+        server: _server,
+        email: _email,
+        name: 'Me',
+        password: _password,
+        secretKey: KmSecretKeyV2.generate(),
+        strength: (password, userInputs) => 4,
+        inviteToken: 'invite-token',
+        opaque2: FakeKmOpaque2(),
+        argon2: cheapArgon2,
+        newId: () => _userId,
+      );
+
+      expect(made.userId, _userId);
+      _expectClean(checker, [
+        'GET /kem/v1/config',
+        'POST /kem/v1/auth/prelogin',
+        'POST /kem/v2/auth/register/start',
+        'POST /kem/v2/auth/register/finish',
+      ]);
     });
 
     test('the second key proves every other request that starts or renews a session, or hands the vault on', () async {

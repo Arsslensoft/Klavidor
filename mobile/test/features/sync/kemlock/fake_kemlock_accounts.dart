@@ -278,6 +278,11 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   Uint8List? opaque2Record;
   final _signIns = <String, String>{};
 
+  /// Whether a password sign-in of an `opaque1` account, or of one on an older epoch, answers a `moveGrant`.
+  var offerMove = false;
+  Uint8List? _moveSession;
+  Map<String, Object?>? _proved;
+
   /// What `/auth/methods` answers.
   Map<String, Object?> methods = {
     'methods': ['password'],
@@ -528,20 +533,82 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
     if (refusal case final slug?) return problem(403, slug);
     devicesSeen.add(body['device']! as Map<String, Object?>);
     final named = serverKeys!.identity.publicKey;
+    final grant = offerMove && (protocol == 1 || accountEpoch < serverKeys!.active) ? 'move-grant' : null;
+    if (grant != null) _moveSession = sessionKey;
     return _signedIn(
       jkt,
       extra: {
+        'moveGrant': ?grant,
         'identity': {'publicKey': b64urlEncode(named), 'mac': b64urlEncode(kmIdentityMac(protocol, sessionKey, named))},
       },
     );
   }
 
-  /// The sign-in routes of `/kem/v2/auth/`, which a server with [serverKeys] serves: the combined one, and `opaque2`'s own
-  /// first step.
+  /// The routes of a move (`/kem/v2/account/sign-in/*`): the new record is proved against the sign-in's session key, and
+  /// kept by the commit.
+  http.Response _move(http.Request request, String route) {
+    final proof = proofOf(request);
+    if (proof is http.Response) return proof;
+    if (boundKey(request) != proof) return problem(401, 'unauthorized');
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    switch (route) {
+      case 'start':
+        if (body['grant'] != 'move-grant') return problem(400, 'invalid-request');
+        return answer({'epoch': serverKeys!.active, 'response': b64urlEncode(Uint8List(60)), 'ticket': 'ticket-1'});
+      case 'prove':
+        final upload = b64urlDecode(body['upload']! as String);
+        final expected = kmRecordMac(
+          moveKey: kmMoveKey(_moveSession!),
+          epoch: serverKeys!.active,
+          keyVersion: body['keyVersion']! as int,
+          upload: upload,
+          wrappedRootKey: b64urlDecode(body['wrappedRootKey']! as String),
+        );
+        if (!constantTimeEquals(b64urlDecode(body['recordMac']! as String), expected)) return problem(400, 'invalid-request');
+        _proved = body;
+        return answer({'pending': 'pending-1', 'loginResponse': b64urlEncode(FakeKmOpaque2.response(upload))});
+      case 'commit':
+        final proved = _proved;
+        if (proved == null || body['pending'] != 'pending-1') return problem(400, 'invalid-request');
+        final upload = b64urlDecode(proved['upload']! as String);
+        if (!constantTimeEquals(b64urlDecode(body['finalization']! as String), FakeKmOpaque2.finalization(upload))) {
+          return problem(400, 'invalid-request');
+        }
+        opaque2Record = upload;
+        accountProtocol = 2;
+        accountEpoch = serverKeys!.active;
+        material = {...material, 'wrappedRootKey': proved['wrappedRootKey'], 'authProtocolVersion': 2, 'opaqueEpoch': accountEpoch};
+        return answer(const {}, status: 204);
+      default:
+        return problem(404, 'not-found');
+    }
+  }
+
+  /// The routes of an `opaque2` sign-up (`/kem/v2/auth/register/*`), which take no proof.
+  http.Response _register(http.Request request, String route) {
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    switch (route) {
+      case 'start':
+        final made = b64urlEncode(Uint8List(60));
+        return answer({'epoch': body['epoch'], 'response': made, 'sealedOprfResp': made});
+      case 'finish':
+        return answer({'userId': body['userId'], 'admin': false}, status: 201);
+      default:
+        return problem(404, 'not-found');
+    }
+  }
+
+  /// The `/kem/v2/` routes, which a server with [serverKeys] serves: the combined sign-in, `opaque2`'s own first step, the
+  /// sign-up and the move.
   @override
   Future<http.Response?> otherRoute(http.Request request, String path) async {
+    if (serverKeys == null) return null;
+    const move = '/kem/v2/account/sign-in/';
+    if (path.startsWith(move)) return _move(request, path.substring(move.length));
+    const register = '/kem/v2/auth/register/';
+    if (path.startsWith(register)) return _register(request, path.substring(register.length));
     const auth = '/kem/v2/auth/';
-    if (serverKeys == null || !path.startsWith(auth)) return null;
+    if (!path.startsWith(auth)) return null;
     final proof = proofOf(request);
     if (proof is http.Response) return proof;
     final jkt = proof as String;
