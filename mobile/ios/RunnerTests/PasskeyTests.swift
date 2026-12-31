@@ -888,6 +888,7 @@ final class PasskeyTests: XCTestCase {
       XCTAssertTrue(
         try MlDsa.verify(
           try XCTUnwrap(algorithm.level), publicKey: try bytes(level, "publicKey"), message: signed, signature: assertion.signature))
+      XCTAssertNotEqual(assertion.signature, try bytes(level, "signature"))
     }
   }
 

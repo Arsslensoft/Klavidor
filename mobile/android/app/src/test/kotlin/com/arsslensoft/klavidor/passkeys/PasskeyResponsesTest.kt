@@ -231,6 +231,7 @@ class PasskeyResponsesTest {
             // Hedged, so it isn't the vector's own, but it signs the vector's bytes
             val levelOfKey = MlDsa.Level.entries.single { "ML-DSA-${it.id}" == level.getString("name") }
             assertTrue(MlDsa.verify(levelOfKey, bytes(level, "publicKey"), bytes(mlDsa, "signedBytes"), signature))
+            assertFalse(bytes(level, "signature").contentEquals(signature))
         }
     }
 
