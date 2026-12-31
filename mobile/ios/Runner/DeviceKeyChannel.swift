@@ -334,8 +334,9 @@ enum SecondDeviceKey {
         do {
           return try SecureEnclave.MLDSA87.PrivateKey(dataRepresentation: blob).publicKey.rawRepresentation
         } catch {
-          // Another phone's blob, or a Secure Enclave that was erased since
-          throw DeviceKeyError.missing
+          // A passing error of the Secure Enclave looks no different from a blob it will never open, and taking it for a
+          // lost key would end the session: the key is only unusable for now
+          throw DeviceKeyError.failed(error.localizedDescription)
         }
       }
     #endif

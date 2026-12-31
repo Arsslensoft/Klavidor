@@ -490,9 +490,16 @@ object DeviceKeystore {
             KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE,
         )
 
-    /** The second key's public key, or null when there is none under [tag]. */
+    /** The second key's public key, or null when there is none under [tag]. Throws when the Keystore can't say. */
     fun secondPoint(tag: String): ByteArray? {
-        val certificate = keyStore().getCertificate(DeviceKeyFormat.alias(tag)) ?: return null
+        val alias = DeviceKeyFormat.alias(tag)
+        val store = keyStore()
+        val certificate = store.getCertificate(alias)
+        if (certificate == null) {
+            // getCertificate answers null for a passing error too: getKey says which. Null is no key, a throw is a failure
+            if (store.getKey(alias, null) == null) return null
+            throw DeviceKeyError.Failed("The key's certificate can't be read")
+        }
         return DeviceKeyFormat.secondPublicKey(certificate.publicKey.encoded)
     }
 
