@@ -74,7 +74,7 @@ object PasskeyResponses {
                 userHandle = B64.url(options.userHandle),
                 userName = options.userName,
                 userDisplayName = options.userDisplayName,
-                privateKey = B64.encode(made.toPkcs8()),
+                privateKey = made.toPkcs8().let { pkcs8 -> B64.encode(pkcs8).also { pkcs8.fill(0) } },
                 createdAt = createdAt,
                 algorithm = algorithm.cose,
             )
@@ -92,15 +92,17 @@ object PasskeyResponses {
      * would vouch for client data Klavidor never saw, with whatever origin the app wrote there.
      */
     fun assertion(passkey: PasskeyEntry, challenge: ByteArray, origin: String, clientDataHash: ByteArray?): String {
-        val pkcs8 = B64.decode(passkey.privateKey ?: throw IllegalArgumentException("No key"))
-        val key = PasskeyKey.read(pkcs8, passkey.algorithm)
         val authData = PasskeyBytes.assertionAuthData(passkey.rpId)
         val clientData = clientDataJson("webauthn.get", challenge, origin).toByteArray(Charsets.UTF_8)
         val browsersHash = clientDataHash?.takeIf { !origin.startsWith(APP_ORIGIN) }
+        val pkcs8 = B64.decode(passkey.privateKey ?: throw IllegalArgumentException("No key"))
+        var key: PasskeyKey? = null
         val signature = try {
-            key.sign(PasskeyBytes.signedBytes(authData, browsersHash ?: PasskeyBytes.sha256(clientData)))
+            val read = PasskeyKey.read(pkcs8, passkey.algorithm).also { key = it }
+            read.sign(PasskeyBytes.signedBytes(authData, browsersHash ?: PasskeyBytes.sha256(clientData)))
         } finally {
-            key.wipe()
+            pkcs8.fill(0)
+            key?.wipe()
         }
         val id = B64.url(B64.fromUrl(passkey.credentialId))
         return Json.write(

@@ -57,7 +57,13 @@ final class PasskeyKey {
     self.algorithm = algorithm
     p256 = nil
     self.seed = seed
-    publicKey = try MlDsa.publicKeyFromSeed(level, seed: seed)
+    do {
+      publicKey = try MlDsa.publicKeyFromSeed(level, seed: seed)
+    } catch {
+      // No deinit runs for a key that was never made
+      self.seed.resetBytes(in: self.seed.startIndex..<self.seed.endIndex)
+      throw error
+    }
   }
 
   deinit { seed.resetBytes(in: seed.startIndex..<seed.endIndex) }
