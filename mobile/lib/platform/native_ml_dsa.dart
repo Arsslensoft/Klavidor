@@ -208,10 +208,12 @@ final class NativeMlDsa implements MlDsaProvider {
     _requireLength(seed, _seedLength, 'seed');
     return _withBuffers((buffers) {
       final publicKey = buffers.room(level.publicKeyLength);
+      // Copied before the secret key is allocated: a throw here would otherwise leave that key unfreed.
+      final seedCopy = buffers.copy(seed);
       final secretKey = _allocate(level.secretKeyLength);
       final result = _keypair(
         level.parameterSet,
-        buffers.copy(seed),
+        seedCopy,
         seed.length,
         publicKey,
         level.publicKeyLength,
