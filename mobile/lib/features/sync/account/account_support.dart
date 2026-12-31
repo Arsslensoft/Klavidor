@@ -135,8 +135,7 @@ KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
     opaque2: parts.opaque2,
     pins: keys,
     // The pin a sign-in left, else the one the vault's own list of servers names
-    loadPinnedOpaque2ServerKey: (server) async =>
-        await keys?.opaque2ServerKey(server) ?? VaultKmSecretKeyStore.listedIdentityKey(listed, server),
+    loadPinnedOpaque2ServerKey: (server) async => await keys?.identityKey(server, listed),
     argon2: parts.argon2,
     clock: ref.read(clockProvider),
   );

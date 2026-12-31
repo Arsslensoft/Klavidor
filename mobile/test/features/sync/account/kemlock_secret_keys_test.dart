@@ -1,5 +1,8 @@
 // The Secret Keys and downgrade pins kept in the vault's sealed values.
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart' show KemlockServer;
@@ -261,5 +264,57 @@ void main() {
       expect(await store.minSecretKeyVersion(_server, mail), 2);
       expect(await store.minAuthProtocolVersion(_server, mail), 2);
     });
+  });
+
+  test('a restored server drops only what a sign-in of that account requires', () async {
+    final store = VaultKmSecretKeyStore(KmMemoryValues());
+    final older = Uri.parse('https://old.example.com');
+    final other = Uri.parse('https://other.example.com');
+    final key = KmSecretKeyV2.generate();
+    final identity = Uint8List(2624);
+    await store.keep(_server, userId: _user, email: 'me@example.com', v2: key, keyVersion: 1);
+    for (final server in [_server, older, other]) {
+      await store.pinAuthProtocolVersion(server, 'me@example.com', 2);
+      await store.pinSecretKeyVersion(server, 'me@example.com', 2);
+    }
+    await store.pinAddressChange(_server, 'me@example.com', secretKeyVersion: 2, authProtocolVersion: 2);
+    await store.pinAuthProtocolVersion(_server, 'someone@example.com', 2);
+    await store.pinOpaque2ServerKey(_server, identity);
+    expect(await store.restored(_server, 'me@example.com'), isFalse);
+
+    await store.forgetServerProof(
+      _server,
+      'Me@example.com',
+      listed: [KemlockServer(url: older.toString(), role: KemlockServer.home)],
+    );
+
+    for (final server in [_server, older]) {
+      expect(await store.minAuthProtocolVersion(server, 'me@example.com'), 1, reason: server.host);
+      expect(await store.minSecretKeyVersion(server, 'me@example.com'), 0, reason: server.host);
+    }
+    expect(await store.minAuthProtocolVersion(other, 'me@example.com'), 2, reason: 'another server’s account');
+    expect(await store.minAuthProtocolVersion(_server, 'someone@example.com'), 2);
+    expect(await store.opaque2ServerKey(_server), identity);
+    expect(await store.loadSecretKeyV2(_server, _user), key);
+    expect(await store.restored(_server, 'me@example.com'), isTrue);
+    await store.clearRestored(_server, 'me@example.com');
+    expect(await store.restored(_server, 'me@example.com'), isFalse);
+  });
+
+  test('a server set up again loses its identity key, the listed one too, and nothing else', () async {
+    final store = VaultKmSecretKeyStore(KmMemoryValues());
+    final identity = Uint8List(2624);
+    final listed = [KemlockServer(url: _server.toString(), role: KemlockServer.home, identityKey: b64urlEncode(identity))];
+    await store.pinOpaque2ServerKey(_server, identity);
+    await store.pinAuthProtocolVersion(_server, 'me@example.com', 2);
+    expect(await store.identityKey(_server, listed), identity);
+
+    await store.forgetServerIdentity(_server);
+
+    expect(await store.identityKey(_server, listed), isNull);
+    expect(await store.minAuthProtocolVersion(_server, 'me@example.com'), 2);
+    final next = Uint8List(2624)..[0] = 1;
+    await store.pinOpaque2ServerKey(_server, next);
+    expect(await store.identityKey(_server, listed), next);
   });
 }

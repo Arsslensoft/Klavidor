@@ -41,6 +41,20 @@ Future<void> _tap(WidgetTester tester, String key) async {
 void main() {
   setUpAll(makeAccountOwner);
 
+  for (final (version, offered) in [(0, true), (1, true), (2, false)]) {
+    testWidgets('a stronger Secret Key is offered for versions 0 and 1: version $version', (tester) async {
+      await openAccountWidget(
+        tester,
+        AccountRoutes(),
+        () => KemlockSecretKeySheet(
+          profile: KmProfile(userId: accountUserId, email: accountEmail, secretKeyVersion: version),
+        ),
+      );
+
+      expect(find.text(t('kemlock.acct.secretKey.stronger')), offered ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('an account with no Secret Key has nothing to enter or show', (tester) async {
     await openAccountWidget(
       tester,
