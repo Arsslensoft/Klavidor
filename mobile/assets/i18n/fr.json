@@ -4799,5 +4799,8 @@
   "convert.delete.confirm": "Le supprimer",
   "convert.delete.keep": "Garder les deux",
   "convert.field.checkedAddresses": "Adresses vérifiées",
+  "convert.field.checkedOn": "Vérifié le",
+  "convert.field.document": "Document",
+  "convert.field.wordlist": "Liste de mots",
   "convert.done": "Type changé"
 }

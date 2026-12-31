@@ -71,7 +71,7 @@ const convertLabelIds = {
   'cardholder': 'cards.field.cardholder',
   'certificate': 'links.kind.certificate',
   'checkedAddresses': 'convert.field.checkedAddresses',
-  'checkedOn': 'contacts.checked',
+  'checkedOn': 'convert.field.checkedOn',
   'city': 'identities.field.city',
   'codes': 'addBackup.field.codes',
   'company': 'identities.field.company',
@@ -79,7 +79,7 @@ const convertLabelIds = {
   'country': 'identities.field.country',
   'cvv': 'cards.field.code',
   'digits': 'addAccount.field.digits',
-  'document': 'identities.documents',
+  'document': 'convert.field.document',
   'driversLicence': 'identities.doc.driversLicence',
   'email': 'identities.field.email',
   'expires': 'cards.field.expiry',
@@ -114,7 +114,7 @@ const convertLabelIds = {
   'username': 'logins.username',
   'validFrom': 'cards.field.validFrom',
   'website': 'logins.website',
-  'wordlist': 'app.settings.language',
+  'wordlist': 'convert.field.wordlist',
 };
 
 /// Changes [entry]'s type: lists what it can become, then opens the create form of the one picked, filled in. Leaving that form
