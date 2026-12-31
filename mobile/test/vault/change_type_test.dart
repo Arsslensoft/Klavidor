@@ -14,6 +14,7 @@ import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/custom_field.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
@@ -124,14 +125,15 @@ void main() {
   final space = uuid(0x5a);
   final everyone = uuid(0xe0);
 
-  /// Reports [space] as Alice's, with [_login] in a collection Bob has [bob] on.
+  /// Reports [space] as Alice's, with the items in a collection Bob has [bob] on.
   void reportSpace(CollectionPermission bob) {
     final alice = Person(1);
     final other = Person(2);
     final chain = ChainBuilder(space)
       ..create(alice, collection: everyone)
       ..invite(alice, other, grants: {everyone: bob});
-    final hold = SpaceHold(chain: chain.state, account: alice.id, collections: {_loginId: everyone, _serviceId: everyone});
+    final collections = {_loginId: everyone, _noteId: everyone, _serviceId: everyone};
+    final hold = SpaceHold(chain: chain.state, account: alice.id, collections: collections);
     container.read(hiddenPasswordsProvider.notifier).remember(space, hold);
   }
 
@@ -321,7 +323,7 @@ void main() {
 
       expect(await controller().changeType(login, draft, old: OldItem.trash), isFalse);
 
-      expect(toast()?.message, t('space.item.readOnly'));
+      expect(toast()?.message, t('convert.refused'));
       expect(state().notes, isEmpty);
       expect(state().logins.single.trashedAt, isNull);
       expect(container.read(hiddenPasswordsProvider).hiddenFromSome(login), isTrue);
@@ -329,6 +331,22 @@ void main() {
       expect(container.read(hiddenPasswordsProvider).hiddenFromSome(login), isFalse);
       // No chain reported: it can't be said that nobody is kept from it
       expect(const HiddenPasswords().hiddenFromSome(login), isTrue);
+    });
+
+    test('keeps the type of any item whose hidden field a member sees masked', () async {
+      const door = CustomField(name: 'Door', value: 'made-up-door', kind: CustomFieldKind.hidden);
+      await open(notes: [_note.copyWith(fields: [door]).inSpace(space)]);
+      reportSpace(CollectionPermission.viewHidePasswords);
+      final note = state().notes.single;
+      final draft = (await convert(note, ConvertKind.backupCodes)).entry;
+
+      expect(await controller().changeType(note, draft, old: OldItem.trash), isFalse);
+
+      expect(toast()?.message, t('convert.refused'));
+      expect(state().backupServices, isEmpty);
+      expect(state().notes.single.trashedAt, isNull);
+      // With no hidden field there is nothing to keep from anyone
+      expect(container.read(hiddenPasswordsProvider).hiddenFromSome(_note.inSpace(space)), isFalse);
     });
 
     test('changes a key into a note and back again', () async {

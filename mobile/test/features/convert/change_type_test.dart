@@ -223,6 +223,32 @@ void main() {
     expect(action, findsOneWidget);
   });
 
+  testWidgets('a note with a hidden field that a member of its space sees masked has no Change type', (tester) async {
+    final space = uuid(0x5a);
+    final everyone = uuid(0xe0);
+    final alice = Person(1);
+    final bob = Person(2);
+    SpaceHold holdFor(CollectionPermission permission) {
+      final chain = ChainBuilder(space)
+        ..create(alice, collection: everyone)
+        ..invite(alice, bob, grants: {everyone: permission});
+      return SpaceHold(chain: chain.state, account: alice.id, collections: {_noteId: everyone});
+    }
+
+    const door = CustomField(name: 'Door', value: 'made-up-door', kind: CustomFieldKind.hidden);
+    final app = await openNote(tester, note: _note.copyWith(fields: [door]).inSpace(space));
+    void report(CollectionPermission permission) =>
+        app.container.read(hiddenPasswordsProvider.notifier).remember(space, holdFor(permission));
+
+    report(CollectionPermission.editHidePasswords);
+    await tester.pumpAndSettle();
+    expect(action, findsNothing);
+
+    report(CollectionPermission.edit);
+    await tester.pumpAndSettle();
+    expect(action, findsOneWidget);
+  });
+
   testWidgets('a private key asks who it is before anything of it goes into a form', (tester) async {
     final check = FakeOwnerCheck(passes: false);
     final app = await startApp(tester, TestApp(), overrides: [check.asOverride]);
