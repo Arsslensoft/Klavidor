@@ -55,6 +55,58 @@ class PasskeyBytesTest {
         assertArrayEquals(bytes(registration, "attestationObject"), PasskeyBytes.attestationObject(authData))
     }
 
+    private val mlDsa = JSONObject(fixture("passkeys/mldsa.json").readText())
+
+    /** Each level of mldsa.json with its key, made from the seed. */
+    private fun eachMlDsaLevel(check: (JSONObject, PasskeyAlgorithm, PasskeyKey) -> Unit) {
+        val levels = mlDsa.getJSONArray("levels")
+        assertEquals(3, levels.length())
+        for (i in 0 until levels.length()) {
+            val level = levels.getJSONObject(i)
+            val algorithm = PasskeyAlgorithm.of(level.getInt("cose"))!!
+            check(level, algorithm, PasskeyKey.fromSeed(algorithm, bytes(level, "seed")))
+        }
+    }
+
+    @Test
+    fun writesEachMlDsaLevelsKeyAndRegistrationAsTheVectorsDo() {
+        val credentialId = B64.fromUrl(mlDsa.getString("credentialId"))
+        eachMlDsaLevel { level, _, key ->
+            assertArrayEquals(bytes(level, "pkcs8"), key.toPkcs8())
+            assertArrayEquals(bytes(level, "coseKey"), key.coseKey())
+            assertArrayEquals(bytes(level, "spki"), key.spki())
+            val authData = PasskeyBytes.registrationAuthData(mlDsa.getString("rpId"), credentialId, key.coseKey())
+            assertArrayEquals(bytes(level, "authData"), authData)
+            assertArrayEquals(bytes(level, "attestationObject"), PasskeyBytes.attestationObject(authData))
+        }
+    }
+
+    @Test
+    fun signsEachMlDsaLevelAsTheVectorsDo() {
+        val signed = bytes(mlDsa, "signedBytes")
+        eachMlDsaLevel { level, _, key ->
+            assertArrayEquals(bytes(level, "signature"), key.sign(signed, randomness = ByteArray(32)))
+            val read = PasskeyKey.read(bytes(level, "pkcs8"), level.getInt("cose"))
+            assertArrayEquals(bytes(level, "signature"), read.sign(signed, randomness = ByteArray(32)))
+        }
+    }
+
+    @Test
+    fun readsOnlyTheSeedFormOfTheRecordsOwnLevel() {
+        eachMlDsaLevel { level, algorithm, _ ->
+            val cose = algorithm.cose
+            val pkcs8 = bytes(level, "pkcs8")
+            assertEquals(54, pkcs8.size)
+            assertThrows { PasskeyKey.read(bytes(level, "pkcs8SeedAndExpanded"), cose) }
+            assertThrows { PasskeyKey.read(bytes(level, "pkcs8Expanded"), cose) }
+            // Another level's record, an ES256 record, and one of a kind Klavidor doesn't know
+            assertThrows { PasskeyKey.read(pkcs8, if (cose == -50) -49 else -50) }
+            assertThrows { PasskeyKey.read(pkcs8, PasskeyBytes.ES256) }
+            assertThrows { PasskeyKey.read(pkcs8, -257) }
+            assertThrows { PasskeyKey.read(bytes(credential, "privateKey"), cose) }
+        }
+    }
+
     @Test
     fun buildsTheAssertionBytesAndItsSignaturesVerify() {
         val assertion = fixture.getJSONObject("assertion")

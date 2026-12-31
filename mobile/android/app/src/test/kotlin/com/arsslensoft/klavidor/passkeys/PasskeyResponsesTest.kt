@@ -4,6 +4,7 @@ import com.arsslensoft.klavidor.autofill.Bound
 import com.arsslensoft.klavidor.autofill.PasskeyEntry
 import com.arsslensoft.klavidor.autofill.SoftwareBinder
 import com.arsslensoft.klavidor.autofill.fixture
+import com.arsslensoft.klavidor.crypto.MlDsa
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -154,14 +155,83 @@ class PasskeyResponsesTest {
         assertTrue(P256.verify(point, PasskeyBytes.assertionAuthData("webauthn.io") + PasskeyBytes.sha256(clientData), signature))
     }
 
+    private fun offering(vararg algorithms: Int) =
+        creation(algorithms.joinToString(",", "[", "]") { """{"type":"public-key","alg":$it}""" })
+
     @Test
-    fun takesEs256OrWebAuthnsDefaults() {
-        assertTrue(creation().choose(mlDsa = false) != null)
-        assertTrue(creation("[]").choose(mlDsa = false) != null)
-        assertTrue(creation("""[{"type":"public-key","alg":-8},{"type":"public-key","alg":-7}]""").choose(mlDsa = false) != null)
-        assertFalse(creation("""[{"type":"public-key","alg":-257},{"type":"public-key","alg":-8}]""").choose(mlDsa = false) != null)
-        assertFalse(creation("""[{"type":"other","alg":-7},{"type":"public-key","alg":-257}]""").choose(mlDsa = false) != null)
+    fun choosesKlavidorsFavouriteKindWhateverTheSitesOrder() {
+        val cases = listOf(
+            // offered, with ML-DSA made, without
+            Triple(intArrayOf(), PasskeyAlgorithm.ES256, PasskeyAlgorithm.ES256),
+            Triple(intArrayOf(-7, -257), PasskeyAlgorithm.ES256, PasskeyAlgorithm.ES256),
+            Triple(intArrayOf(-8, -7), PasskeyAlgorithm.ES256, PasskeyAlgorithm.ES256),
+            Triple(intArrayOf(-7, -48, -50), PasskeyAlgorithm.ML_DSA_87, PasskeyAlgorithm.ES256),
+            Triple(intArrayOf(-48, -49), PasskeyAlgorithm.ML_DSA_65, null),
+            Triple(intArrayOf(-7, -48), PasskeyAlgorithm.ML_DSA_44, PasskeyAlgorithm.ES256),
+            Triple(intArrayOf(-50), PasskeyAlgorithm.ML_DSA_87, null),
+            Triple(intArrayOf(-257, -8), null, null),
+        )
+        for ((offered, withMlDsa, without) in cases) {
+            val options = offering(*offered)
+            assertEquals(offered.toList().toString(), withMlDsa, options.choose(mlDsa = true))
+            assertEquals(offered.toList().toString(), without, options.choose(mlDsa = false))
+        }
+        assertNull(creation("""[{"type":"other","alg":-7},{"type":"public-key","alg":-257}]""").choose(mlDsa = false))
         assertThrows { creation("""[{"type":"other","alg":-7}]""") }
+    }
+
+    @Test
+    fun makesNoMlDsaPasskeyYet() {
+        assertFalse(MAKE_ML_DSA)
+        val made = PasskeyResponses.create(offering(-50, -7), "webauthn.io", "https://webauthn.io", 1)
+        assertEquals(PasskeyBytes.ES256, made.record.algorithm)
+        assertEquals(-7, JSONObject(made.json).getJSONObject("response").getInt("publicKeyAlgorithm"))
+    }
+
+    private val mlDsa = JSONObject(fixture("passkeys/mldsa.json").readText())
+
+    @Test
+    fun registersAndSignsInWithEachMlDsaLevel() {
+        val levels = mlDsa.getJSONArray("levels")
+        assertEquals(3, levels.length())
+        for (i in 0 until levels.length()) {
+            val level = levels.getJSONObject(i)
+            val cose = level.getInt("cose")
+            val algorithm = PasskeyAlgorithm.of(cose)!!
+            val made = PasskeyResponses.create(
+                offering(cose, -7),
+                rpId = "webauthn.io",
+                origin = "https://webauthn.io",
+                createdAt = 1,
+                mlDsa = true,
+                key = PasskeyKey.fromSeed(algorithm, bytes(level, "seed")),
+                credentialId = ByteArray(16) { it.toByte() },
+            )
+            val registration = JSONObject(made.json).getJSONObject("response")
+            assertEquals(cose, registration.getInt("publicKeyAlgorithm"))
+            assertArrayEquals(bytes(level, "spki"), B64.fromUrl(registration.getString("publicKey")))
+            assertArrayEquals(bytes(level, "authData"), B64.fromUrl(registration.getString("authenticatorData")))
+            assertArrayEquals(bytes(level, "attestationObject"), B64.fromUrl(registration.getString("attestationObject")))
+            assertEquals(cose, made.record.algorithm)
+            assertArrayEquals(bytes(level, "pkcs8"), B64.decode(made.record.privateKey))
+
+            val held = PasskeyEntry(
+                vault = "main",
+                credentialId = made.record.credentialId,
+                rpId = "webauthn.io",
+                rpName = null,
+                userHandle = made.record.userHandle,
+                userName = made.record.userName,
+                userDisplayName = null,
+                privateKey = made.record.privateKey,
+                algorithm = cose,
+            )
+            val answer = JSONObject(PasskeyResponses.assertion(held, B64.fromUrl(challenge), "https://webauthn.io", null))
+            val signature = B64.fromUrl(answer.getJSONObject("response").getString("signature"))
+            // Hedged, so it isn't the vector's own, but it signs the vector's bytes
+            val levelOfKey = MlDsa.Level.entries.single { "ML-DSA-${it.id}" == level.getString("name") }
+            assertTrue(MlDsa.verify(levelOfKey, bytes(level, "publicKey"), bytes(mlDsa, "signedBytes"), signature))
+        }
     }
 
     @Test

@@ -51,6 +51,15 @@ class PasskeyMatchingTest {
     }
 
     @Test
+    fun offersNoPasskeyOfAKindKlavidorDoesntKnow() {
+        fun of(credentialId: String, userName: String, algorithm: Int) =
+            PasskeyEntry("main", credentialId, "github.com", null, "dQ", userName, null, algorithm = algorithm)
+        // The unknown one doesn't hide a known one of the same credential either
+        val kinds = listOf(of("AQ", "newer", -999), of("Ag", "es256", -7), of("Aw", "mldsa", -50), of("AQ", "same", -48))
+        assertEquals(listOf("es256", "mldsa", "same"), PasskeyMatching.matching("github.com", emptyList(), kinds).map { it.userName })
+    }
+
+    @Test
     fun offersEachCredentialOnce() {
         assertEquals(listOf("main", "main"), PasskeyMatching.matching("github.com", emptyList(), held).map { it.vault })
     }
