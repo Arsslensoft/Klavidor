@@ -8,6 +8,7 @@ import 'dart:io' show HttpDate;
 import '../../core/network/answers.dart' show LiveSocket, LiveSocketConnector;
 import '../../platform/network.dart' show LiveSocketRefused;
 import 'kemlock/km_device_key.dart';
+import 'kemlock/km_device_proof.dart' show KmSecondKeyStore;
 import 'kemlock/km_dpop.dart';
 import 'kemlock/km_live.dart' show KmLiveUpgrade;
 
@@ -15,9 +16,9 @@ import 'kemlock/km_live.dart' show KmLiveUpgrade;
 class KmServerNonces {
   final _nonces = <String, ({Uri url, String nonce, int offset})>{};
 
-  /// Proofs by [key] that start with what each server last said.
-  KmDpop proofs(DeviceKey key, {DateTime Function() clock = DateTime.now}) {
-    final proofs = _NoncedDpop(key, this, clock);
+  /// Proofs by [key] that start with what each server last said. [second] keeps the key that signs beside them.
+  KmDpop proofs(DeviceKey key, {DateTime Function() clock = DateTime.now, KmSecondKeyStore? second}) {
+    final proofs = _NoncedDpop(key, this, clock, second);
     for (final seen in _nonces.values) {
       proofs.seed(seen.url, {
         'dpop-nonce': seen.nonce,
@@ -38,7 +39,7 @@ class KmServerNonces {
 }
 
 class _NoncedDpop extends KmDpop {
-  _NoncedDpop(super.key, this._kept, DateTime Function() clock) : super(clock: clock);
+  _NoncedDpop(super.key, this._kept, DateTime Function() clock, KmSecondKeyStore? second) : super(clock: clock, second: second);
 
   final KmServerNonces _kept;
 

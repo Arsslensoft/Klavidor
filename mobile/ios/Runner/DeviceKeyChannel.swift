@@ -306,6 +306,53 @@ enum DeviceKeychain {
   }
 }
 
+/// The second device key, ML-DSA-87 in the Secure Enclave from iOS 26, beside the P-256 one. Nothing is put in the
+/// Keychain: what finds the key again is its data representation, which only this phone's Secure Enclave opens and which
+/// the app keeps sealed with the session. It signs after the first unlock with no user presence, as the P-256 key does.
+enum SecondDeviceKey {
+  /// The new key's public half (2592 bytes) and data representation. `unavailable` where the phone can't hold one, one
+  /// that can't sign included.
+  static func create() throws -> (publicKey: Data, blob: Data) {
+    #if compiler(>=6.2)
+      if #available(iOS 26.0, *), SecureEnclave.isAvailable {
+        do {
+          let key = try SecureEnclave.MLDSA87.PrivateKey(accessControl: try DeviceKeychain.accessControl())
+          // A key that can't sign is found out now, not at the first refresh
+          _ = try key.signature(for: Data([0]))
+          return (key.publicKey.rawRepresentation, key.dataRepresentation)
+        } catch {
+          throw DeviceKeyError.unavailable(error.localizedDescription)
+        }
+      }
+    #endif
+    throw DeviceKeyError.unavailable("This phone's Secure Enclave holds no ML-DSA key")
+  }
+
+  static func publicKey(of blob: Data) throws -> Data {
+    #if compiler(>=6.2)
+      if #available(iOS 26.0, *) {
+        do {
+          return try SecureEnclave.MLDSA87.PrivateKey(dataRepresentation: blob).publicKey.rawRepresentation
+        } catch {
+          // Another phone's blob, or a Secure Enclave that was erased since
+          throw DeviceKeyError.missing
+        }
+      }
+    #endif
+    throw DeviceKeyError.missing
+  }
+
+  /// A pure ML-DSA-87 signature of [message], with an empty context.
+  static func sign(_ blob: Data, message: Data) throws -> Data {
+    #if compiler(>=6.2)
+      if #available(iOS 26.0, *) {
+        return try SecureEnclave.MLDSA87.PrivateKey(dataRepresentation: blob).signature(for: message)
+      }
+    #endif
+    throw DeviceKeyError.missing
+  }
+}
+
 /// The phone's side of `lib/platform/device_keys.dart`, `com.kemlock.app/device_keys`. Secure Enclave work can
 /// take a moment, so it runs off the main thread, one call at a time.
 final class DeviceKeyChannel {
@@ -373,6 +420,29 @@ final class DeviceKeyChannel {
       answer(on: DeviceKeychain.asksForAuth(tag) ? DispatchQueue.global(qos: .userInitiated) : queue) {
         FlutterStandardTypedData(bytes: try DeviceKeychain.unwrap(tag, wrapped: wrapped, reason: reason))
       }
+    case "createSecond":
+      answer {
+        let made = try SecondDeviceKey.create()
+        return [
+          "protection": "secure-enclave",
+          "publicKey": FlutterStandardTypedData(bytes: made.publicKey),
+          "blob": FlutterStandardTypedData(bytes: made.blob),
+        ] as [String: Any]
+      }
+    case "secondInfo":
+      guard let blob = data("blob") else { return result(nil) }
+      answer {
+        do {
+          return FlutterStandardTypedData(bytes: try SecondDeviceKey.publicKey(of: blob))
+        } catch DeviceKeyError.missing {
+          return nil
+        }
+      }
+    case "secondSign":
+      guard let blob = data("blob"), let message = data("message") else {
+        return result(FlutterError(code: "failed", message: "No key or message", details: nil))
+      }
+      answer { FlutterStandardTypedData(bytes: try SecondDeviceKey.sign(blob, message: message)) }
     case "delete":
       answer {
         guard DeviceKeychain.delete(tag) else { throw DeviceKeyError.failed("The key is still in the Keychain") }

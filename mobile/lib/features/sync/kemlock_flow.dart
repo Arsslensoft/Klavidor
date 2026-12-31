@@ -21,6 +21,7 @@ import '../../crypto/account/prf_wrap.dart' show prfEvalInput;
 import '../../crypto/account/secret_key.dart';
 import '../../i18n/messages.dart';
 import '../../platform/device_keys.dart';
+import '../../platform/second_device_key.dart';
 import '../settings/auto_lock.dart';
 import 'account/kemlock_marks.dart';
 import 'account/kemlock_replace_note.dart';
@@ -41,6 +42,7 @@ import 'kemlock/km_session.dart';
 import 'kemlock/km_signin.dart';
 import 'kemlock/km_sso.dart';
 import 'kemlock/km_trust.dart';
+import 'kemlock_host_factory.dart' show kmPhoneClientFeatures;
 
 /// What setup needs beside the vault: OPAQUE and the key derivations (tests give cheap ones), and how this
 /// phone names itself to the server.
@@ -218,8 +220,9 @@ class KmSetupFlow {
     final signIn = _signIn = KmSignIn(
       api: KmApi(
         client,
-        proofs: KmDpop(choice.key, clock: clock),
+        proofs: KmDpop(choice.key, clock: clock, second: PhoneSecondKeyStore(deviceKeys, choice.reference)),
         clock: clock,
+        clientFeatures: kmPhoneClientFeatures,
       ),
       server: url,
       // What this phone has seen of the account: a server that answers with older keys is refused
