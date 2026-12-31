@@ -92,9 +92,34 @@ abstract interface class DeviceKeys {
   Future<void> deleteAll();
 }
 
+/// A second device key the phone's hardware made: what the session keeps to find it, and its public half.
+class SecondKeyInfo {
+  const SecondKeyInfo({required this.entry, required this.publicKey});
+
+  /// `{protection, tag}`, and on iOS the `blob` only this phone's Secure Enclave opens (base64url).
+  final Map<String, Object?> entry;
+
+  /// The ML-DSA-87 public key, 2592 bytes.
+  final Uint8List publicKey;
+}
+
+/// The hardware side of the second device key, ML-DSA-87 (`second_device_key.dart`): the Secure Enclave from iOS 26, and
+/// from Android 17 a Keystore that keeps it in secure hardware. A Keystore entry goes by [DeviceKeys.delete].
+abstract interface class SecondDeviceKeys {
+  /// Makes the key for [tag], replacing any earlier one. Throws a [DeviceKeyError]; `unavailable` where the phone's
+  /// hardware can't hold one.
+  Future<SecondKeyInfo> createSecond(String tag);
+
+  /// The public half of the key [entry] names, or null when there is none.
+  Future<Uint8List?> secondPublicKey(Map<String, Object?> entry);
+
+  /// A pure ML-DSA-87 signature of [message], with an empty context.
+  Future<Uint8List> secondSign(Map<String, Object?> entry, Uint8List message);
+}
+
 /// [DeviceKeys] over the app's method channel. A build without the native side, such as the tests', has
 /// no hardware key.
-class ChannelDeviceKeys implements DeviceKeys {
+class ChannelDeviceKeys implements DeviceKeys, SecondDeviceKeys {
   const ChannelDeviceKeys();
 
   static const _channel = MethodChannel('com.kemlock.app/device_keys');
@@ -164,6 +189,43 @@ class ChannelDeviceKeys implements DeviceKeys {
       // No native side: no keys to delete.
     } on PlatformException catch (e) {
       throw _error(e);
+    }
+  }
+
+  @override
+  Future<SecondKeyInfo> createSecond(String tag) async {
+    final answer = await _call<Map<Object?, Object?>>('createSecond', {'tag': tag});
+    final protection = answer?['protection'];
+    final publicKey = answer?['publicKey'];
+    final blob = answer?['blob'];
+    if (protection is! String || publicKey is! Uint8List) {
+      throw const DeviceKeyError(DeviceKeyProblem.failed, 'The phone gave back no key.');
+    }
+    return SecondKeyInfo(
+      entry: {'protection': protection, 'tag': tag, if (blob is Uint8List) 'blob': b64urlEncode(blob)},
+      publicKey: publicKey,
+    );
+  }
+
+  @override
+  Future<Uint8List?> secondPublicKey(Map<String, Object?> entry) async => await _call<Uint8List>('secondInfo', _second(entry));
+
+  @override
+  Future<Uint8List> secondSign(Map<String, Object?> entry, Uint8List message) async {
+    final signature = await _call<Uint8List>('secondSign', {..._second(entry), 'message': message});
+    if (signature == null || signature.isEmpty) throw const DeviceKeyError(DeviceKeyProblem.failed, 'The phone gave back no signature.');
+    return signature;
+  }
+
+  /// What the native side takes to find a second key again.
+  Map<String, Object?> _second(Map<String, Object?> entry) {
+    final tag = entry['tag'];
+    final blob = entry['blob'];
+    if (tag is! String) throw const DeviceKeyError(DeviceKeyProblem.missing);
+    try {
+      return {'tag': tag, if (blob is String) 'blob': b64urlDecode(blob)};
+    } on MalformedException {
+      throw const DeviceKeyError(DeviceKeyProblem.missing);
     }
   }
 

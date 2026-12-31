@@ -3075,6 +3075,8 @@
   "sync.problem.kemlockAddress": "No Klavidor Server answers at that address. Check it, then try again.",
   "sync.problem.sessionEnded": "Klavidor Server ended this device’s session, as it does when you sign out from another device, change the master password or delete the account. Sign in again; your entries are kept.",
   "sync.problem.sessionReused": "Klavidor Server ended this session for safety: the same sign-in was used twice, which can mean it was copied. Sign in again; your entries are kept.",
+  "sync.problem.deviceKeyRefused": "Klavidor couldn’t confirm this device with your server. Sign in again; your entries are kept.",
+  "sync.problem.deviceKeyBusy": "Klavidor can’t use this device’s key just now. Try again later.",
   "sync.problem.kemlockOlder": "The server handed back an older copy of your vault than this device already saw, or one that doesn’t match its signed list, so nothing was synced and nothing changed. Klavidor will try again. If this keeps happening, don’t trust that server until you know why.",
   "sync.problem.spaceCantBeChecked": "A shared space on Klavidor Server can’t be checked: the record of its changes doesn’t add up. Nothing of it was synced, and the rest of your vault was. Klavidor will try again. If this stays, the space’s owner has to make the space again.",
   "sync.problem.spaceFormerSigner": "A shared space on Klavidor Server was last signed by someone who can no longer edit it, and has items added since, so nothing of it was synced. Ask a member who can edit to open Klavidor and sync a change.",

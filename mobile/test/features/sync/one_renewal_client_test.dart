@@ -35,6 +35,26 @@ void main() {
     expect(sent, 2);
   });
 
+  test('two renewals that differ only by the second key’s proof are one', () async {
+    final answer = Completer<http.Response>();
+    var sent = 0;
+    final server = MockClient((request) {
+      sent++;
+      return answer.future;
+    });
+    final url = Uri.parse('https://kem.example.com/kem/v1/auth/token');
+    String body(String signature) =>
+        '{"grantType":"refresh_token","refreshToken":"r4","deviceProof":{"publicKey":"k","signature":"$signature"}}';
+
+    final first = OneRenewalClient(server).post(url, body: body('one'));
+    final second = OneRenewalClient(server).post(url, body: body('two'));
+    answer.complete(http.Response('{"accessToken":"a2"}', 200));
+
+    expect((await first).body, '{"accessToken":"a2"}');
+    expect((await second).body, '{"accessToken":"a2"}');
+    expect(sent, 1);
+  });
+
   test('an answer longer than any of the server’s is dropped, and not kept', () async {
     var sent = 0;
     final server = MockClient((request) async {

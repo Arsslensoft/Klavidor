@@ -160,6 +160,28 @@ object DeviceKeyFormat {
      */
     fun reply(value: Any?): Any? = if (value is Unit) null else value
 
+    /** The second device key (ML-DSA-87): Android's Keystore makes one from Android 17 (API 37). */
+    const val SECOND_FIRST_SDK = 37
+    const val SECOND_KEY_ALGORITHM = "ML-DSA-87"
+    const val SECOND_SIGNATURE = "ML-DSA"
+    const val SECOND_PUBLIC_KEY_LENGTH = 2592
+    const val SECOND_SIGNATURE_LENGTH = 4627
+
+    // The start of an ML-DSA-87 SubjectPublicKeyInfo, up to the key itself: the algorithm 2.16.840.1.101.3.4.3.19 and
+    // the bit string's head
+    private val SECOND_SPKI = intArrayOf(
+        0x30, 0x82, 0x0A, 0x32, 0x30, 0x0B, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13, 0x03, 0x82, 0x0A, 0x21, 0x00,
+    ).map { it.toByte() }.toByteArray()
+
+    fun asksForSecondKey(sdk: Int): Boolean = sdk >= SECOND_FIRST_SDK
+
+    /** The raw ML-DSA-87 public key of an X.509 encoding, or null when [encoded] is anything else. */
+    fun secondPublicKey(encoded: ByteArray): ByteArray? {
+        if (encoded.size != SECOND_SPKI.size + SECOND_PUBLIC_KEY_LENGTH) return null
+        if (!encoded.copyOfRange(0, SECOND_SPKI.size).contentEquals(SECOND_SPKI)) return null
+        return encoded.copyOfRange(SECOND_SPKI.size, encoded.size)
+    }
+
     /** The Keystore alias of the key under [tag]. */
     fun alias(tag: String): String = PREFIX + tag
 
@@ -437,6 +459,80 @@ object DeviceKeystore {
     private fun secretKey(tag: String): SecretKey =
         keyStore().getKey(DeviceKeyFormat.alias(tag), null) as? SecretKey ?: throw DeviceKeyError.Missing()
 
+    /**
+     * Makes the second device key under [tag], replacing any earlier one, and returns its public key. A phone whose
+     * Keystore can't make an ML-DSA-87 key in secure hardware and sign with it answers `unavailable`, keeps nothing,
+     * and Dart uses a key of its own.
+     */
+    fun createSecond(tag: String): ByteArray {
+        if (!DeviceKeyFormat.asksForSecondKey(Build.VERSION.SDK_INT)) throw DeviceKeyError.Unavailable("Android 17 makes the first such keys")
+        delete(tag)
+        val alias = DeviceKeyFormat.alias(tag)
+        try {
+            val pair = try {
+                generateSecond(alias, strongBox = true)
+            } catch (_: Exception) {
+                generateSecond(alias, strongBox = false)
+            }
+            val info = KeyFactory.getInstance(pair.private.algorithm, STORE).getKeySpec(pair.private, KeyInfo::class.java)
+            if (!inSecureHardware(info)) throw DeviceKeyError.Unavailable("The Keystore keeps its keys in software")
+            val public = secondPoint(tag) ?: throw DeviceKeyError.Unavailable("The public key can't be read")
+            // A key that can't sign is found out now, not at the first refresh
+            if (secondSign(tag, byteArrayOf(0)).size != DeviceKeyFormat.SECOND_SIGNATURE_LENGTH) {
+                throw DeviceKeyError.Unavailable("The key doesn't sign as expected")
+            }
+            return public
+        } catch (e: Exception) {
+            runCatching { delete(tag) }
+            throw e as? DeviceKeyError.Unavailable ?: DeviceKeyError.Unavailable(e.message)
+        }
+    }
+
+    private fun generateSecond(alias: String, strongBox: Boolean): java.security.KeyPair {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setUserAuthenticationRequired(DeviceKeyFormat.USER_AUTHENTICATION_REQUIRED)
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) spec.setIsStrongBoxBacked(true)
+        return KeyPairGenerator.getInstance(DeviceKeyFormat.SECOND_KEY_ALGORITHM, STORE).run {
+            initialize(spec.build())
+            generateKeyPair()
+        }
+    }
+
+    /** Only a level that says secure hardware counts: an unknown or software one does not. */
+    private fun inSecureHardware(info: KeyInfo): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && info.securityLevel in setOf(
+            KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,
+            KeyProperties.SECURITY_LEVEL_STRONGBOX,
+            KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE,
+        )
+
+    /** The second key's public key, or null when there is none under [tag]. Throws when the Keystore can't say. */
+    fun secondPoint(tag: String): ByteArray? {
+        val alias = DeviceKeyFormat.alias(tag)
+        val store = keyStore()
+        val certificate = store.getCertificate(alias)
+        if (certificate == null) {
+            // getCertificate answers null for a passing error too: getKey says which. Null is no key, a throw is a failure
+            if (store.getKey(alias, null) == null) return null
+            throw DeviceKeyError.Failed("The key's certificate can't be read")
+        }
+        return DeviceKeyFormat.secondPublicKey(certificate.publicKey.encoded)
+    }
+
+    /** A pure ML-DSA-87 signature of [message], with an empty context. */
+    fun secondSign(tag: String, message: ByteArray): ByteArray {
+        val key = keyStore().getKey(DeviceKeyFormat.alias(tag), null) as? PrivateKey ?: throw DeviceKeyError.Missing()
+        return try {
+            Signature.getInstance(DeviceKeyFormat.SECOND_SIGNATURE).run {
+                initSign(key)
+                update(message)
+                sign()
+            }
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            throw DeviceKeyError.Missing(e.message)
+        }
+    }
+
     fun delete(tag: String) {
         val store = keyStore()
         val alias = DeviceKeyFormat.alias(tag)
@@ -513,6 +609,14 @@ class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context)
                         unwrapForPerson(tag, data, call.argument<String>("reason").orEmpty(), result)
                     else -> background(result) { DeviceKeystore.unwrap(tag, data) }
                 }
+            }
+            "createSecond" -> background(result) {
+                mapOf("protection" to "keystore", "publicKey" to DeviceKeystore.createSecond(tag))
+            }
+            "secondInfo" -> background(result) { DeviceKeystore.secondPoint(tag) }
+            "secondSign" -> {
+                val message = call.argument<ByteArray>("message") ?: return result.error("failed", "No message", null)
+                background(result) { DeviceKeystore.secondSign(tag, message) }
             }
             "delete" -> background(result) { DeviceKeystore.delete(tag) }
             else -> result.notImplemented()
