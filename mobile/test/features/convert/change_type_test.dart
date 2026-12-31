@@ -26,6 +26,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
 import '../backup/backup_test_kit.dart';
 import '../spaces/chain_kit.dart';
+import '../vault/vault_kit.dart';
 
 const _noteId = '11111111-1111-4111-8111-111111111111';
 const _codes = '1. abcd-1234\n2. efgh-5678\n3. ijkl-9012';
@@ -145,6 +146,9 @@ void main() {
     await waitFor(tester, find.byType(LoginEditSheet));
 
     expect(find.text(t('convert.notice.files')), findsOneWidget);
+    // A login needs a username or a password, and this note has neither to give
+    await tester.enterText(find.widgetWithText(TextField, t('logins.field.username')), 'ada');
+    await tester.pump();
     await tapOn(tester, find.widgetWithText(FilledButton, t('logins.save')));
 
     final note = vault(app).notes.single;
@@ -222,6 +226,8 @@ void main() {
         .addKey(vaultKeyOf(parsed!, id: 'k1', name: 'laptop', origin: KeyOrigin.imported));
     await waitOutToasts(tester);
     await tapOn(tester, tab('nav.vault'));
+    // The tab opens on the logins
+    await showKinds(tester);
     await tapOn(tester, find.text('laptop'));
     expect(find.byType(KeySheet), findsOneWidget);
 
