@@ -12,6 +12,7 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
+import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
@@ -24,13 +25,14 @@ import '../vault/owner_check.dart';
 import 'countries.dart';
 import 'identity_sheet.dart' show documentTypeId;
 
-/// Opens the sheet that adds an identity, or edits [identity].
-Future<void> showIdentityEditSheet(BuildContext context, {Identity? identity}) => showAppBottomSheet<void>(
+/// Opens the sheet that adds an identity, or edits [identity]. With [change], an item of another type is being changed into an
+/// identity: the new identity starts from its draft.
+Future<void> showIdentityEditSheet(BuildContext context, {Identity? identity, TypeChange? change}) => showAppBottomSheet<void>(
   context,
   label: context.t(identity == null ? 'identities.new.title' : 'identities.edit.title'),
   // A drag would close it without asking about what was typed
   enableDrag: false,
-  builder: (_) => IdentityEditSheet(identity: identity),
+  builder: (_) => IdentityEditSheet(identity: identity, change: change),
 );
 
 /// Whether [text] is empty or a calendar date written `yyyy-mm-dd`.
@@ -96,44 +98,49 @@ class _DocumentDraft {
 /// phone, username and birth date, one address, its documents, a note and
 /// tags. Save needs a name and at least one detail, and dates that read.
 class IdentityEditSheet extends ConsumerStatefulWidget {
-  const IdentityEditSheet({super.key, this.identity});
+  const IdentityEditSheet({super.key, this.identity, this.change});
 
   final Identity? identity;
+
+  /// The change of type this form finishes; its draft is what a new identity starts from.
+  final TypeChange? change;
 
   @override
   ConsumerState<IdentityEditSheet> createState() => _IdentityEditSheetState();
 }
 
 class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
+  /// What the form starts from: the identity being edited, or the draft of a change of type.
+  late final Identity? _initial = widget.identity ?? widget.change?.draft<Identity>();
   late final _fields = <String, TextEditingController>{
-    'name': TextEditingController(text: widget.identity?.name ?? ''),
-    'title': TextEditingController(text: widget.identity?.title ?? ''),
-    'given': TextEditingController(text: widget.identity?.givenName ?? ''),
-    'middle': TextEditingController(text: widget.identity?.middleName ?? ''),
-    'family': TextEditingController(text: widget.identity?.familyName ?? ''),
-    'company': TextEditingController(text: widget.identity?.company ?? ''),
-    'email': TextEditingController(text: widget.identity?.email ?? ''),
-    'phone': TextEditingController(text: widget.identity?.phone ?? ''),
-    'username': TextEditingController(text: widget.identity?.username ?? ''),
-    'birth': TextEditingController(text: widget.identity?.birthDate ?? ''),
-    'line1': TextEditingController(text: widget.identity?.address?.lines?.elementAtOrNull(0) ?? ''),
-    'line2': TextEditingController(text: widget.identity?.address?.lines?.elementAtOrNull(1) ?? ''),
-    'line3': TextEditingController(text: widget.identity?.address?.lines?.elementAtOrNull(2) ?? ''),
-    'city': TextEditingController(text: widget.identity?.address?.city ?? ''),
-    'region': TextEditingController(text: widget.identity?.address?.region ?? ''),
-    'postal': TextEditingController(text: widget.identity?.address?.postalCode ?? ''),
+    'name': TextEditingController(text: _initial?.name ?? ''),
+    'title': TextEditingController(text: _initial?.title ?? ''),
+    'given': TextEditingController(text: _initial?.givenName ?? ''),
+    'middle': TextEditingController(text: _initial?.middleName ?? ''),
+    'family': TextEditingController(text: _initial?.familyName ?? ''),
+    'company': TextEditingController(text: _initial?.company ?? ''),
+    'email': TextEditingController(text: _initial?.email ?? ''),
+    'phone': TextEditingController(text: _initial?.phone ?? ''),
+    'username': TextEditingController(text: _initial?.username ?? ''),
+    'birth': TextEditingController(text: _initial?.birthDate ?? ''),
+    'line1': TextEditingController(text: _initial?.address?.lines?.elementAtOrNull(0) ?? ''),
+    'line2': TextEditingController(text: _initial?.address?.lines?.elementAtOrNull(1) ?? ''),
+    'line3': TextEditingController(text: _initial?.address?.lines?.elementAtOrNull(2) ?? ''),
+    'city': TextEditingController(text: _initial?.address?.city ?? ''),
+    'region': TextEditingController(text: _initial?.address?.region ?? ''),
+    'postal': TextEditingController(text: _initial?.address?.postalCode ?? ''),
     'country': TextEditingController(),
-    'note': TextEditingController(text: widget.identity?.note ?? ''),
+    'note': TextEditingController(text: _initial?.note ?? ''),
   };
-  late final _documents = [for (final document in widget.identity?.documents ?? const <IdentityDocument>[]) _DocumentDraft(document)];
-  late var _tags = <String>[...?widget.identity?.tags];
-  late var _spaceId = widget.identity?.spaceId;
+  late final _documents = [for (final document in _initial?.documents ?? const <IdentityDocument>[]) _DocumentDraft(document)];
+  late var _tags = <String>[...?_initial?.tags];
+  late var _spaceId = _initial?.spaceId;
 
   /// The collection picked in [_spaceId], passed with the save of this item alone.
   CollectionPick? _collection;
 
   /// The custom fields, as the editor last gave them.
-  late var _customFields = <CustomField>[...?widget.identity?.fields];
+  late var _customFields = <CustomField>[...?_initial?.fields];
   var _saving = false;
   var _countryReady = false;
 
@@ -181,7 +188,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   void _showCountries(String language) {
     if (_countryReady) return;
     _countryReady = true;
-    final stored = widget.identity?.address?.country;
+    final stored = _initial?.address?.country;
     if (stored != null) _f('country').text = countryLabel(stored, language);
     for (final draft in _documents) {
       final code = draft.original?.issuingCountry;
@@ -191,11 +198,13 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
 
   Identity _draft() {
     String? text(String key) => _f(key).text.trim().isEmpty ? null : _f(key).text.trim();
+    final base = _initial;
     final lines = [
       for (final key in ['line1', 'line2', 'line3']) ?text(key),
+      // A draft may hold more lines than the form shows
+      if (widget.change != null) ...?base?.address?.lines?.skip(3),
     ];
     final country = text('country') == null ? null : countryStored(_f('country').text);
-    final base = widget.identity;
     final address = IdentityAddress(
       lines: lines.isEmpty ? null : lines,
       city: text('city'),
@@ -237,9 +246,11 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   Future<void> _save(Identity draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.identity == null
-        ? await controller.addIdentity(draft, collection: _collection)
-        : await controller.updateIdentity(draft, from: widget.identity, opened: _opened, collection: _collection);
+    final saved = switch ((widget.change, widget.identity)) {
+      (final change?, _) => await saveTypeChange(context, ref, change, draft, collection: _collection),
+      (null, null) => await controller.addIdentity(draft, collection: _collection),
+      (null, final identity) => await controller.updateIdentity(draft, from: identity, opened: _opened, collection: _collection),
+    };
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -415,7 +426,8 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
               children: [
-                _text('name', 'identities.field.name', capitalization: TextCapitalization.words, autofocus: widget.identity == null),
+                if (widget.change case final change?) TypeChangeNotice(change: change),
+                _text('name', 'identities.field.name', capitalization: TextCapitalization.words, autofocus: _initial == null),
                 _text('title', 'identities.field.title', capitalization: TextCapitalization.words),
                 _text('given', 'identities.field.givenName', capitalization: TextCapitalization.words),
                 _text('middle', 'identities.field.middleName', capitalization: TextCapitalization.words),

@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
+import '../../models/json.dart' show unset;
 import '../../models/otp_account.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../convert/type_change.dart';
 import '../fields/unsaved_guard.dart';
 import '../import/importers.dart';
 import '../safe_codes/safe_code_edit_sheet.dart';
@@ -28,13 +30,15 @@ import 'otpauth.dart';
 /// `otpauth://` link another app handed over, the sheet opens on what it
 /// holds, as if a picture of its QR code had been read, for the person to add.
 /// The one code added to the vault is returned, so a login it was added from can
-/// be linked to it; null when none or several were.
-Future<OtpAccount?> showAddAccountSheet(BuildContext context, {String? link}) => showAppBottomSheet<OtpAccount>(
+/// be linked to it; null when none or several were. With [change], an item of
+/// another type is being changed into a code: the sheet is the Manual tab
+/// alone, filled in from the draft, and nothing is returned.
+Future<OtpAccount?> showAddAccountSheet(BuildContext context, {String? link, TypeChange? change}) => showAppBottomSheet<OtpAccount>(
   context,
   label: context.t('addAccount.title'),
   // A drag would close it without asking about what was typed
   enableDrag: false,
-  builder: (context) => AddAccountSheet(link: link),
+  builder: (context) => AddAccountSheet(link: link, change: change),
 );
 
 /// The ways to add an account, one tab each.
@@ -46,17 +50,25 @@ final _migrationLink = RegExp('^[Oo][Tt][Pp][Aa][Uu][Tt][Hh]-[Mm][Ii][Gg][Rr][Aa
 /// tabs, the tab's panel, and the button that adds what was found or typed.
 /// It fills the sheet, as the dialog filled a phone's screen.
 class AddAccountSheet extends ConsumerStatefulWidget {
-  const AddAccountSheet({super.key, this.link});
+  const AddAccountSheet({super.key, this.link, this.change});
 
   /// A set-up link to open on, without the camera.
   final String? link;
+
+  /// The change of type this form finishes; its draft is what the new code starts from.
+  final TypeChange? change;
 
   @override
   ConsumerState<AddAccountSheet> createState() => _AddAccountSheetState();
 }
 
 class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
-  final _form = ManualForm();
+  late final OtpAccount? _initial = widget.change?.draft<OtpAccount>();
+  late final _form = ManualForm(_initial);
+
+  /// The form as it opened: what counts as typed is what differs.
+  late final OtpAccount _opened = _form.toAccount();
+  var _saving = false;
   final _resultKey = GlobalKey();
   AddMethod _mode = AddMethod.scan;
   OtpAccount? _scanned;
@@ -71,8 +83,14 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
   @override
   void initState() {
     super.initState();
+    // Read now, before anything is typed
+    _opened;
     final link = widget.link;
-    if (link != null) {
+    if (widget.change != null) {
+      _mode = AddMethod.manual;
+      // What differs from the usual is shown, not tucked away
+      _advanced = _opened.type != OtpType.totp || _opened.algorithm != 'SHA1' || _opened.digits != 6 || _opened.period != 30;
+    } else if (link != null) {
       // The picture tab, which shows what was read without starting the camera.
       _mode = AddMethod.photo;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -160,7 +178,36 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     _scanError = null;
   });
 
+  /// The draft with what the form says in it, saved in the item's place; the sheet stays, filled in, when it isn't.
+  Future<void> _change(TypeChange change, OtpAccount draft) async {
+    final error = _form.error;
+    setState(() => _manualError = error == null ? null : context.t(error));
+    if (error != null || _saving) return;
+    final made = _form.toAccount();
+    final edited = draft.copyWith(
+      type: made.type,
+      name: made.name ?? unset,
+      issuer: made.issuer,
+      label: made.label,
+      secret: made.secret,
+      // What the type doesn't use isn't shown, and stays as the draft had it
+      algorithm: made.type == OtpType.steam ? draft.algorithm : made.algorithm,
+      digits: made.type == OtpType.steam ? draft.digits : made.digits,
+      period: made.type == OtpType.totp ? made.period : draft.period,
+      counter: made.counter ?? unset,
+      websites: made.websites ?? unset,
+      uris: made.uris ?? unset,
+      fields: made.fields,
+    );
+    setState(() => _saving = true);
+    final saved = await saveTypeChange(context, ref, change, edited);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (saved) closeSaved(context);
+  }
+
   void _submit() {
+    if ((widget.change, _initial) case (final change?, final draft?)) return unawaited(_change(change, draft));
     final vault = ref.read(vaultControllerProvider.notifier);
     final migration = _migration;
     if (_mode != AddMethod.manual && migration != null) {
@@ -191,15 +238,16 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
   }
 
   /// Whether anything was typed on the Manual tab: what was read from a QR code was not.
-  bool get _typed =>
-      [_form.issuer, _form.label, _form.name, _form.secret].any((field) => field.text.isNotEmpty) ||
-      _form.websites.rules.isNotEmpty ||
-      _form.fields.isNotEmpty ||
-      _form.period.text != '30' ||
-      _form.counter.text != '0';
+  bool get _typed => widget.change != null
+      ? _form.toAccount() != _opened
+      : [_form.issuer, _form.label, _form.name, _form.secret].any((field) => field.text.isNotEmpty) ||
+            _form.websites.rules.isNotEmpty ||
+            _form.fields.isNotEmpty ||
+            _form.period.text != '30' ||
+            _form.counter.text != '0';
 
   @override
-  Widget build(BuildContext context) => UnsavedGuard(changed: () => _typed, child: _sheet(context));
+  Widget build(BuildContext context) => UnsavedGuard(changed: () => _typed, busy: () => _saving, child: _sheet(context));
 
   Widget _sheet(BuildContext context) {
     final p = context.palette;
@@ -207,7 +255,9 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     final scanned = _scanned;
     final manual = _mode == AddMethod.manual;
     final showAdd = manual || scanned != null || migration != null;
-    final keepsOnKey = ref.watch(vaultControllerProvider.select((state) => state.keyAccounts.isNotEmpty));
+    final change = widget.change;
+    // A change of type saves to the vault, where the item it replaces is
+    final keepsOnKey = ref.watch(vaultControllerProvider.select((state) => state.keyAccounts.isNotEmpty)) && change == null;
 
     return SizedBox(
       // As tall as the sheet allows: the dialog filled a phone's screen.
@@ -222,7 +272,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
               children: [
                 _Header(onClose: () => Navigator.of(context).maybePop()),
                 const SizedBox(height: 18),
-                SegmentedControl<AddMethod>(
+                if (change != null) TypeChangeNotice(change: change) else SegmentedControl<AddMethod>(
                   semantics: SegmentSemantics.tabs,
                   semanticLabel: context.t('addAccount.method'),
                   value: _mode,
@@ -322,7 +372,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: FilledButton(
-                onPressed: _submit,
+                onPressed: _saving ? null : _submit,
                 style: largeButtonStyle,
                 child: Text(
                   !manual && migration != null

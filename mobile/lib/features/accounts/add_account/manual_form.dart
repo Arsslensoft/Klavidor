@@ -27,7 +27,20 @@ String algorithmName(String algorithm) => algorithm.replaceFirst('SHA', 'SHA-');
 /// The text fields' controllers live here; the sheet listens to it to keep
 /// the live preview up to date.
 class ManualForm extends ChangeNotifier {
-  ManualForm() {
+  /// Empty, or filled in [from] a code: the draft of an item being changed into one.
+  ManualForm([OtpAccount? from]) : websites = WebsitesDraft(from?.rules ?? const []) {
+    if (from != null) {
+      issuer.text = from.issuer;
+      label.text = from.label;
+      name.text = from.name ?? '';
+      secret.text = from.secret;
+      period.text = '${from.period}';
+      counter.text = '${from.counter ?? 0}';
+      fields = from.fields;
+      _type = from.type ?? OtpType.totp;
+      _algorithm = from.algorithm;
+      _digits = from.digits;
+    }
     for (final field in [issuer, label, name, secret, period, counter]) {
       field.addListener(notifyListeners);
     }
@@ -41,7 +54,7 @@ class ManualForm extends ChangeNotifier {
   final name = TextEditingController();
 
   /// The websites the code is used on, typed as a login's are.
-  final websites = WebsitesDraft();
+  final WebsitesDraft websites;
 
   /// Kept as normalised Base32 as it is typed (see [SecretFormatter]).
   final secret = TextEditingController();
