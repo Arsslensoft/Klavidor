@@ -809,6 +809,128 @@ final class PasskeyTests: XCTestCase {
     XCTAssertNil(PasskeyProvider.find(chosen, in: []))
   }
 
+  // ─── ML-DSA ────────────────────────────────────────────────────────────────
+
+  private static let mlDsaURL = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("../../test/fixtures/passkeys/mldsa.json")
+    .standardizedFileURL
+
+  private func mlDsa() throws -> (root: [String: Any], levels: [[String: Any]]) {
+    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.mlDsaURL)) as? [String: Any])
+    let levels = try XCTUnwrap(root["levels"] as? [[String: Any]])
+    XCTAssertEqual(levels.count, 3)
+    return (root, levels)
+  }
+
+  private func algorithm(of level: [String: Any]) throws -> PasskeyAlgorithm {
+    try XCTUnwrap(PasskeyAlgorithm(rawValue: try XCTUnwrap(level["cose"] as? Int)))
+  }
+
+  func testChoosesKlavidorsFavouriteKindWhateverTheSitesOrder() {
+    let cases: [(offered: [Int], withMLDSA: PasskeyAlgorithm?, without: PasskeyAlgorithm?)] = [
+      ([], .es256, .es256),
+      ([-7, -257], .es256, .es256),
+      ([-8, -7], .es256, .es256),
+      ([-7, -48, -50], .mlDsa87, .es256),
+      ([-48, -49], .mlDsa65, nil),
+      ([-7, -48], .mlDsa44, .es256),
+      ([-50], .mlDsa87, nil),
+      ([-257, -8], nil, nil),
+    ]
+    for item in cases {
+      XCTAssertEqual(PasskeyProvider.choose(item.offered, mlDsa: true), item.withMLDSA, "\(item.offered)")
+      XCTAssertEqual(PasskeyProvider.choose(item.offered, mlDsa: false), item.without, "\(item.offered)")
+    }
+    // None are made yet: a site that takes ML-DSA alone is refused
+    XCTAssertFalse(PasskeyProvider.makesMlDsa)
+    XCTAssertEqual(PasskeyProvider.refusal(algorithms: [-50], excluded: [], rpId: "example.com", held: []), .algorithm)
+  }
+
+  func testWritesEachMLDSALevelsKeyAndRegistrationAsTheVectorsDo() throws {
+    let (root, levels) = try mlDsa()
+    let rpId = try XCTUnwrap(root["rpId"] as? String)
+    for level in levels {
+      let algorithm = try algorithm(of: level)
+      let key = try PasskeyKey(algorithm, seed: try bytes(level, "seed"))
+      XCTAssertEqual(key.toPkcs8(), try bytes(level, "pkcs8"))
+      XCTAssertEqual(key.coseKey(), try bytes(level, "coseKey"))
+
+      let made = PasskeyProvider.register(
+        rpId: rpId, userName: "fixture@example.org", userHandle: Data("user-fixture-1".utf8), key: key, credentialId: Data(0..<16))
+
+      XCTAssertEqual(
+        PasskeyBytes.registrationAuthData(rpId: rpId, credentialId: made.credentialId, coseKey: key.coseKey()), try bytes(level, "authData"))
+      XCTAssertEqual(made.attestationObject, try bytes(level, "attestationObject"))
+      XCTAssertEqual(made.record.algorithm, algorithm.rawValue)
+      XCTAssertEqual(made.record.privateKey, level["pkcs8"] as? String)
+    }
+  }
+
+  func testSignsInWithEachMLDSALevel() throws {
+    let (root, levels) = try mlDsa()
+    let signed = try bytes(root, "signedBytes")
+    let clientDataHash = Data(SHA256.hash(data: Data(try XCTUnwrap(root["clientDataJSON"] as? String).utf8)))
+    for level in levels {
+      let algorithm = try algorithm(of: level)
+      let pkcs8 = try bytes(level, "pkcs8")
+      let key = try PasskeyKey.read(pkcs8, cose: algorithm.rawValue)
+      XCTAssertEqual(try key.sign(signed, randomness: Data(count: 32)), try bytes(level, "signature"))
+
+      let passkey = AutofillPasskey(
+        credentialId: Data(0..<16), rpId: "webauthn.io", userHandle: Data("user-fixture-1".utf8), userName: "fixture@example.org",
+        privateKey: pkcs8, algorithm: algorithm.rawValue)
+      let assertion = try PasskeyProvider.assert(passkey, clientDataHash: clientDataHash)
+
+      // Hedged, so it isn't the vector's own, but it signs the vector's bytes
+      XCTAssertEqual(assertion.authenticatorData + clientDataHash, signed)
+      XCTAssertTrue(
+        try MlDsa.verify(
+          try XCTUnwrap(algorithm.level), publicKey: try bytes(level, "publicKey"), message: signed, signature: assertion.signature))
+    }
+  }
+
+  func testReadsOnlyTheSeedFormOfTheRecordsOwnLevel() throws {
+    let es256 = try bytes(try part("credential"), "privateKey")
+    for level in try mlDsa().levels {
+      let cose = try algorithm(of: level).rawValue
+      let pkcs8 = try bytes(level, "pkcs8")
+      XCTAssertEqual(pkcs8.count, 54)
+      XCTAssertThrowsError(try PasskeyKey.read(try bytes(level, "pkcs8SeedAndExpanded"), cose: cose))
+      XCTAssertThrowsError(try PasskeyKey.read(try bytes(level, "pkcs8Expanded"), cose: cose))
+      // Another level's record, an ES256 record, and one of a kind Klavidor doesn't know
+      XCTAssertThrowsError(try PasskeyKey.read(pkcs8, cose: cose == -50 ? -49 : -50))
+      XCTAssertThrowsError(try PasskeyKey.read(pkcs8, cose: -7))
+      XCTAssertThrowsError(try PasskeyKey.read(pkcs8, cose: -257))
+      XCTAssertThrowsError(try PasskeyKey.read(es256, cose: cose))
+    }
+  }
+
+  func testOffersNoPasskeyOfAKindKlavidorDoesntKnow() {
+    let newer = VaultPasskey(
+      vault: "main",
+      passkey: AutofillPasskey(
+        credentialId: Data(repeating: 1, count: 16), rpId: "example.com", userHandle: Data([1]), userName: "alice", privateKey: nil,
+        algorithm: -999))
+
+    XCTAssertEqual(ids(PasskeyProvider.passkeys([newer, offered("example.com", 2)], for: "example.com")), [2])
+    // The site's list of what it already has still finds it
+    XCTAssertEqual(
+      PasskeyProvider.refusal(algorithms: [-7], excluded: [newer.passkey.credentialId], rpId: "example.com", held: [newer]), .excluded)
+  }
+
+  func testSuggestsNoPasskeyOfAKindItCantSignWith() throws {
+    guard #available(iOS 18.0, *) else { throw XCTSkip("The identities are synced from iOS 18") }
+    let (store, base) = Self.temporaryStore()
+    defer { try? FileManager.default.removeItem(at: base) }
+    var newer = try fixturePasskeyItem(withKey: false)
+    newer["algorithm"] = -999
+    try store.write(Data([1]), to: store.copyURL("main"))
+    try store.write(try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [newer]]), to: store.indexURL("main"))
+
+    XCTAssertEqual(IdentitySync.passkeyIdentities(in: store).count, 0)
+  }
+
   func testReadsBase64URL() {
     XCTAssertEqual(Data(base64URL: "AAECAwQFBgcICQoLDA0ODw"), Data(0..<16))
     XCTAssertEqual(Data(base64URL: "-_8"), Data([0xfb, 0xff]))
