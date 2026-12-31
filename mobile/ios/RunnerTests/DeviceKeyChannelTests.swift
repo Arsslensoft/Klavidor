@@ -175,6 +175,17 @@ final class DeviceKeyChannelTests: XCTestCase {
     XCTAssertThrowsError(try DeviceKeychain.unwrapTrust3(wrapped.dropLast(), with: key, local: secret, tag: "trust3.main.account"))
   }
 
+  func testAKeySealedOnlyTheWrapWhoseHashItKeeps() {
+    let wrapped = Data([3, 1, 4])
+    let hash = DeviceKeychain.wrapHash(wrapped)
+
+    XCTAssertEqual(hash.count, 32)
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: hash))
+    XCTAssertFalse(DeviceKeychain.isSealed(Data([3, 1, 5]), by: hash))
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: nil))
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: Data()))
+  }
+
   func testTheSecretStaysOnThisPhoneAndIsNotSynchronised() {
     let group = "TEAM123456.com.arsslensoft.kemlock"
 
@@ -204,6 +215,9 @@ final class DeviceKeyChannelTests: XCTestCase {
     XCTAssertFalse(try DeviceKeychain.usable(tag))
 
     _ = try DeviceKeychain.create(tag)
+    let wrapped = try DeviceKeychain.wrap(tag, key: trusted)
+    XCTAssertTrue(try DeviceKeychain.usable(tag, wrapped: wrapped))
+    XCTAssertFalse(try DeviceKeychain.usable(tag, wrapped: Data(wrapped.reversed())))
     XCTAssertTrue(DeviceKeychain.delete(tag))
     XCTAssertThrowsError(try DeviceKeychain.privateKey(tag))
     XCTAssertThrowsError(try DeviceKeychain.localSecret(tag))

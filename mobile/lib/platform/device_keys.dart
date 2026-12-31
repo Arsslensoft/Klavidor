@@ -71,8 +71,9 @@ abstract interface class DeviceKeys {
   Future<DeviceKeyInfo?> info(String tag);
 
   /// Whether the key under [tag] is there and can still be used, asked of the hardware with no prompt. A key that asks
-  /// for the person dies with the phone's screen lock, though its name may stay.
-  Future<bool> usable(String tag);
+  /// for the person dies with the phone's screen lock, though its name may stay. With [wrapped], what [wrap] returned for
+  /// a copy, also false when the phone knows a `trust3.` key sealed another one; only the iPhone keeps that.
+  Future<bool> usable(String tag, {Uint8List? wrapped});
 
   /// An ECDSA P-256 signature over SHA-256 of [message] by the signing key under [tag], DER encoded.
   Future<Uint8List> sign(String tag, Uint8List message);
@@ -121,7 +122,7 @@ class ChannelDeviceKeys implements DeviceKeys {
   Future<DeviceKeyInfo?> info(String tag) async => _info(await _call<Map<Object?, Object?>>('info', {'tag': tag}));
 
   @override
-  Future<bool> usable(String tag) async => await _call<bool>('usable', {'tag': tag}) ?? false;
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async => await _call<bool>('usable', {'tag': tag, 'data': ?wrapped}) ?? false;
 
   @override
   Future<Uint8List> sign(String tag, Uint8List message) async {
@@ -333,7 +334,7 @@ class DeviceKeysWrapper implements KmKeyWrapper {
   Future<bool> exists(String tag) async => await _keys.info(tag) != null;
 
   @override
-  Future<bool> usable(String tag) => _keys.usable(tag);
+  Future<bool> usable(String tag, {Uint8List? wrapped}) => _keys.usable(tag, wrapped: wrapped);
 
   @override
   Future<DateTime?> madeAt(String tag) async => (await _keys.info(tag))?.madeAt;

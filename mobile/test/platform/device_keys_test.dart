@@ -45,6 +45,20 @@ void main() {
       expect(await const ChannelDeviceKeys().hardware(), isFalse);
     });
 
+    test('asks about a key with the copy’s wrap when there is one, so the phone can tell it sealed another', () async {
+      answer((_) async => false);
+      const keys = ChannelDeviceKeys();
+
+      await keys.usable('trust3.main.acct');
+      await keys.usable('trust3.main.acct', wrapped: Uint8List.fromList([3, 1]));
+
+      expect(calls.first.arguments, {'tag': 'trust3.main.acct'});
+      expect(calls.last.arguments, {
+        'tag': 'trust3.main.acct',
+        'data': Uint8List.fromList([3, 1]),
+      });
+    });
+
     test('hands the tag, the use and the bytes over, and reads the key and the signature back', () async {
       answer(
         (call) async => switch (call.method) {
@@ -232,6 +246,19 @@ void main() {
 
       await expectLater(wrapper.unwrap('trust2.main.acct', Uint8List(60)), throwsA(isA<KmTrustCancelled>()));
     });
+  });
+
+  test('a trust3 key that was made anew does not take the copy an earlier one sealed', () async {
+    final keys = FakeDeviceKeys();
+    final wrapper = DeviceKeysWrapper(keys, protection: 'secure-enclave');
+    const tag = 'trust3.main.acct';
+
+    final earlier = await wrapper.createAndWrap(tag, Uint8List(32));
+    final later = await wrapper.createAndWrap(tag, Uint8List(32));
+
+    expect(await wrapper.usable(tag, wrapped: later), isTrue);
+    expect(await wrapper.usable(tag, wrapped: earlier), isFalse);
+    expect(await wrapper.usable(tag), isTrue);
   });
 
   test('an iPhone makes trust3 keys, and a phone that doesn’t never makes one', () async {

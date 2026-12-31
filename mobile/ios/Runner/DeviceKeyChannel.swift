@@ -199,6 +199,33 @@ enum DeviceKeychain {
     return attributes[kSecAttrCreationDate as String] as? Date
   }
 
+  static func wrapHash(_ wrapped: Data) -> Data { Data(SHA256.hash(data: wrapped)) }
+
+  /// Whether [wrapped] is what the key whose secret carries [hash] sealed. With no hash, it is taken to be.
+  static func isSealed(_ wrapped: Data, by hash: Data?) -> Bool {
+    guard let hash, !hash.isEmpty else { return true }
+    return hash == wrapHash(wrapped)
+  }
+
+  /// Whether the `trust3.` key under [tag] sealed [wrapped]: each seals one copy, whose hash is on its secret. Read with
+  /// no prompt.
+  static func sealed(_ tag: String, wrapped: Data) throws -> Bool {
+    var query = localQuery(tag)
+    query[kSecReturnAttributes as String] = true
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    if status == errSecItemNotFound { return false }
+    guard status == errSecSuccess, let attributes = item as? [String: Any] else { throw DeviceKeyError.failed(describe(status)) }
+    return isSealed(wrapped, by: attributes[kSecAttrGeneric as String] as? Data)
+  }
+
+  /// Notes on the secret of [tag] what its key sealed. A key that can't keep the note hands out no wrap.
+  private static func noteSealed(_ tag: String, wrapped: Data) throws {
+    let changes = [kSecAttrGeneric as String: wrapHash(wrapped)] as CFDictionary
+    let status = SecItemUpdate(localQuery(tag) as CFDictionary, changes)
+    guard status == errSecSuccess else { throw DeviceKeyError.failed(describe(status)) }
+  }
+
   private static func makeLocalSecret(_ tag: String) throws {
     let attributes = localAttributes(tag, secret: try randomBytes(32))
     let status = SecItemAdd(attributes as CFDictionary, nil)
@@ -290,9 +317,10 @@ enum DeviceKeychain {
 
   /// Whether the key under [tag] can still be used: a trusted phone's key opens nothing while the phone has no passcode,
   /// and an `agentbio.` key requires enrolled biometrics.
-  static func usable(_ tag: String) throws -> Bool {
+  static func usable(_ tag: String, wrapped: Data? = nil) throws -> Bool {
     if isUnknownTrust(tag) { return false }
     do { _ = try wholeKey(tag) } catch DeviceKeyError.missing { return false }
+    if let wrapped, isTrust3(tag), !(try sealed(tag, wrapped: wrapped)) { return false }
     if asksForStrongBiometric(tag) {
       return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
     }
@@ -314,7 +342,9 @@ enum DeviceKeychain {
     if isTrust3(tag) {
       var local = try localSecret(tag)
       defer { local.resetBytes(in: 0..<local.count) }
-      return try wrapTrust3(key, to: pub, local: local, tag: tag)
+      let wrapped = try wrapTrust3(key, to: pub, local: local, tag: tag)
+      try noteSealed(tag, wrapped: wrapped)
+      return wrapped
     }
     return try wrap(key, to: pub)
   }
@@ -519,7 +549,8 @@ final class DeviceKeyChannel {
         }
       }
     case "usable":
-      answer { try DeviceKeychain.usable(tag) }
+      let wrapped = data("data")
+      answer { try DeviceKeychain.usable(tag, wrapped: wrapped) }
     case "sign":
       guard let message = data("message") else { return result(FlutterError(code: "failed", message: "No message", details: nil)) }
       answer { FlutterStandardTypedData(bytes: try DeviceKeychain.sign(tag, message: message)) }

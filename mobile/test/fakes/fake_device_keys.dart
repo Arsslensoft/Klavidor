@@ -28,6 +28,9 @@ class FakeDeviceKeys implements DeviceKeys {
 
   final Map<String, DateTime> _dates = {};
 
+  /// What each `trust3.` key sealed, as the iPhone keeps its hash.
+  final Map<String, String> _sealed = {};
+
   /// Tags whose key the phone still names but no longer opens with, as after its screen lock was removed.
   final Set<String> dead = {};
 
@@ -63,6 +66,7 @@ class FakeDeviceKeys implements DeviceKeys {
     }
     wrapping[tag] = randomBytes(32);
     _dates[tag] = now;
+    _sealed.remove(tag);
     return DeviceKeyInfo(protection: protection);
   }
 
@@ -75,8 +79,10 @@ class FakeDeviceKeys implements DeviceKeys {
   }
 
   @override
-  Future<bool> usable(String tag) async {
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async {
     _maybeFail();
+    final sealed = _sealed[tag];
+    if (wrapped != null && sealed != null && sealed != wrapped.join(',')) return false;
     return (signing.containsKey(tag) || wrapping.containsKey(tag)) && !dead.contains(tag);
   }
 
@@ -98,12 +104,14 @@ class FakeDeviceKeys implements DeviceKeys {
     final sealed = await aesGcmEncrypt(wrapKey, key);
     // A `trust3.` wrap as the iPhone lays it out: u8(3), u8(slot), 113 bytes of ECIES (zeros here), nonce, ciphertext
     if (tag.startsWith('trust3.')) {
-      return concatBytes([
+      final wrapped = concatBytes([
         Uint8List.fromList([3, tag.endsWith('.2') ? 2 : 1]),
         Uint8List(113),
         sealed.nonce,
         sealed.ct,
       ]);
+      _sealed[tag] = wrapped.join(',');
+      return wrapped;
     }
     return concatBytes([sealed.nonce, sealed.ct]);
   }
