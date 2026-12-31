@@ -22,8 +22,15 @@ object MlDsa {
     private const val OK = 0
     private const val INVALID_SIGNATURE = 1
 
-    init {
+    /**
+     * Whether libklavidor_mldsa loaded. Where it did not, every function that reaches it throws an
+     * [UnsatisfiedLinkError], so a caller that can do without ML-DSA asks this first.
+     */
+    val isAvailable: Boolean = try {
         System.loadLibrary("klavidor_mldsa")
+        true
+    } catch (e: UnsatisfiedLinkError) {
+        false
     }
 
     fun publicKeyFromSeed(level: Level, seed: ByteArray): ByteArray {
