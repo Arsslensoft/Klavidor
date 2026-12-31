@@ -64,7 +64,10 @@ void main() {
       addedAt: 0,
     );
 
-    for (final written in [autofillCopy('main', const [], passkeys: [own, mlDsa]), autofillIndex('main', const [], passkeys: [own, mlDsa])]) {
+    for (final written in [
+      autofillCopy('main', const [], passkeys: [own, mlDsa]),
+      autofillIndex('main', const [], passkeys: [own, mlDsa]),
+    ]) {
       final passkeys = (written['passkeys']! as List<Object?>).cast<Map<String, Object?>>();
       expect(passkeys.first, isNot(contains('algorithm')));
       expect(passkeys.last['algorithm'], -50);

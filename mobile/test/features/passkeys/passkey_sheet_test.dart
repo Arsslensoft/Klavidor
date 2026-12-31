@@ -87,7 +87,12 @@ void main() {
   });
 
   testWidgets('says to update for a passkey of a kind this version can’t use', (tester) async {
-    await openVaultTab(tester, passkeys: [Passkey.fromJson({..._github.toJson(), 'algorithm': -999})]);
+    await openVaultTab(
+      tester,
+      passkeys: [
+        Passkey.fromJson({..._github.toJson(), 'algorithm': -999}),
+      ],
+    );
 
     await tapOn(tester, find.text('GitHub'));
 
@@ -96,7 +101,12 @@ void main() {
   });
 
   testWidgets('says nothing of updating for the kinds it can use', (tester) async {
-    await openVaultTab(tester, passkeys: [Passkey.fromJson({..._github.toJson(), 'algorithm': -50})]);
+    await openVaultTab(
+      tester,
+      passkeys: [
+        Passkey.fromJson({..._github.toJson(), 'algorithm': -50}),
+      ],
+    );
 
     await tapOn(tester, find.text('GitHub'));
 
