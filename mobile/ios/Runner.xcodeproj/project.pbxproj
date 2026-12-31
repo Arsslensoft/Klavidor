@@ -96,6 +96,7 @@
 		D5A100000000000000000004 /* kmldsa.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000102 /* kmldsa.c */; };
 		D5A100000000000000000005 /* mldsa_all.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000103 /* mldsa_all.c */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../native/mldsa/upstream/mldsa\""; }; };
 		D5A100000000000000000006 /* mldsa_all.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000103 /* mldsa_all.c */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../native/mldsa/upstream/mldsa\""; }; };
+		D5A100000000000000000007 /* MlDsaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000105 /* MlDsaTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -249,6 +250,7 @@
 		D5A100000000000000000102 /* kmldsa.c */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.c; name = kmldsa.c; path = ../native/mldsa/kmldsa.c; sourceTree = SOURCE_ROOT; };
 		D5A100000000000000000103 /* mldsa_all.c */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.c; name = mldsa_all.c; path = ../native/mldsa/mldsa_all.c; sourceTree = SOURCE_ROOT; };
 		D5A100000000000000000104 /* MlDsaBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MlDsaBridge.h; sourceTree = "<group>"; };
+		D5A100000000000000000105 /* MlDsaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MlDsaTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -310,6 +312,7 @@
 				E36B58D2A7C1049F8B3E6A15 /* CredentialExchangeTests.swift */,
 				A636BE4C48ADF5A817CD5C3D /* GeneratorTests.swift */,
 				C41100000000000000000104 /* SafeCodeOtpTests.swift */,
+				D5A100000000000000000105 /* MlDsaTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -710,6 +713,7 @@
 				9A4F27C1E0D83B65F2A71D90 /* CredentialExchangeTests.swift in Sources */,
 				D9C6D8B482D5A0647834CECC /* GeneratorTests.swift in Sources */,
 				C41100000000000000000006 /* SafeCodeOtpTests.swift in Sources */,
+				D5A100000000000000000007 /* MlDsaTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
