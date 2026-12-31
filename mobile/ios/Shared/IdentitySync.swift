@@ -41,7 +41,8 @@ enum IdentitySync {
 
   /// The passkey identities: the indexes' passkeys and those the extension made.
   static func passkeyIdentities(in store: AutofillStore) -> [ASPasskeyCredentialIdentity] {
-    store.passkeyNames().map { entry in
+    // Only the kinds the extension can sign with are suggested
+    store.passkeyNames().filter { PasskeyAlgorithm(rawValue: $0.passkey.algorithm) != nil }.map { entry in
       ASPasskeyCredentialIdentity(
         relyingPartyIdentifier: entry.passkey.rpId,
         // iOS shows only the user name in the QuickType bar, so a space's passkey carries the space's name there

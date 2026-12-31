@@ -333,7 +333,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   // ─── A new passkey ─────────────────────────────────────────────────────────
 
   /// A site or an app asks to save a passkey in Klavidor. It is refused when
-  /// the site takes no ES256 key or lists a passkey Klavidor holds for it;
+  /// the site takes no kind of passkey Klavidor makes or lists one it holds for it;
   /// otherwise the vault is chosen when several take passkeys, Face ID or
   /// Touch ID is asked for, and the new passkey is sealed to the vault's
   /// inbox and beside the copy before the site gets it.
@@ -373,7 +373,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     show(AnyView(WaitingView()))
     unlock(.newPasskey) { [weak self] _ in
       guard let self else { return }
-      let made = PasskeyProvider.register(rpId: identity.relyingPartyIdentifier, userName: identity.userName, userHandle: identity.userHandle)
+      guard let algorithm = PasskeyProvider.choose(request.supportedAlgorithms.map(\.rawValue), mlDsa: PasskeyProvider.makesMlDsa),
+        let key = try? PasskeyKey.make(algorithm)
+      else { return self.show(message: Text("passkey.saveFailed.body")) }
+      let made = PasskeyProvider.register(
+        rpId: identity.relyingPartyIdentifier, userName: identity.userName, userHandle: identity.userHandle, key: key)
       do {
         try self.store.save(made.record, in: vault, publicKey: AutofillKey.find().flatMap(SecKeyCopyPublicKey))
       } catch {

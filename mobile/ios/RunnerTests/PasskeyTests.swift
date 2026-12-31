@@ -74,7 +74,7 @@ final class PasskeyTests: XCTestCase {
     XCTAssertEqual(credentialId, Data(0..<16))
 
     XCTAssertEqual(PasskeyBytes.coseKey(point: point), try bytes(registration, "coseKey"))
-    let authData = PasskeyBytes.registrationAuthData(rpId: try XCTUnwrap(credential["rpId"] as? String), credentialId: credentialId, point: point)
+    let authData = PasskeyBytes.registrationAuthData(rpId: try XCTUnwrap(credential["rpId"] as? String), credentialId: credentialId, coseKey: PasskeyBytes.coseKey(point: point))
     XCTAssertEqual(authData, try bytes(registration, "authData"))
     XCTAssertEqual(PasskeyBytes.attestationObject(authData: authData), try bytes(registration, "attestationObject"))
   }
@@ -593,7 +593,7 @@ final class PasskeyTests: XCTestCase {
     let key = try P256.Signing.PrivateKey(derRepresentation: try bytes(credential, "privateKey"))
 
     let made = PasskeyProvider.register(
-      rpId: "webauthn.io", userName: "fixture@example.org", userHandle: Data("user-fixture-1".utf8), key: key, credentialId: Data(0..<16),
+      rpId: "webauthn.io", userName: "fixture@example.org", userHandle: Data("user-fixture-1".utf8), key: PasskeyKey(key), credentialId: Data(0..<16),
       at: Date(timeIntervalSince1970: 1_763_200_000))
 
     XCTAssertEqual(made.attestationObject, try bytes(try part("registration"), "attestationObject"))
