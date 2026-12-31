@@ -4786,5 +4786,18 @@
   "callVerify.securityInstant": "Affichage instantané activé : toute personne tenant votre téléphone déjà déverrouillé peut voir votre code de vérification familiale et, vers sa fin, le suivant (jamais vos mots de passe ni vos codes 2FA), les widgets ne bloquent pas les captures/enregistrements et les codes temporaires transitent par le moteur de widgets du système. Renouvelez le secret à tout moment en cas de perte.",
   "callVerify.howToAdd": "Comment l’ajouter",
   "callVerify.howToAdd.ios": "Appuyez longuement sur l’écran d’accueil ou verrouillé pour ajouter le widget Code sûr Klavidor, ou ouvrez le Centre de contrôle pour ajouter la commande Vérifier l’appel (également assignable au bouton Action).",
-  "callVerify.howToAdd.android": "Appuyez longuement sur l’écran d’accueil pour ajouter le widget Code sûr Klavidor (Petit ou Moyen), ou ouvrez les Paramètres rapides et touchez Modifier pour ajouter la tuile Vérifier l’appel."
+  "callVerify.howToAdd.android": "Appuyez longuement sur l’écran d’accueil pour ajouter le widget Code sûr Klavidor (Petit ou Moyen), ou ouvrez les Paramètres rapides et touchez Modifier pour ajouter la tuile Vérifier l’appel.",
+  "convert.action": "Changer le type",
+  "convert.picker.title": "Changer en",
+  "convert.suggested": "Suggéré",
+  "convert.notice": "Vérifiez ce qui a été rempli. L’enregistrement met l’original à la corbeille.",
+  "convert.notice.noTrash": "Vérifiez ce qui a été rempli. À l’enregistrement, vous choisissez de supprimer ou non l’original.",
+  "convert.notice.files": "Cette note a des fichiers joints, que seule une note peut contenir : la note est donc conservée.",
+  "convert.notice.history": "Les versions précédentes restent avec l’original.",
+  "convert.notice.codesUnsure": "Aucune ligne n’est à coup sûr un code : vérifiez-les toutes.",
+  "convert.delete.title": "Supprimer définitivement l’original ?",
+  "convert.delete.confirm": "Le supprimer",
+  "convert.delete.keep": "Garder les deux",
+  "convert.field.checkedAddresses": "Adresses vérifiées",
+  "convert.done": "Type changé"
 }
