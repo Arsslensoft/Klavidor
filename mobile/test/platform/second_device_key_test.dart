@@ -16,6 +16,9 @@ class _SecondKeys extends FakeDeviceKeys implements SecondDeviceKeys {
   final seeds = <String, Uint8List>{};
   DeviceKeyProblem? refuses;
 
+  /// A chip that signs with another key than the one it shows.
+  var faulty = false;
+
   @override
   Future<SecondKeyInfo> createSecond(String tag) async {
     final seed = seeds[tag] = KmSoftwarePqDeviceKey.newSeed();
@@ -31,7 +34,7 @@ class _SecondKeys extends FakeDeviceKeys implements SecondDeviceKeys {
 
   @override
   Future<Uint8List> secondSign(Map<String, Object?> entry, Uint8List message) async =>
-      mlDsa.sign(MlDsaLevel.l87, seeds[entry['tag']]!, message);
+      mlDsa.sign(MlDsaLevel.l87, faulty ? KmSoftwarePqDeviceKey.newSeed() : seeds[entry['tag']]!, message);
 }
 
 /// The vault's values, each read a copy as a sealed store gives.
@@ -84,6 +87,17 @@ void main() {
     expect(reference['second'], {'protection': 'keystore', 'tag': kmSecondKeyTag('main')});
     await _signs(made);
     expect(await (await PhoneSecondKeyStore(keys, reference).read())!.publicKey(), await made.publicKey());
+  });
+
+  test('a chip whose signature does not verify is left for a seed, and its key is deleted', () async {
+    final keys = _SecondKeys()..faulty = true;
+    final reference = _reference();
+    final made = (await PhoneSecondKeyStore(keys, reference).readOrMake())!;
+
+    expect(made.protection, 'software');
+    expect(reference['second'], containsPair('protection', 'software'));
+    expect(keys.calls, contains('delete ${kmSecondKeyTag('main')}'));
+    await _signs(made);
   });
 
   test('a key the phone lost is none, and none is made by looking', () async {

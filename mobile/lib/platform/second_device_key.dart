@@ -9,7 +9,10 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+
 import '../crypto/account/encoding.dart';
+import '../crypto/bytes.dart' show randomBytes;
 import '../features/sync/kemlock/km_device_key.dart';
 import '../features/sync/kemlock/km_device_proof.dart';
 import '../features/sync/kemlock/km_host.dart' show KmFlushedValues, KmVaultValues;
@@ -108,9 +111,12 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
     final Object hardware = keys;
     final dpop = reference['tag'];
     if (hardware is SecondDeviceKeys && dpop is String && dpop.startsWith(_dpopTag)) {
+      final tag = kmSecondKeyTag(dpop.substring(_dpopTag.length));
       try {
-        final made = await hardware.createSecond(kmSecondKeyTag(dpop.substring(_dpopTag.length)));
-        return (key: _HardwarePqDeviceKey(hardware, made.entry, made.publicKey), entry: made.entry);
+        final made = await hardware.createSecond(tag);
+        final key = _HardwarePqDeviceKey(hardware, made.entry, made.publicKey);
+        if (await _signsRight(key)) return (key: key, entry: made.entry);
+        await _discard(tag);
       } on DeviceKeyError catch (e) {
         if (e.problem != DeviceKeyProblem.unavailable) rethrow;
       }
@@ -120,6 +126,25 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
       key: KmSoftwarePqDeviceKey(seed),
       entry: <String, Object?>{'protection': DeviceKeyProtection.software, 'seed': b64urlEncode(seed)},
     );
+  }
+
+  /// Whether [key] signs as its public half says. The server would refuse every request of a phone whose chip signs
+  /// wrongly, so such a key is never kept, saved or sent.
+  static Future<bool> _signsRight(KmPqDeviceKey key) async {
+    final message = randomBytes(88);
+    try {
+      return mlDsa.verify(MlDsaLevel.l87, await key.publicKey(), message, await key.sign(message));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _discard(String tag) async {
+    try {
+      await keys.delete(tag);
+    } on DeviceKeyError {
+      // It stays in the chip, named by nothing; the next one made under this tag replaces it
+    }
   }
 
   /// The key [entry] names; null when it is gone for good, or is of a kind this version doesn't know.
