@@ -9,9 +9,14 @@ import 'package:kemlock/features/sync/kemlock/km_webauthn_create.dart';
 import 'package:material_ui/material_ui.dart' show SizedBox;
 
 class _Creator implements KmPasskeyCreator {
+  /// The seal each request asked for.
+  final seals = <bool>[];
+
   @override
-  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, required bool seal2}) async =>
-      (credential: <String, Object?>{'rawId': 'AAAA'}, prfOutput: null as Uint8List?);
+  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, required bool seal2}) async {
+    seals.add(seal2);
+    return (credential: <String, Object?>{'rawId': 'AAAA'}, prfOutput: null as Uint8List?);
+  }
 }
 
 void main() {
@@ -36,7 +41,8 @@ void main() {
           ),
         ),
       );
-      final creator = RecordingPasskeyCreator(_Creator(), held: () => const {});
+      final inner = _Creator();
+      final creator = RecordingPasskeyCreator(inner, held: () => const {});
       // Another site's, so that nothing of the vault is asked for
       await creator.create(
         {
@@ -44,8 +50,9 @@ void main() {
         },
         Uri.parse('https://kem.example.com'),
         prf: false,
-        seal2: false,
+        seal2: true,
       );
+      expect(inner.seals, [true], reason: 'the seal asked for reaches the creator inside');
 
       final shown = await afterRefusedPasskey(ref, creator, error);
 
