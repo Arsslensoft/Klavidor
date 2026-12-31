@@ -114,6 +114,15 @@ jobs:
         working-directory: .
         run: node --test .github/scripts/dependency-guard/guard.test.mjs
 
+      # mldsa-native is vendored unmodified: SOURCE names every file under upstream/ with its SHA-256,
+      # and there is no other
+      - name: ML-DSA's sources are the ones SOURCE lists
+        working-directory: mobile/native/mldsa/upstream
+        run: |
+          listed=$(grep -E '^[0-9a-f]{64}  \./' ../SOURCE)
+          sha256sum -c --strict --quiet <<<"$listed"
+          diff <(awk '{print $2}' <<<"$listed" | LC_ALL=C sort) <(find . ! -type d | LC_ALL=C sort)
+
       - uses: ./.github/actions/setup-flutter
 
       # The page width, 140, is in analysis_options.yaml's formatter section: never pass -l.
