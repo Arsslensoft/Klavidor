@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/passkeys/passkey_provider.dart' show canUsePasskey;
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../models/json.dart';
 import '../../models/passkey.dart';
+import '../../platform/native_ml_dsa.dart' show signsWithDartMlDsa;
 import '../../ui/ui.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
@@ -239,6 +241,18 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                     key: const ValueKey('passkey-unsupported'),
                     severity: AlertSeverity.warning,
                     child: Text(context.t('passkeys.unsupported')),
+                  ),
+                ],
+                // Android's passkey provider signs ML-DSA with the library alone: where it didn't load, this one is offered nowhere here
+                if (defaultTargetPlatform == TargetPlatform.android &&
+                    passkey.algorithm != coseEs256 &&
+                    canUsePasskey(passkey) &&
+                    signsWithDartMlDsa) ...[
+                  const SizedBox(height: 12),
+                  AppAlert(
+                    key: const ValueKey('passkey-unusable-here'),
+                    severity: AlertSeverity.warning,
+                    child: Text(context.t('passkeys.unusableHere')),
                   ),
                 ],
                 if (shared) ...[

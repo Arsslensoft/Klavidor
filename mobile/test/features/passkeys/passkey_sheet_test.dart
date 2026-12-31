@@ -4,6 +4,7 @@ import 'package:kemlock/features/passkeys/passkey_sheet.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';
@@ -25,6 +26,14 @@ const _github = Passkey(
   privateKey: _key,
   addedAt: 1763200000000,
 );
+
+/// Stands for the phone's library: any provider that is not the Dart code. The page asks it nothing.
+final class _Library implements MlDsaProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+MlDsaProvider _library() => _Library();
 
 void main() {
   Future<TestApp> openVaultTab(WidgetTester tester, {List<Passkey> passkeys = const [_github]}) async {
@@ -112,6 +121,48 @@ void main() {
 
     expect(find.byKey(const ValueKey('passkey-unsupported')), findsNothing);
   });
+
+  Future<Finder> openSheetOf(WidgetTester tester, int algorithm) async {
+    await openVaultTab(
+      tester,
+      passkeys: [
+        Passkey.fromJson({..._github.toJson(), 'algorithm': algorithm}),
+      ],
+    );
+    await tapOn(tester, find.text('GitHub'));
+    return find.byType(PasskeySheet);
+  }
+
+  final unusableHere = find.byKey(const ValueKey('passkey-unusable-here'));
+
+  // No app start names a library here, so this is a phone whose library didn't load; the tests run as Android
+  testWidgets('says an Android phone without the ML-DSA library can’t use an ML-DSA passkey, and not to update', (tester) async {
+    final sheet = await openSheetOf(tester, -50);
+
+    expect(find.descendant(of: sheet, matching: find.text(t('passkeys.unusableHere'))), findsOneWidget);
+    expect(find.byKey(const ValueKey('passkey-unsupported')), findsNothing);
+  });
+
+  testWidgets('says nothing of it on a phone with the library', (tester) async {
+    mlDsaFactory = _library;
+    addTearDown(() => mlDsaFactory = dartMlDsa);
+
+    await openSheetOf(tester, -50);
+
+    expect(unusableHere, findsNothing);
+  });
+
+  testWidgets('says nothing of it for an ES256 passkey, which needs no library', (tester) async {
+    await openSheetOf(tester, -7);
+
+    expect(unusableHere, findsNothing);
+  });
+
+  testWidgets('says nothing of it on iPhone, which always has the library', (tester) async {
+    await openSheetOf(tester, -50);
+
+    expect(unusableHere, findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('saves a label, a note and tags', (tester) async {
     final app = await openVaultTab(tester);
