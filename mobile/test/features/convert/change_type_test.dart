@@ -33,7 +33,10 @@ const _note = SecureNote(id: _noteId, title: 'GitHub recovery codes', text: _cod
 const _service = BackupService(
   id: '33333333-3333-4333-8333-333333333333',
   serviceName: 'GitHub',
-  codes: [BackupCode(code: 'abcd-1234'), BackupCode(code: 'efgh-5678', used: true)],
+  codes: [
+    BackupCode(code: 'abcd-1234'),
+    BackupCode(code: 'efgh-5678', used: true),
+  ],
   addedAt: 0,
 );
 
@@ -111,7 +114,10 @@ void main() {
 
   testWidgets('a note of a private key becomes a key', (tester) async {
     final text = File('test/fixtures/keys/openssh/ed25519').readAsStringSync();
-    final app = await openNote(tester, note: SecureNote(id: _noteId, title: 'Deploy', text: text, addedAt: 0));
+    final app = await openNote(
+      tester,
+      note: SecureNote(id: _noteId, title: 'Deploy', text: text, addedAt: 0),
+    );
 
     await choose(tester, 'key');
     await waitFor(tester, find.byType(ImportKeySheet));
@@ -130,7 +136,10 @@ void main() {
 
   testWidgets('a note with files is kept beside the new item, and the form says so', (tester) async {
     const file = NoteAttachment(id: 'att-1', name: 'scan.pdf', size: 10, key: 'AAAA', addedAt: 0);
-    final app = await openNote(tester, note: const SecureNote(id: _noteId, title: 'Bank', attachments: [file], addedAt: 0));
+    final app = await openNote(
+      tester,
+      note: const SecureNote(id: _noteId, title: 'Bank', attachments: [file], addedAt: 0),
+    );
 
     await choose(tester, 'login');
     await waitFor(tester, find.byType(LoginEditSheet));

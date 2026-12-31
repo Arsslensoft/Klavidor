@@ -141,9 +141,7 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
     final p = context.palette;
     final b = context.bmc;
     final change = widget.change;
-    final parsed = change != null && _codes.text == _draftCodes
-        ? [for (final code in _initial!.codes) code.code]
-        : parseCodes(_codes.text);
+    final parsed = change != null && _codes.text == _draftCodes ? [for (final code in _initial!.codes) code.code] : parseCodes(_codes.text);
     final canSave = !_saving && _name.text.trim().isNotEmpty && parsed.isNotEmpty && _websites.isValid;
 
     return Column(

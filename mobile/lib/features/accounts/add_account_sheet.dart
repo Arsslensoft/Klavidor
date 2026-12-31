@@ -272,25 +272,32 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
               children: [
                 _Header(onClose: () => Navigator.of(context).maybePop()),
                 const SizedBox(height: 18),
-                if (change != null) TypeChangeNotice(change: change) else SegmentedControl<AddMethod>(
-                  semantics: SegmentSemantics.tabs,
-                  semanticLabel: context.t('addAccount.method'),
-                  value: _mode,
-                  onChanged: _setMode,
-                  options: [
-                    SegmentOption(
-                      value: AddMethod.scan,
-                      label: context.t('addAccount.tab.scan'),
-                      icon: const Icon(Icons.qr_code_scanner_rounded),
-                    ),
-                    SegmentOption(value: AddMethod.photo, label: context.t('addAccount.tab.photo'), icon: const Icon(Icons.image_rounded)),
-                    SegmentOption(
-                      value: AddMethod.manual,
-                      label: context.t('addAccount.tab.manual'),
-                      icon: const Icon(Icons.keyboard_rounded),
-                    ),
-                  ],
-                ),
+                if (change != null)
+                  TypeChangeNotice(change: change)
+                else
+                  SegmentedControl<AddMethod>(
+                    semantics: SegmentSemantics.tabs,
+                    semanticLabel: context.t('addAccount.method'),
+                    value: _mode,
+                    onChanged: _setMode,
+                    options: [
+                      SegmentOption(
+                        value: AddMethod.scan,
+                        label: context.t('addAccount.tab.scan'),
+                        icon: const Icon(Icons.qr_code_scanner_rounded),
+                      ),
+                      SegmentOption(
+                        value: AddMethod.photo,
+                        label: context.t('addAccount.tab.photo'),
+                        icon: const Icon(Icons.image_rounded),
+                      ),
+                      SegmentOption(
+                        value: AddMethod.manual,
+                        label: context.t('addAccount.tab.manual'),
+                        icon: const Icon(Icons.keyboard_rounded),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

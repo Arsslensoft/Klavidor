@@ -50,7 +50,12 @@ const _newId = '44444444-4444-4444-8444-444444444444';
 
 const _note = SecureNote(id: _noteId, title: 'GitHub recovery codes', text: '1. abcd-1234\n2. efgh-5678\n3. ijkl-9012', addedAt: 1);
 const _login = Login(id: _loginId, name: 'GitHub', username: 'ada', password: 'pw-1', addedAt: 1);
-const _service = BackupService(id: _serviceId, serviceName: 'GitHub', codes: [BackupCode(code: 'abcd-1234')], addedAt: 1);
+const _service = BackupService(
+  id: _serviceId,
+  serviceName: 'GitHub',
+  codes: [BackupCode(code: 'abcd-1234')],
+  addedAt: 1,
+);
 
 void main() {
   late MessageCatalog catalog;
@@ -100,13 +105,8 @@ void main() {
     return session;
   }
 
-  Future<Converted> convert(VaultEntry<Object?> source, ConvertKind to) => convertEntry(
-    source,
-    to,
-    id: _newId,
-    now: now.millisecondsSinceEpoch,
-    label: (key) => t(convertLabelIds[key]!),
-  );
+  Future<Converted> convert(VaultEntry<Object?> source, ConvertKind to) =>
+      convertEntry(source, to, id: _newId, now: now.millisecondsSinceEpoch, label: (key) => t(convertLabelIds[key]!));
 
   test('every label kemlock-core asks for has a message, in every language', () {
     expect(convertLabelIds.keys.toSet(), convertLabelKeys.toSet());
