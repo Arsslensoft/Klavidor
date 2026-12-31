@@ -23,6 +23,14 @@ class FakeDeviceKeys implements DeviceKeys {
   /// The wrapping keys, by tag.
   final Map<String, Uint8List> wrapping = {};
 
+  /// The phone's time, which a wrapping key is dated with.
+  DateTime now = DateTime.now();
+
+  final Map<String, DateTime> _dates = {};
+
+  /// What each `trust3.` key sealed, as the iPhone keeps its hash.
+  final Map<String, String> _sealed = {};
+
   /// Tags whose key the phone still names but no longer opens with, as after its screen lock was removed.
   final Set<String> dead = {};
 
@@ -57,6 +65,8 @@ class FakeDeviceKeys implements DeviceKeys {
       return DeviceKeyInfo(protection: protection, point: pair.point);
     }
     wrapping[tag] = randomBytes(32);
+    _dates[tag] = now;
+    _sealed.remove(tag);
     return DeviceKeyInfo(protection: protection);
   }
 
@@ -65,12 +75,14 @@ class FakeDeviceKeys implements DeviceKeys {
     _maybeFail();
     final pair = signing[tag];
     if (pair != null) return DeviceKeyInfo(protection: protection, point: pair.point);
-    return wrapping.containsKey(tag) ? DeviceKeyInfo(protection: protection) : null;
+    return wrapping.containsKey(tag) ? DeviceKeyInfo(protection: protection, madeAt: _dates[tag]) : null;
   }
 
   @override
-  Future<bool> usable(String tag) async {
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async {
     _maybeFail();
+    final sealed = _sealed[tag];
+    if (wrapped != null && sealed != null && sealed != wrapped.join(',')) return false;
     return (signing.containsKey(tag) || wrapping.containsKey(tag)) && !dead.contains(tag);
   }
 
@@ -90,18 +102,32 @@ class FakeDeviceKeys implements DeviceKeys {
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);
     final sealed = await aesGcmEncrypt(wrapKey, key);
+    // A `trust3.` wrap as the iPhone lays it out: u8(3), u8(slot), 113 bytes of ECIES (zeros here), nonce, ciphertext
+    if (tag.startsWith('trust3.')) {
+      final wrapped = concatBytes([
+        Uint8List.fromList([3, tag.endsWith('.2') ? 2 : 1]),
+        Uint8List(113),
+        sealed.nonce,
+        sealed.ct,
+      ]);
+      _sealed[tag] = wrapped.join(',');
+      return wrapped;
+    }
     return concatBytes([sealed.nonce, sealed.ct]);
   }
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) async {
     calls.add('unwrap $tag');
-    if (tag.startsWith('trust2.') || tag.startsWith('agentbio.')) reasons.add(reason);
+    if (tag.startsWith('trust2.') || tag.startsWith('trust3.') || tag.startsWith('agentbio.')) reasons.add(reason);
     _maybeFail();
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);
+    final newest = tag.startsWith('trust3.');
+    if (newest && wrapped.length != 175) throw const DeviceKeyError(DeviceKeyProblem.failed, 'does not open');
+    final sealed = newest ? wrapped.sublist(115) : wrapped;
     try {
-      return await aesGcmDecrypt(wrapKey, wrapped.sublist(0, 12), wrapped.sublist(12));
+      return await aesGcmDecrypt(wrapKey, sealed.sublist(0, 12), sealed.sublist(12));
     } on AesGcmAuthError {
       throw const DeviceKeyError(DeviceKeyProblem.failed, 'does not open');
     }

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show uuidBytes;
+import '../features/sync/account/account_rotation.dart' show kemlockRotationsProvider;
+import '../features/sync/account/rotation_trust.dart';
 import '../features/sync/kemlock/km_failover.dart' show failoverFailures;
 import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
@@ -136,23 +138,36 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     }
   }
 
-  /// Looks after this phone's trust while the account is open. A phone trusted by an earlier version holds a key that
-  /// asks for nothing: its copy of the account key moves to one that asks for the person, and the old key goes
+  /// Looks after this phone's trust while the account is open. A phone trusted by an earlier version holds a key of an
+  /// earlier kind: its copy of the account key moves to one of the kind made now, and the old key goes
   /// (`KmTrust.upgrade`). A key that stopped working, as one does when the screen lock is removed, is made again with a
-  /// new copy. Only the home server holds that copy. A failure is tried again the next time the vault opens.
+  /// new copy. So is one that opens with no key here, as a server restored from an older backup holds: a phone that
+  /// makes version 3 keys reads the copy each time to see. Only the home server holds that copy. Nothing is touched
+  /// while a replacement of the vault key may still need one of the keys. A failure is tried again the next time the
+  /// vault opens.
   Future<void> _upgradeTrust(KmHost host, KemlockTarget target) async {
     try {
       final trust = ref.read(kemlockTrustProvider);
+      final keys = ref.read(deviceKeysProvider);
+      final rotations = ref.read(kemlockRotationsProvider);
       final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, target.accountId);
+      final reads = trust.wrapper.makesTrust3;
+      // With a key that works there is nothing to ask the server about, on a phone that makes no version 3 key
+      if (!reads && !await trust.needsUpgrade(tag) && await kmTrustKeyUsable(keys, tag)) return;
+      Future<Object?> pending() => rotations.pending(host.values);
+      Future<bool> mayMove() => rotationTrustFree(host.values, pending);
+      await settleRotationTrustKeys(host.values, trust.wrapper, pending: pending);
+      if (!await mayMove()) return;
       final older = await trust.needsUpgrade(tag);
-      // With a key that works there is nothing to ask the server about
-      if (!older && await kmTrustKeyUsable(ref.read(deviceKeysProvider), tag)) return;
+      final works = await kmTrustKeyUsable(keys, tag);
+      if (!older && works && !reads) return;
       var dead = false;
       await host.withAccount<void>(target, (connection, account) async {
         if (connection.server != Uri.parse(target.home.url)) return;
         final accountId = uuidBytes(account.accountId);
         final deviceId = uuidBytes(target.deviceId);
-        if (older) {
+        // With a key that works, upgrade moves or mends the copy, and reads no more when there is nothing to do
+        if (older || works) {
           await connection.call(
             (token) => trust.upgrade(
               api: connection.api,
@@ -163,8 +178,11 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
               accountId: accountId,
               deviceId: deviceId,
               keyVersion: account.keyVersion,
+              mayMove: mayMove,
             ),
           );
+          // It moved nothing and the keys it has don't work: the phone has no screen lock now
+          dead = older && !await kmTrustKeyUsable(keys, tag) && await trust.holdsKey(tag);
           return;
         }
         // Only a phone the server keeps a copy for was trusted
@@ -181,6 +199,7 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
               accountId: accountId,
               deviceId: deviceId,
               keyVersion: account.keyVersion,
+              mayMove: mayMove,
             ),
           );
         } on KmTrustUnavailable {

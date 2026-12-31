@@ -113,6 +113,116 @@ final class DeviceKeyChannelTests: XCTestCase {
     XCTAssertThrowsError(try DeviceKeychain.unwrap(wrapped, with: key))
   }
 
+  // A `trust3.` key's wrap: ECIES of a fresh `inner`, then the trusted-device key under a key from `inner` and a secret
+  // kept in the Keychain. The unit test gives the secret and a software P-256 key, as above.
+
+  private let trusted = Data((0..<32).map { UInt8($0) })
+  private let secret = Data(repeating: 9, count: 32)
+
+  private func wrapTrust3(_ key: SecKey, tag: String = "trust3.main.account") throws -> Data {
+    try DeviceKeychain.wrapTrust3(trusted, to: try XCTUnwrap(SecKeyCopyPublicKey(key)), local: secret, tag: tag)
+  }
+
+  func testTrust3IsNeverMadeWithoutAPrompt() {
+    for tag in ["trust3.main.account", "trust3.main.account.2", "trust2.main.account"] {
+      XCTAssertTrue(DeviceKeychain.asksForPresence(tag), tag)
+      XCTAssertTrue(DeviceKeychain.asksForAuth(tag), tag)
+      XCTAssertFalse(DeviceKeychain.isUnknownTrust(tag), tag)
+    }
+    XCTAssertFalse(DeviceKeychain.asksForAuth("trust.main.account"))
+    XCTAssertFalse(DeviceKeychain.isUnknownTrust("trust.main.account"))
+    XCTAssertFalse(DeviceKeychain.isUnknownTrust("dpop.main"))
+    XCTAssertTrue(DeviceKeychain.isUnknownTrust("trust4.main.account"))
+    // Refused before anything of the Secure Enclave, so the simulator runs it
+    XCTAssertThrowsError(try DeviceKeychain.create("trust4.main.account")) { error in
+      XCTAssertEqual((error as? DeviceKeyError)?.code, "unavailable")
+    }
+  }
+
+  func testATrust3WrapIsOfItsOneLengthNamesItsSlotAndOpensAgain() throws {
+    let key = try softwareKey()
+    for (tag, slot) in [("trust3.main.account", UInt8(1)), ("trust3.main.account.2", UInt8(2))] {
+      let wrapped = try wrapTrust3(key, tag: tag)
+
+      XCTAssertEqual(wrapped.count, 175)
+      XCTAssertEqual(Array(wrapped.prefix(2)), [3, slot])
+      XCTAssertEqual(try DeviceKeychain.unwrapTrust3(wrapped, with: key, local: secret, tag: tag), trusted)
+    }
+  }
+
+  func testATrust3WrapDoesNotOpenWithThePrivateKeyAlone() throws {
+    let key = try softwareKey()
+    let wrapped = try wrapTrust3(key)
+
+    let inner = try DeviceKeychain.unwrap(Data(wrapped.dropFirst(2).prefix(113)), with: key)
+
+    XCTAssertNotEqual(inner, trusted)
+    XCTAssertThrowsError(
+      try DeviceKeychain.unwrapTrust3(wrapped, with: key, local: Data(repeating: 8, count: 32), tag: "trust3.main.account")
+    ) { error in XCTAssertEqual((error as? DeviceKeyError)?.code, "failed") }
+  }
+
+  func testAChangedByteOrAnotherTagOpensNoTrust3Wrap() throws {
+    let key = try softwareKey()
+    let wrapped = try wrapTrust3(key)
+
+    for index in [0, 1, 2, 114, 115, 130, 174] {
+      var changed = wrapped
+      changed[index] ^= 1
+      XCTAssertThrowsError(try DeviceKeychain.unwrapTrust3(changed, with: key, local: secret, tag: "trust3.main.account"), "\(index)")
+    }
+    XCTAssertThrowsError(try DeviceKeychain.unwrapTrust3(wrapped, with: key, local: secret, tag: "trust3.main.other"))
+    XCTAssertThrowsError(try DeviceKeychain.unwrapTrust3(wrapped.dropLast(), with: key, local: secret, tag: "trust3.main.account"))
+  }
+
+  func testAKeySealedOnlyTheWrapWhoseHashItKeeps() {
+    let wrapped = Data([3, 1, 4])
+    let hash = DeviceKeychain.wrapHash(wrapped)
+
+    XCTAssertEqual(hash.count, 32)
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: hash))
+    XCTAssertFalse(DeviceKeychain.isSealed(Data([3, 1, 5]), by: hash))
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: nil))
+    XCTAssertTrue(DeviceKeychain.isSealed(wrapped, by: Data()))
+  }
+
+  func testTheSecretStaysOnThisPhoneAndIsNotSynchronised() {
+    let group = "TEAM123456.com.arsslensoft.kemlock"
+
+    let attributes = DeviceKeychain.localAttributes("trust3.main.account", secret: secret, accessGroup: group)
+
+    XCTAssertEqual(attributes[kSecAttrSynchronizable as String] as? Bool, false)
+    XCTAssertEqual(attributes[kSecAttrAccessible as String] as? String, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly as String)
+    XCTAssertEqual(attributes[kSecAttrAccessGroup as String] as? String, group)
+    XCTAssertEqual(attributes[kSecAttrService as String] as? String, DeviceKeychain.localService)
+    XCTAssertEqual(attributes[kSecAttrAccount as String] as? String, "trust3.main.account")
+  }
+
+  func testATrust3KeyIsNoneWithoutItsSecretAndDeletingItRemovesBoth() throws {
+    #if targetEnvironment(simulator)
+      let onSimulator = true
+    #else
+      let onSimulator = false
+    #endif
+    try XCTSkipIf(onSimulator, "The simulator has no Secure Enclave; a phone with a passcode runs this")
+    let tag = "trust3.test.account"
+    defer { DeviceKeychain.delete(tag) }
+    _ = try DeviceKeychain.create(tag)
+    XCTAssertEqual(try DeviceKeychain.localSecret(tag).count, 32)
+
+    SecItemDelete(DeviceKeychain.localQuery(tag) as CFDictionary)
+    XCTAssertThrowsError(try DeviceKeychain.wholeKey(tag)) { error in XCTAssertEqual(error as? DeviceKeyError, DeviceKeyError.missing) }
+    XCTAssertFalse(try DeviceKeychain.usable(tag))
+
+    _ = try DeviceKeychain.create(tag)
+    let wrapped = try DeviceKeychain.wrap(tag, key: trusted)
+    XCTAssertTrue(try DeviceKeychain.usable(tag, wrapped: wrapped))
+    XCTAssertFalse(try DeviceKeychain.usable(tag, wrapped: Data(wrapped.reversed())))
+    XCTAssertTrue(DeviceKeychain.delete(tag))
+    XCTAssertThrowsError(try DeviceKeychain.privateKey(tag))
+    XCTAssertThrowsError(try DeviceKeychain.localSecret(tag))
+  }
+
   func testAgentBioTagsUseBiometryCurrentSetWithoutPasscodeFallback() throws {
     XCTAssertTrue(DeviceKeychain.asksForStrongBiometric("agentbio.agent.main.approver-1"))
     XCTAssertTrue(DeviceKeychain.asksForAuth("agentbio.agent.main.approver-1"))

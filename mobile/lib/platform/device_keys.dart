@@ -40,21 +40,25 @@ enum DeviceKeyUse { signing, wrapping }
 
 /// A key the phone's hardware made: its public point when it has one, and where it lives.
 class DeviceKeyInfo {
-  const DeviceKeyInfo({required this.protection, this.point});
+  const DeviceKeyInfo({required this.protection, this.point, this.madeAt});
 
   /// One of [DeviceKeyProtection].
   final String protection;
 
   /// The public point, 65 bytes (0x04, x, y), of a signing key; null for a wrapping key.
   final Uint8List? point;
+
+  /// When a `trust3.` key was made; null for every other key, or when the phone doesn't say.
+  final DateTime? madeAt;
 }
 
 /// The phone's side of the device keys the Klavidor Server session uses: a Secure Enclave P-256 key on
 /// iOS (`ios/Runner/DeviceKeyChannel.swift`, this device only) and an Android Keystore key
 /// (`android/.../devicekeys/DeviceKeyChannel.kt`, in StrongBox where the phone has one). The private half
 /// never leaves the hardware. A signing key asks for nothing, so a sync needs no prompt; a wrapping key of
-/// a trusted phone (a `trust2.` tag, `km_trust.dart`) unwraps only once the person has confirmed it's
-/// them on an unlocked phone. Keys are tagged by vault and account, so vaults stay apart.
+/// a trusted phone (a `trust2.` or `trust3.` tag, `km_trust.dart`) unwraps only once the person has confirmed
+/// it's them on an unlocked phone. On iOS a `trust3.` key's wrap also needs a secret kept in the Keychain.
+/// Keys are tagged by vault and account, so vaults stay apart.
 abstract interface class DeviceKeys {
   /// Whether the phone has a hardware key to hold these.
   Future<bool> hardware();
@@ -67,8 +71,9 @@ abstract interface class DeviceKeys {
   Future<DeviceKeyInfo?> info(String tag);
 
   /// Whether the key under [tag] is there and can still be used, asked of the hardware with no prompt. A key that asks
-  /// for the person dies with the phone's screen lock, though its name may stay.
-  Future<bool> usable(String tag);
+  /// for the person dies with the phone's screen lock, though its name may stay. With [wrapped], what [wrap] returned for
+  /// a copy, also false when the phone knows a `trust3.` key sealed another one; only the iPhone keeps that.
+  Future<bool> usable(String tag, {Uint8List? wrapped});
 
   /// An ECDSA P-256 signature over SHA-256 of [message] by the signing key under [tag], DER encoded.
   Future<Uint8List> sign(String tag, Uint8List message);
@@ -117,7 +122,7 @@ class ChannelDeviceKeys implements DeviceKeys {
   Future<DeviceKeyInfo?> info(String tag) async => _info(await _call<Map<Object?, Object?>>('info', {'tag': tag}));
 
   @override
-  Future<bool> usable(String tag) async => await _call<bool>('usable', {'tag': tag}) ?? false;
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async => await _call<bool>('usable', {'tag': tag, 'data': ?wrapped}) ?? false;
 
   @override
   Future<Uint8List> sign(String tag, Uint8List message) async {
@@ -167,7 +172,12 @@ class ChannelDeviceKeys implements DeviceKeys {
     final protection = answer['protection'];
     if (protection is! String) return null;
     final point = answer['point'];
-    return DeviceKeyInfo(protection: protection, point: point is Uint8List && point.isNotEmpty ? point : null);
+    final madeAt = answer['madeAt'];
+    return DeviceKeyInfo(
+      protection: protection,
+      point: point is Uint8List && point.isNotEmpty ? point : null,
+      madeAt: madeAt is int ? DateTime.fromMillisecondsSinceEpoch(madeAt) : null,
+    );
   }
 
   Future<T?> _call<T>(String method, Map<String, Object?> arguments) async {
@@ -303,21 +313,31 @@ class DeviceKeysWrapper implements KmKeyWrapper {
   @override
   final String protection;
 
+  /// The iPhone makes `trust3.` keys. The Keystore doesn't yet: phones there keep making and using `trust2.` ones.
   @override
-  Future<void> create(String tag) async {
+  bool get makesTrust3 => protection == DeviceKeyProtection.secureEnclave;
+
+  @override
+  Future<Uint8List> createAndWrap(String tag, Uint8List key) async {
+    // The phone's side refuses it too
+    if (!makesTrust3 && tag.startsWith('trust3.')) throw const KmTrustUnavailable();
     try {
       await _keys.create(tag, DeviceKeyUse.wrapping);
     } on DeviceKeyError catch (e) {
       if (e.problem == DeviceKeyProblem.unavailable) throw const KmTrustUnavailable();
       rethrow;
     }
+    return _keys.wrap(tag, key);
   }
 
   @override
   Future<bool> exists(String tag) async => await _keys.info(tag) != null;
 
   @override
-  Future<Uint8List> wrap(String tag, Uint8List key) => _keys.wrap(tag, key);
+  Future<bool> usable(String tag, {Uint8List? wrapped}) => _keys.usable(tag, wrapped: wrapped);
+
+  @override
+  Future<DateTime?> madeAt(String tag) async => (await _keys.info(tag))?.madeAt;
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {
