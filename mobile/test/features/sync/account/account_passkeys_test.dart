@@ -298,6 +298,8 @@ void main() {
 
   group('adding a passkey on the server\'s page', () {
     AccountRoutes addRoutes({bool twoStep = false}) => _routes([])
+      // Read before the page is opened, for the seal it is asked for
+      ..on('GET /config', configJson(const []))
       ..on('GET /account/two-step', {
         'methods': [
           {'method': 'totp', 'enabled': twoStep},

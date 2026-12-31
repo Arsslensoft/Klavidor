@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart' show SizedBox;
 
 class _Creator implements KmPasskeyCreator {
   @override
-  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async =>
+  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, required bool seal2}) async =>
       (credential: <String, Object?>{'rawId': 'AAAA'}, prfOutput: null as Uint8List?);
 }
 
@@ -44,6 +44,7 @@ void main() {
         },
         Uri.parse('https://kem.example.com'),
         prf: false,
+        seal2: false,
       );
 
       final shown = await afterRefusedPasskey(ref, creator, error);

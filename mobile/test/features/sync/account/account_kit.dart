@@ -175,17 +175,22 @@ Future<SyncSheetKit> openAccountPage(
 
 /// What the connector page sends the app's callback: [body] sealed to the one-time key `rk` of the request, as the page does
 /// (`docs/self-hosting.md` of the server): ECDH P-256 of a one-time key and `rk`, HKDF-SHA-256 with salt `epk || rk` and info
-/// `kemlock-webauthn-result-v1`, AES-256-GCM with [state] as additional data.
-Future<Uri> sealedConnectorAnswer(String rk, String state, Map<String, Object?> body) async {
+/// `kemlock-webauthn-result-v1`, AES-256-GCM with [state] as additional data. With [rs], the request's one-time secret, under the
+/// second seal: the secret follows the ECDH secret, the info is `kemlock-webauthn-result-v2`, and the answer says `v=2`.
+Future<Uri> sealedConnectorAnswer(String rk, String state, Map<String, Object?> body, {String? rs}) async {
   final recipient = b64urlDecode(rk);
   final page = newP256KeyPair();
+  final shared = p256SharedSecret(page.d, recipient);
   final key = hkdfSha256(
-    p256SharedSecret(page.d, recipient),
+    rs == null ? shared : concatBytes([shared, b64urlDecode(rs)]),
     salt: concatBytes([page.point, recipient]),
-    info: utf8.encode('kemlock-webauthn-result-v1'),
+    info: utf8.encode(rs == null ? 'kemlock-webauthn-result-v1' : 'kemlock-webauthn-result-v2'),
   );
   final box = await aesGcmEncrypt(key, utf8.encode(jsonEncode(body)), aad: utf8.encode(state));
-  return Uri.parse('kemlock://sso?epk=${b64urlEncode(page.point)}&result=${b64urlEncode(concatBytes([box.nonce, box.ct]))}&state=$state');
+  final version = rs == null ? '' : '&v=2';
+  return Uri.parse(
+    'kemlock://sso?epk=${b64urlEncode(page.point)}&result=${b64urlEncode(concatBytes([box.nonce, box.ct]))}$version&state=$state',
+  );
 }
 
 /// The system's browser sheet, as the connector page would answer it: [answer] gets the page's address and the request's own state,
@@ -210,10 +215,11 @@ class FakeConnectorBrowser implements KmBrowserAuth {
   Future<Uri?> authenticate(Uri url, {required String state}) async {
     opened.add(url);
     lastState = state;
-    lastRk = Uri.splitQueryString(url.fragment)['rk'];
+    final request = Uri.splitQueryString(url.fragment);
+    lastRk = request['rk'];
     final body = answer(url);
     if (body == null) return null;
-    return sealedConnectorAnswer(lastRk!, state, {'state': state, ...body});
+    return sealedConnectorAnswer(lastRk!, state, {'state': state, ...body}, rs: request['rs']);
   }
 
   @override
