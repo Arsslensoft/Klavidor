@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../crypto/bytes.dart';
 import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/contact.dart';
+import '../../models/custom_field.dart';
 import '../../models/json.dart' show unset;
 import '../../models/vault_key.dart';
 import '../../platform/files.dart';
@@ -19,7 +21,9 @@ import '../contacts/contact_keys.dart';
 import '../contacts/contact_review_sheet.dart';
 import '../convert/convert.dart';
 import '../convert/type_change.dart';
+import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
+import '../sync/kemlock/km_kinds.dart' show itemKindOf;
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 
@@ -77,17 +81,27 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
   /// The draft of a change of type, once the key is open.
   VaultKey? _draft;
 
+  /// The draft's note and custom fields, which what the item carried is in: shown to be checked.
+  final _note = TextEditingController();
+  var _customFields = <CustomField>[];
+  var _saving = false;
+
   @override
   void initState() {
     super.initState();
-    if (widget.change?.converted != null) {
-      final draft = _draft = widget.change!.draft<VaultKey>();
-      _parsed = parsedKeyOf(draft);
-      _name.text = draft.name;
-    }
+    if (widget.change?.converted != null) _take(widget.change!.draft<VaultKey>());
     _paste.addListener(() => setState(() {}));
     _passphrase.addListener(() => setState(() {}));
     _name.addListener(() => setState(() {}));
+  }
+
+  /// Fills the form with the draft of a change of type.
+  void _take(VaultKey draft) {
+    _draft = draft;
+    _parsed = parsedKeyOf(draft);
+    _name.text = draft.name;
+    _note.text = draft.note ?? '';
+    _customFields = [...draft.fields];
   }
 
   @override
@@ -95,6 +109,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     _paste.dispose();
     _passphrase.dispose();
     _name.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -248,11 +263,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     try {
       final draft = (await change.convert(passphrase: _passphrase.text)).entry as VaultKey;
       if (!mounted) return;
-      setState(() {
-        _draft = draft;
-        _parsed = parsedKeyOf(draft);
-        _name.text = draft.name;
-      });
+      setState(() => _take(draft));
     } on ConvertException catch (e) {
       if (!mounted) return;
       final problem = e.problem == ConvertProblem.wrongPassphrase ? crypto.KeyProblem.wrongPassphrase : crypto.KeyProblem.unrecognized;
@@ -262,12 +273,14 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     }
   }
 
-  /// The draft under the name typed, as an SSH key when that was chosen: the key's form changes then, and what the item carried
-  /// stays.
+  /// The draft with the name, note and fields of the form, as an SSH key when that was chosen: the key's form changes then, and
+  /// what the item carried stays.
   VaultKey _edited(VaultKey draft, crypto.ParsedKey parsed) {
-    if (!_asSsh) return draft.copyWith(name: _name.text.trim());
+    final note = _note.text.trim();
+    final edited = draft.copyWith(name: _name.text.trim(), note: note.isEmpty ? unset : note, fields: _customFields);
+    if (!_asSsh) return edited;
     return vaultKeyOf(parsed.withKind(crypto.KeyKind.ssh), id: draft.id, name: _name.text.trim(), origin: draft.origin).copyWith(
-      note: draft.note ?? unset,
+      note: edited.note ?? unset,
       tags: draft.tags ?? unset,
       pinned: draft.pinned ?? unset,
       spaceId: draft.spaceId ?? unset,
@@ -275,14 +288,15 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
       updatedAt: draft.updatedAt ?? unset,
       card: draft.card ?? unset,
       expiresOn: draft.expiresOn ?? unset,
-      fields: draft.fields,
+      fields: edited.fields,
       extra: draft.extra,
     );
   }
 
   Future<void> _add() async {
     final parsed = _parsed;
-    if (parsed == null || _name.text.trim().isEmpty) return;
+    if (_saving || parsed == null || _name.text.trim().isEmpty) return;
+    setState(() => _saving = true);
     final bool added;
     if ((widget.change, _draft) case (final change?, final draft?)) {
       added = await saveTypeChange(context, ref, change, _edited(draft, parsed));
@@ -291,14 +305,22 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
       final key = vaultKeyOf(kept, id: newUuid(), name: _name.text.trim(), origin: KeyOrigin.imported);
       added = await ref.read(vaultControllerProvider.notifier).addKey(key);
     }
-    if (added && mounted) closeSaved(context);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (added) closeSaved(context);
   }
 
   /// Whether anything was typed: a file picked was not.
-  bool _typed() => _paste.text.isNotEmpty || _passphrase.text.isNotEmpty;
+  bool _typed() =>
+      _paste.text.isNotEmpty ||
+      _passphrase.text.isNotEmpty ||
+      (_draft != null &&
+          (_name.text != _draft!.name ||
+              _note.text != (_draft!.note ?? '') ||
+              !const ListEquality<CustomField>().equals(_customFields, _draft!.fields)));
 
   @override
-  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, busy: () => _saving, child: _form(context));
 
   Widget _form(BuildContext context) {
     final p = context.palette;
@@ -433,10 +455,27 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
                         errorText: _name.text.trim().isEmpty ? context.t('keys.generate.nameMissing') : null,
                       ),
                     ),
+                    if (_draft case final draft?) ...[
+                      if (draft.note != null) ...[
+                        const SizedBox(height: 14),
+                        TextField(
+                          enableIMEPersonalizedLearning: false,
+                          controller: _note,
+                          minLines: 2,
+                          maxLines: 6,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(labelText: context.t('passkeys.note'), alignLabelWithHint: true),
+                        ),
+                      ],
+                      if (draft.fields.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        CustomFieldsEditor(kind: itemKindOf(draft), fields: _customFields, onChanged: (next) => _customFields = next),
+                      ],
+                    ],
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       style: largeButtonStyle,
-                      onPressed: _name.text.trim().isEmpty ? null : () => unawaited(_add()),
+                      onPressed: _name.text.trim().isEmpty || _saving ? null : () => unawaited(_add()),
                       icon: const Icon(Icons.add_rounded),
                       label: Text(context.t('keys.import.add')),
                     ),

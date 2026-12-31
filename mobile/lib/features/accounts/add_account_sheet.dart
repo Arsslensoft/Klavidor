@@ -187,6 +187,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     final edited = draft.copyWith(
       type: made.type,
       name: made.name ?? unset,
+      note: made.note ?? unset,
       issuer: made.issuer,
       label: made.label,
       secret: made.secret,

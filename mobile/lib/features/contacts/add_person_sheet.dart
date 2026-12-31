@@ -1,16 +1,20 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
 import '../../i18n/messages.dart';
 import '../../models/contact.dart';
+import '../../models/custom_field.dart';
 import '../../models/json.dart' show unset;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../convert/type_change.dart';
+import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
+import '../sync/kemlock/km_kinds.dart' show KmKind;
 import 'contact_person.dart';
 
 /// Opens the sheet that adds a person with no key. With [change], an item of another type is being changed into a contact: the new
@@ -41,6 +45,9 @@ class _AddPersonSheetState extends ConsumerState<AddPersonSheet> {
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late final _person = PersonFields(_initial);
 
+  /// The draft's custom fields, which what the item carried is in: shown to be checked, as the editor last gave them.
+  late var _customFields = <CustomField>[...?_initial?.fields];
+
   /// The fields as the sheet opened with them: what counts as typed is what differs.
   late final List<String> _opened = [for (final field in _fields) field.text];
 
@@ -70,7 +77,7 @@ class _AddPersonSheetState extends ConsumerState<AddPersonSheet> {
     final contact = _person.applyTo(
       draft == null
           ? Contact(id: newUuid(), name: _name.text.trim(), source: ContactSource.manual, note: note.isEmpty ? null : note, addedAt: 0)
-          : draft.copyWith(name: _name.text.trim(), note: note.isEmpty ? unset : note),
+          : draft.copyWith(name: _name.text.trim(), note: note.isEmpty ? unset : note, fields: _customFields),
     );
     final change = widget.change;
     final saved = change == null
@@ -81,7 +88,9 @@ class _AddPersonSheetState extends ConsumerState<AddPersonSheet> {
     if (saved) Navigator.of(context).pop();
   }
 
-  bool _typed() => [for (final (index, field) in _fields.indexed) field.text.trim() != _opened[index].trim()].contains(true);
+  bool _typed() =>
+      [for (final (index, field) in _fields.indexed) field.text.trim() != _opened[index].trim()].contains(true) ||
+      !const ListEquality<CustomField>().equals(_customFields, _initial?.fields ?? const []);
 
   @override
   Widget build(BuildContext context) => UnsavedGuard(changed: _typed, busy: () => _saving, child: _form(context));
@@ -121,6 +130,8 @@ class _AddPersonSheetState extends ConsumerState<AddPersonSheet> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(labelText: context.t('passkeys.note'), alignLabelWithHint: true),
                 ),
+                if (_initial case final draft? when draft.fields.isNotEmpty)
+                  CustomFieldsEditor(kind: KmKind.contact, fields: _customFields, onChanged: (next) => _customFields = next),
                 FilledButton(
                   style: largeButtonStyle,
                   onPressed: _name.text.trim().isEmpty || _saving ? null : () => unawaited(_save()),

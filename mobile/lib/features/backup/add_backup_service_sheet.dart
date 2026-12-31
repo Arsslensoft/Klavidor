@@ -55,6 +55,9 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
   late final _name = TextEditingController(text: _initial?.serviceName ?? widget.initialName);
   late final _codes = TextEditingController(text: _draftCodes);
   late final _displayName = TextEditingController(text: _initial?.name ?? '');
+
+  /// The draft's note, shown to be checked when it has one.
+  late final _note = TextEditingController(text: _initial?.note ?? '');
   late final _websites = WebsitesDraft(_initial?.rules ?? const []);
 
   /// The custom fields, as the editor last gave them.
@@ -79,6 +82,7 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
   void dispose() {
     _name.dispose();
     _displayName.dispose();
+    _note.dispose();
     _websites.dispose();
     _codes.dispose();
     super.dispose();
@@ -107,9 +111,11 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
     final held = {for (final code in draft.codes) code.code: code};
     final made = websitesOf(_websites.rules);
     final name = _displayName.text.trim();
+    final note = _note.text.trim();
     final edited = draft.copyWith(
       serviceName: serviceName,
       name: name.isEmpty ? unset : name,
+      note: note.isEmpty ? unset : note,
       codes: [for (final code in parsed) held[code] ?? BackupCode(code: code)],
       websites: made.websites ?? unset,
       uris: made.uris ?? unset,
@@ -126,6 +132,7 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
       ? _name.text != (_initial?.serviceName ?? '') ||
             _codes.text != _draftCodes ||
             _displayName.text != (_initial?.name ?? '') ||
+            _note.text != (_initial?.note ?? '') ||
             !const ListEquality<WebsiteRule>().equals(_websites.rules, _openedWebsites) ||
             !const ListEquality<CustomField>().equals(_fields, _openedFields)
       : _name.text != widget.initialName ||
@@ -244,6 +251,17 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
                 if (_codes.text.trim().isNotEmpty && parsed.isEmpty) ...[
                   const SizedBox(height: 16),
                   AppAlert(severity: AlertSeverity.warning, child: Text(context.t('addBackup.noDetected'))),
+                ],
+                if (_initial?.note != null) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    enableIMEPersonalizedLearning: false,
+                    controller: _note,
+                    minLines: 2,
+                    maxLines: 6,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(labelText: context.t('accountSheet.note'), alignLabelWithHint: true),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 CustomFieldsEditor(kind: KmKind.backupCodes, fields: _fields, onChanged: (next) => _fields = next),
