@@ -335,7 +335,11 @@ void main() {
 
     test('keeps the type of any item whose hidden field a member sees masked', () async {
       const door = CustomField(name: 'Door', value: 'made-up-door', kind: CustomFieldKind.hidden);
-      await open(notes: [_note.copyWith(fields: [door]).inSpace(space)]);
+      await open(
+        notes: [
+          _note.copyWith(fields: [door]).inSpace(space),
+        ],
+      );
       reportSpace(CollectionPermission.viewHidePasswords);
       final note = state().notes.single;
       final draft = (await convert(note, ConvertKind.backupCodes)).entry;

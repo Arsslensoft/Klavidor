@@ -129,9 +129,7 @@ class HiddenPasswords {
       return false;
     }
     final masked =
-        entry is Login ||
-        entry is SafeCode ||
-        readFields(entry.toJson()['fields']).any((field) => field.kind == CustomFieldKind.hidden);
+        entry is Login || entry is SafeCode || readFields(entry.toJson()['fields']).any((field) => field.kind == CustomFieldKind.hidden);
     if (!masked) {
       return false;
     }
