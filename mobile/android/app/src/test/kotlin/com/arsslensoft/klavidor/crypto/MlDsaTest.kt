@@ -31,6 +31,11 @@ class MlDsaTest {
         acvp(level, "-$kind").objects("testGroups").flatMap { group -> group.objects("tests").map { group to it } }
 
     @Test
+    fun saysThatTheLibraryLoaded() {
+        assertTrue(MlDsa.isAvailable)
+    }
+
+    @Test
     fun givesNistsKnownPublicKeys() {
         for (level in MlDsa.Level.entries) {
             val cases = acvp(level, "").objects("keyGen")
