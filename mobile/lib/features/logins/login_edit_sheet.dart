@@ -245,7 +245,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   }
 
   Future<void> _pickCode(String? current) async {
-    final picked = await showCodePicker(context, selected: current);
+    final picked = await showCodePicker(context, selected: current, without: widget.change?.source.id);
     if (picked != null) setState(() => _picked = picked);
   }
 

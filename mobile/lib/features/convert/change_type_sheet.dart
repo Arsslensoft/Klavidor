@@ -26,6 +26,7 @@ import '../accounts/add_account_sheet.dart';
 import '../backup/add_backup_service_sheet.dart';
 import '../cards/card_edit_sheet.dart';
 import '../contacts/add_person_sheet.dart';
+import '../export/space_export.dart' show spaceExportRuleProvider;
 import '../identities/identity_edit_sheet.dart';
 import '../keys/import_key_sheet.dart';
 import '../logins/login_edit_sheet.dart';
@@ -37,11 +38,16 @@ import 'convert.dart';
 import 'type_change.dart';
 
 /// Whether [entry]'s sheet offers "Change type": not for a passkey, a file or an account on a security key, nor for an item in the
-/// Trash, one this account can't change, or one whose secrets a space hides from it.
+/// Trash, one this account can't change, or one whose secrets a space hides from it. Nor for a login or a Safe Code whose secret
+/// is hidden from any member, or a Safe Code of a space that forbids exports: another type would show it.
 bool canChangeType(WidgetRef ref, VaultEntry<Object?> entry) {
-  // Both watched whatever the kind, so the sheet is rebuilt when a space's grant changes
+  // All watched whatever the kind, so the sheet is rebuilt when a space's grant or policy changes
   final readOnly = refusesWriteOf(ref, entry);
   final hidden = hidesSecretsOf(ref, entry);
+  final hiddenFromSome = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hiddenFromSome(entry)));
+  final exportRule = ref.watch(spaceExportRuleProvider);
+  if ((entry is Login || entry is SafeCode) && hiddenFromSome) return false;
+  if (entry is SafeCode && (exportRule.forbids(entry.spaceId) || exportRule.unknown(entry.spaceId))) return false;
   // A note that keeps a security key's management key, and a key on a card, say which device they go with
   if ((entry is SecureNote && entry.toJson()['piv'] != null) || (entry is VaultKey && entry.isOnCard)) return false;
   return switch (convertKindOf(entry)) {
@@ -119,7 +125,8 @@ const convertLabelIds = {
 
 /// Changes [entry]'s type: lists what it can become, then opens the create form of the one picked, filled in. Leaving that form
 /// changes nothing. [close] takes the item's own sheet or page away before the form opens; without it the sheet [context] is in
-/// is popped. A sheet with [unsaved] edits asks before they are dropped, as it does when it is closed.
+/// is popped. A sheet with [unsaved] edits asks before they are dropped, as it does when it is closed. A second tap while the
+/// list or the check is up does nothing.
 Future<void> startTypeChange(
   BuildContext context,
   WidgetRef ref,
@@ -127,7 +134,35 @@ Future<void> startTypeChange(
   VoidCallback? close,
   bool Function()? unsaved,
 }) async {
+  final starting = ref.read(_startingProvider);
   final session = ref.read(vaultControllerProvider).session;
+  // By session: a list a lock took away may never answer, and must not keep the action dead after the unlock
+  if (identical(starting.session, session)) return;
+  starting.session = session;
+  try {
+    await _start(context, ref, entry, close: close, unsaved: unsaved);
+  } finally {
+    starting.session = null;
+  }
+}
+
+/// The session a change of type is being started in, if any.
+final _startingProvider = Provider((ref) => _Starting());
+
+class _Starting {
+  Object? session;
+}
+
+Future<void> _start(
+  BuildContext context,
+  WidgetRef ref,
+  VaultEntry<Object?> opened, {
+  VoidCallback? close,
+  bool Function()? unsaved,
+}) async {
+  final session = ref.read(vaultControllerProvider).session;
+  // The vault's copy, which a sheet's may be behind: the draft is made of it, and the save compares with it
+  final entry = ref.read(vaultControllerProvider.notifier).currentEntry(opened) ?? opened;
   final targets = await convertTargets(entry);
   if (targets.isEmpty || !context.mounted) return;
   final picked = await showChangeTypeSheet(context, targets);
@@ -137,28 +172,8 @@ Future<void> startTypeChange(
   }
   // The vault may have locked while the list or the check was up
   if (ref.read(vaultControllerProvider).session != session) return;
-  final messages = ref.read(messagesProvider);
-  final change = TypeChange(
-    source: entry,
-    to: picked,
-    id: newUuid(),
-    now: ref.read(clockProvider)().millisecondsSinceEpoch,
-    label: (key) => messages.t(convertLabelIds[key] ?? key),
-  );
-  void failed() => ref.read(toastsProvider.notifier).show(messages.t(_failedId(picked)), severity: ToastSeverity.error);
-  try {
-    await change.convert();
-  } on ConvertException catch (e) {
-    // An encrypted key's passphrase is asked for by the import sheet, in its own field
-    if (e.problem != ConvertProblem.passphraseNeeded || picked != ConvertKind.key) {
-      if (context.mounted) failed();
-      return;
-    }
-  } catch (_) {
-    if (context.mounted) failed();
-    return;
-  }
-  if (!context.mounted || ref.read(vaultControllerProvider).session != session) return;
+  final change = _typeChange(ref, entry, picked);
+  if (!await _fill(ref, change) || !context.mounted || ref.read(vaultControllerProvider).session != session) return;
   if (unsaved?.call() ?? false) {
     final discard = await showConfirmDialog(
       context,
@@ -178,6 +193,58 @@ Future<void> startTypeChange(
     Navigator.of(context).pop();
   }
   _openForm(root, router, change);
+}
+
+/// A change of [source] into a [to], its draft still to be made.
+TypeChange _typeChange(WidgetRef ref, VaultEntry<Object?> source, ConvertKind to) {
+  final messages = ref.read(messagesProvider);
+  return TypeChange(
+    source: source,
+    to: to,
+    id: newUuid(),
+    now: ref.read(clockProvider)().millisecondsSinceEpoch,
+    label: (key) => messages.t(convertLabelIds[key] ?? key),
+    reopen: (form, ref) => _reopen(form, ref, source, to),
+  );
+}
+
+/// Makes [change]'s draft; false, saying so, when none can be made. An encrypted key's passphrase is asked for by the import
+/// sheet, in its own field.
+Future<bool> _fill(WidgetRef ref, TypeChange change) async {
+  final messages = ref.read(messagesProvider);
+  final toasts = ref.read(toastsProvider.notifier);
+  try {
+    await change.convert();
+    return true;
+  } on ConvertException catch (e) {
+    if (e.problem == ConvertProblem.passphraseNeeded && change.to == ConvertKind.key) return true;
+  } catch (_) {
+    // Said below, without what failed, which may hold a value of the item
+  }
+  toasts.show(messages.t(_failedId(change.to)), severity: ToastSeverity.error);
+  return false;
+}
+
+/// [source] changed while its form was open, so nothing made of it can be saved: the form goes, and opens again on a draft of the
+/// item as the vault holds it now. A secret it has gained since is asked about first.
+Future<void> _reopen(BuildContext form, WidgetRef ref, VaultEntry<Object?> source, ConvertKind to) async {
+  final session = ref.read(vaultControllerProvider).session;
+  final current = ref.read(vaultControllerProvider.notifier).currentEntry(source);
+  if (current == null) return;
+  var allowed = true;
+  final asks = _ownerReason(ref, current);
+  if (asks != null && _ownerReason(ref, source) == null) {
+    allowed = await ref.read(ownerCheckProvider)(form, ref, form.t(asks));
+    if (!form.mounted) return;
+  }
+  final change = _typeChange(ref, current, to);
+  final ready = allowed && await _fill(ref, change);
+  if (!form.mounted) return;
+  final open = ready && ref.read(vaultControllerProvider).session == session;
+  final root = Navigator.of(form, rootNavigator: true).context;
+  final router = GoRouter.of(form);
+  Navigator.of(form).pop();
+  if (open) _openForm(root, router, change);
 }
 
 /// Opens the create form of [change]'s type, filled in.

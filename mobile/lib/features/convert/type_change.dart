@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../crypto/background.dart';
 import '../../i18n/messages.dart';
 import '../../models/backup_service.dart';
 import '../../models/contact.dart';
@@ -14,7 +15,7 @@ import 'convert.dart';
 
 /// [source] being changed into a [to], under the new item's [id].
 class TypeChange {
-  TypeChange({required this.source, required this.to, required this.id, required this.now, required this.label});
+  TypeChange({required this.source, required this.to, required this.id, required this.now, required this.label, this.reopen});
 
   final VaultEntry<Object?> source;
   final ConvertKind to;
@@ -24,12 +25,23 @@ class TypeChange {
   /// What a value without a place in the new type is called.
   final ConvertLabel label;
 
+  /// Closes the form, whose context and ref it takes, and opens it again on the item as the vault holds it now.
+  final Future<void> Function(BuildContext form, WidgetRef ref)? reopen;
+
   /// What the form is filled with; null only for a key that still needs its passphrase.
   Converted? converted;
 
   /// Makes the draft, with [passphrase] for a key that has one. Throws [ConvertException].
-  Future<Converted> convert({String? passphrase}) async =>
-      converted = await convertEntry(source, to, id: id, now: now, label: label, passphrase: passphrase);
+  Future<Converted> convert({String? passphrase}) async => converted = passphrase == null
+      ? await convertEntry(source, to, id: id, now: now, label: label)
+      : await _convertInBackground(
+          source,
+          to,
+          id: id,
+          now: now,
+          labels: {for (final key in convertLabelKeys) key: label(key)},
+          passphrase: passphrase,
+        );
 
   /// The draft as the [T] its form edits.
   T draft<T>() => converted!.entry as T;
@@ -43,8 +55,23 @@ class TypeChange {
   OldItem? get old => notices.contains(ConvertNotice.filesStay) ? OldItem.keep : (hasNoTrash ? null : OldItem.trash);
 }
 
+/// [convertEntry] of an encrypted key off the UI isolate, since opening it runs a key derivation. A function of its own, so that
+/// only what it takes crosses to the other isolate.
+Future<Converted> _convertInBackground(
+  VaultEntry<Object?> source,
+  ConvertKind to, {
+  required String id,
+  required int now,
+  required Map<String, String> labels,
+  required String passphrase,
+}) => runInBackground(
+  () => convertEntry(source, to, id: id, now: now, label: (key) => labels[key] ?? key, passphrase: passphrase),
+  debugName: 'convertKey',
+);
+
 /// Saves [edited], what the form of [change] made, in place of an add: asks what to do with an original that has no Trash, then
-/// hands both to the vault. True once the type is changed; false leaves the form as it is.
+/// hands both to the vault. True once the type is changed; false leaves the form as it is, unless the item has changed since the
+/// draft was made of it, when the form is opened anew.
 Future<bool> saveTypeChange(
   BuildContext context,
   WidgetRef ref,
@@ -59,7 +86,12 @@ Future<bool> saveTypeChange(
     if (delete == null || !context.mounted) return false;
     old = delete ? OldItem.delete : OldItem.keep;
   }
-  return ref.read(vaultControllerProvider.notifier).changeType(change.source, edited, old: old, collection: collection);
+  var changed = false;
+  final saved = await ref
+      .read(vaultControllerProvider.notifier)
+      .changeType(change.source, edited, old: old, collection: collection, onSourceChanged: () => changed = true);
+  if (changed && context.mounted) await change.reopen?.call(context, ref);
+  return saved;
 }
 
 /// What a form opened by [change] says above its fields.
@@ -87,7 +119,8 @@ class TypeChangeNotice extends StatelessWidget {
                   : 'convert.notice',
             ),
           ),
-          if (notices.contains(ConvertNotice.historyStays)) Text(context.t('convert.notice.history')),
+          // Recovery codes and contacts have no Trash for them to stay in: the original may be deleted
+          if (notices.contains(ConvertNotice.historyStays) && !change.hasNoTrash) Text(context.t('convert.notice.history')),
           if (notices.contains(ConvertNotice.codesUnsure)) Text(context.t('convert.notice.codesUnsure')),
         ],
       ),
