@@ -3549,6 +3549,8 @@
   "kemlock.acct.secretKey.none": "This account has no Secret Key: the master password is all it takes to sign in.",
   "kemlock.acct.secretKey.noneNoPassword": "This account has no Secret Key yet. With one, your passkeys can also open your vault.",
   "kemlock.acct.secretKey.add": "Add a Secret Key",
+  "kemlock.acct.secretKey.addStronger": "Add a stronger Secret Key",
+  "kemlock.acct.secretKey.stronger": "Add a stronger Secret Key. Someone who copied data from your server couldn’t guess your password without it.",
   "kemlock.acct.secretKey.add.devices": "A Secret Key is a long code that a new device needs besides your password, and that lets passkeys open your vault. Update Klavidor on your other devices first: older versions can’t sign in once the account has one.",
   "kemlock.acct.secretKey.added": "Your account now has a Secret Key.",
   "kemlock.acct.secretKey.hadOne": "This account already has a Secret Key. This phone now keeps it.",

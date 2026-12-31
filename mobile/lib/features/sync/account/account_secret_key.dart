@@ -2,7 +2,8 @@
 ///
 /// An account with a Secret Key (2SKD) needs it with the master password to sign in on a new device, and for the changes that
 /// prove the password again (a new password, a new address, erasing the account). The server never has it. This phone keeps
-/// it sealed in the open vault (`kemlock_secret_keys.dart`). Here the person:
+/// it sealed in the open vault (`kemlock_secret_keys.dart`). An account with a password and no Secret Key, or a 128-bit
+/// one, is offered a 256-bit one; the older one keeps working until then. Here the person:
 ///
 /// - types it, or scans the QR of the Emergency Sheet, when this phone doesn't hold it (a phone that signed in through a
 ///   passkey or SSO, or after "Turn off");
@@ -74,6 +75,12 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   final _proof = TextEditingController();
 
   KmProfile get _profile => widget.profile;
+
+  /// The account's Secret Key version now: the profile's, or 2 once this sheet added a 256-bit key.
+  int get _version => _added ? 2 : _profile.secretKeyVersion;
+
+  /// Whether the account is to be offered a stronger Secret Key: it has a password, and none or a 128-bit one.
+  bool get _weak => _profile.hasPassword && _version < 2;
 
   @override
   void initState() {
@@ -243,6 +250,8 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
           await changes.saveSecretKeyCopy(account, key);
           return account.keyVersion;
         }
+        // A 128-bit key still proves the password until the new one takes its place
+        final older = KmHeldSecretKey(v1: profile.secretKeyVersion == 1 ? await store.loadSecretKey(server, profile.userId) : null);
         try {
           await changes.changePassword(
             profile: profile,
@@ -252,6 +261,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
             strength: await kmPasswordStrength(),
             signOutOthers: false,
             proof: _proof.text,
+            secretKey: older,
             newSecretKey: key,
           );
         } on KmAccountError catch (e) {
@@ -262,6 +272,8 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
           final another = copy != null && copy != key;
           copy?.wipeKey();
           if (another) throw const KmAccountError(KmAccountIssue.otherSecretKey);
+        } finally {
+          older.wipeKeys();
         }
         return account.keyVersion;
       });
@@ -307,7 +319,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
           child: OutlinedButton(
             key: const ValueKey('secret-key-add'),
             onPressed: _busy ? null : () => setState(() => _adding = true),
-            child: Text(context.t('kemlock.acct.secretKey.add')),
+            child: Text(context.t(_version == 1 ? 'kemlock.acct.secretKey.addStronger' : 'kemlock.acct.secretKey.add')),
           ),
         ),
       ];
@@ -382,7 +394,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   String? get _text {
     final held = _held;
     if (held == null) return null;
-    return switch (_profile.secretKeyVersion) {
+    return switch (_version) {
       1 => held.v1?.format(),
       2 => held.v2?.format(),
       _ => held.v1?.format() ?? held.v2?.format(),
@@ -578,11 +590,13 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
           // An account with no password has a key without its profile saying so
           if (!_profile.hasSecretKey && text == null) ...[
             SheetText(context.t(_profile.hasPassword ? 'kemlock.acct.secretKey.none' : 'kemlock.acct.secretKey.noneNoPassword')),
+            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
             ?alert,
             if (!_loaded) const LinearProgressIndicator(),
             if (_loaded && !_added) ..._addForm(context),
           ] else ...[
-            SheetText(context.t('kemlock.acct.secretKey.body', {'version': _profile.hasSecretKey ? _profile.secretKeyVersion : 2})),
+            SheetText(context.t('kemlock.acct.secretKey.body', {'version': _version == 0 ? 2 : _version})),
+            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
             ?alert,
             if (_copyNotice case final said?)
               AppAlert(
@@ -592,6 +606,8 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
             if (_added) ..._offerNewVaultKey(context),
             if (!_loaded) const LinearProgressIndicator(),
             if (_loaded && text == null) ..._entry(context),
+            // With a 128-bit key, the new one is added once that key is here to prove the password with
+            if (_loaded && _weak && text != null) ..._addForm(context),
             if (text != null && sheet != null) ...[
               AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.keepSafe'))),
               Container(
