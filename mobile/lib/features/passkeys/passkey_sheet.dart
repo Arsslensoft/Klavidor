@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:kemlock_core/features/passkeys/passkey_provider.dart' show canUsePasskey;
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
@@ -231,6 +232,15 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(context.t('passkeys.keyHidden'), style: AppType.caption.copyWith(color: p.textSecondary)),
+                // A newer version saved a kind of passkey this one can't sign with: it is kept, and offered nowhere
+                if (!canUsePasskey(passkey)) ...[
+                  const SizedBox(height: 12),
+                  AppAlert(
+                    key: const ValueKey('passkey-unsupported'),
+                    severity: AlertSeverity.warning,
+                    child: Text(context.t('passkeys.unsupported')),
+                  ),
+                ],
                 if (shared) ...[
                   const SizedBox(height: 12),
                   AppAlert(

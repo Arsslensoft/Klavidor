@@ -962,6 +962,7 @@
   "passkeys.displayName": "Shown as",
   "passkeys.created": "Created",
   "passkeys.keyHidden": "The passkey’s private key stays in the vault and is never shown. Signing in uses it without revealing it.",
+  "passkeys.unsupported": "Update Klavidor on this device to use this passkey.",
   "passkeys.label": "Label",
   "passkeys.note": "Note",
   "passkeys.save": "Save",
