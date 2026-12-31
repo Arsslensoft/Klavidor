@@ -12,6 +12,7 @@ import '../../models/json.dart';
 import '../../platform/links.dart';
 import '../../ui/ui.dart';
 import '../accounts/service_tile.dart';
+import '../convert/change_type_sheet.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
@@ -361,6 +362,17 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                   }),
                   icon: const Icon(Icons.list_alt_rounded, size: 18),
                   label: Text(context.t('fields.edit')),
+                ),
+              ),
+            if (canChangeType(ref, _service) && !_editingFields && !_editingNote && !_adding)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('change-type'),
+                  // The card is on the page itself: nothing closes for the form to open
+                  onPressed: () => unawaited(startTypeChange(context, ref, _service, close: () {})),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: Text(context.t('convert.action')),
                 ),
               ),
             if (!readOnly)

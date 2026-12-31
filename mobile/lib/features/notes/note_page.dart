@@ -25,6 +25,8 @@ import '../../vault/attachment_store.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
+import '../convert/change_type_sheet.dart';
+import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
@@ -52,11 +54,15 @@ enum _Leave { stay, discard, save }
 /// attached files. A file is encrypted and stored as soon as it is
 /// attached, and becomes part of the note when it is saved. Save adds or
 /// updates the note; leaving with unsaved changes asks whether to save or
-/// discard them. [noteId] is [newNoteId] for a new note.
+/// discard them. [noteId] is [newNoteId] for a new note; with [change], an
+/// item of another type is being changed into it, and it starts from the draft.
 class NotePage extends ConsumerStatefulWidget {
-  const NotePage({super.key, required this.noteId});
+  const NotePage({super.key, required this.noteId, this.change});
 
   final String noteId;
+
+  /// The change of type this page finishes, for a new note.
+  final TypeChange? change;
 
   @override
   ConsumerState<NotePage> createState() => _NotePageState();
@@ -64,6 +70,7 @@ class NotePage extends ConsumerStatefulWidget {
 
 class _NotePageState extends ConsumerState<NotePage> {
   late final bool _isNew = widget.noteId == newNoteId;
+  late final TypeChange? _change = _isNew ? widget.change : null;
 
   /// The note as it was saved; for a new note, an empty one with its id.
   late SecureNote _saved;
@@ -102,7 +109,7 @@ class _NotePageState extends ConsumerState<NotePage> {
     super.initState();
     final existing = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == widget.noteId);
     if (existing == null && !_isNew) _missing = true;
-    _saved = existing ?? SecureNote(id: newUuid(), title: '', addedAt: 0);
+    _saved = existing ?? _change?.draft<SecureNote>() ?? SecureNote(id: newUuid(), title: '', addedAt: 0);
     _title.text = _saved.title;
     _text.text = _saved.text;
     _tags = [...?_saved.tags];
@@ -174,9 +181,13 @@ class _NotePageState extends ConsumerState<NotePage> {
     final vault = ref.read(vaultControllerProvider.notifier);
     final draft = _draft;
     // One in the Trash is held: a save brings it back rather than add a second note with its id
-    final saved = _isNew && !ref.read(vaultControllerProvider).allNotes.any((note) => note.id == draft.id)
-        ? await vault.addNote(draft, collection: _collection)
-        : await vault.updateNote(draft, from: _saved, opened: _opened, collection: _collection);
+    final added = _isNew && !ref.read(vaultControllerProvider).allNotes.any((note) => note.id == draft.id);
+    final change = _change;
+    final saved = switch ((added, change)) {
+      (true, final change?) => await saveTypeChange(context, ref, change, draft, collection: _collection),
+      (true, null) => await vault.addNote(draft, collection: _collection),
+      _ => await vault.updateNote(draft, from: _saved, opened: _opened, collection: _collection),
+    };
     if (!mounted) return saved;
     // The Vault tab under the page lists the notes, for the new one to be seen
     if (saved && _isNew) ref.read(shownVaultFilterProvider.notifier).showAdded(VaultFilter.notes);
@@ -443,6 +454,19 @@ class _NotePageState extends ConsumerState<NotePage> {
     }
   }
 
+  /// Changes the note's type. What was typed is saved or dropped first, as the person says, so the change starts from the vault's
+  /// note.
+  Future<void> _changeType() async {
+    if (_dirty) {
+      final choice = await showAppDialog<_Leave>(context, builder: (_) => const _UnsavedDialog());
+      if (!mounted || choice == null || choice == _Leave.stay) return;
+      if (choice == _Leave.save && (!await _save() || !mounted)) return;
+    }
+    final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == _id);
+    if (note == null) return;
+    await startTypeChange(context, ref, note, close: _close);
+  }
+
   Future<void> _delete() async {
     final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == _id);
     if (note == null) return;
@@ -471,8 +495,11 @@ class _NotePageState extends ConsumerState<NotePage> {
     final stored = !_isNew || ref.watch(vaultControllerProvider.select((state) => state.notes.any((note) => note.id == id)));
     // The vault's copy of the note, which holds the links made since this page opened
     final held = ref.watch(vaultControllerProvider.select((state) => state.notes.firstWhereOrNull((n) => n.id == id))) ?? _saved;
+    // Until a change of type is saved, what the item it comes from allows is what this note does
+    final asked = stored ? null : _change?.source;
     // A change the space would not take is not offered: it would stay on this phone alone
-    final readOnly = refusesWriteOf(ref, held);
+    final readOnly = refusesWriteOf(ref, asked ?? held);
+    final hideSecrets = hidesSecretsOf(ref, asked ?? _saved);
 
     return PopScope(
       canPop: !_dirty,
@@ -512,13 +539,17 @@ class _NotePageState extends ConsumerState<NotePage> {
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(padding.left, 16, padding.right, MediaQuery.paddingOf(context).bottom + 32),
                       children: [
-                        ItemSpaceNotice(
-                          entry: held,
-                          save: () async => !_dirty || await _save(),
-                          moved: () {
-                            if (mounted) setState(() => _spaceId = null);
-                          },
-                        ),
+                        if (_change case final change? when !stored) ...[
+                          TypeChangeNotice(change: change),
+                          const SizedBox(height: 16),
+                        ] else
+                          ItemSpaceNotice(
+                            entry: held,
+                            save: () async => !_dirty || await _save(),
+                            moved: () {
+                              if (mounted) setState(() => _spaceId = null);
+                            },
+                          ),
                         if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 16)],
                         // A note holds what the vault keeps secret: the keyboard neither suggests nor corrects it
                         TextField(
@@ -527,7 +558,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                           autocorrect: false,
                           enableSuggestions: false,
                           controller: _title,
-                          autofocus: _isNew,
+                          autofocus: _isNew && _change == null,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.next,
                           style: AppType.h5.copyWith(color: p.text),
@@ -559,13 +590,13 @@ class _NotePageState extends ConsumerState<NotePage> {
                         ),
                         const SizedBox(height: 20),
                         if (readOnly)
-                          CustomFieldsView(fields: _customFields, hideSecrets: hidesSecretsOf(ref, _saved))
+                          CustomFieldsView(fields: _customFields, hideSecrets: hideSecrets)
                         else ...[
                           CustomFieldsEditor(
                             kind: itemKindOf(_saved),
                             fields: _customFields,
                             onChanged: (next) => setState(() => _customFields = next),
-                            hideSecrets: hidesSecretsOf(ref, _saved),
+                            hideSecrets: hideSecrets,
                           ),
                           const SizedBox(height: 20),
                           TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
@@ -615,6 +646,8 @@ class _NotePageState extends ConsumerState<NotePage> {
                                 primary: context.t('sends.fromItem.note'),
                                 onTap: () => unawaited(_send()),
                               ),
+                            if (stored && canChangeType(ref, held))
+                              changeTypeRow(context, first: false, onTap: () => unawaited(_changeType())),
                             if (stored && !readOnly)
                               GroupRow(
                                 icon: const Icon(Icons.delete_outline_rounded),

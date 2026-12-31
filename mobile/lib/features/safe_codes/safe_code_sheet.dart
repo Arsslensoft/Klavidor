@@ -13,6 +13,7 @@ import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
+import '../convert/change_type_sheet.dart';
 import '../export/space_export.dart';
 import '../fields/custom_fields_view.dart';
 import '../generator/word_list.dart';
@@ -217,8 +218,9 @@ class _SafeCodeSheetState extends ConsumerState<SafeCodeSheet> {
                   const SizedBox(height: 8),
                   Group(
                     children: [
+                      if (canChangeType(ref, code)) changeTypeRow(context, onTap: () => unawaited(startTypeChange(context, ref, code))),
                       GroupRow(
-                        first: true,
+                        first: !canChangeType(ref, code),
                         icon: const Icon(Icons.delete_outline_rounded),
                         primary: context.t('safeCodes.delete'),
                         danger: true,

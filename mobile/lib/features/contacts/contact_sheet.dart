@@ -18,6 +18,7 @@ import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
+import '../convert/change_type_sheet.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
 import '../history/item_history_section.dart';
@@ -443,8 +444,10 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
                 const SizedBox(height: 8),
                 Group(
                   children: [
+                    if (canChangeType(ref, contact))
+                      changeTypeRow(context, onTap: () => unawaited(startTypeChange(context, ref, contact, unsaved: _unsaved))),
                     GroupRow(
-                      first: true,
+                      first: !canChangeType(ref, contact),
                       icon: const Icon(Icons.delete_outline_rounded),
                       primary: context.t(contact.hasKey ? 'contacts.sheet.delete' : 'contacts.person.delete'),
                       danger: true,

@@ -24,6 +24,7 @@ import '../../ui/ui.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
+import '../convert/change_type_sheet.dart';
 import '../export/space_export.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
@@ -619,8 +620,10 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   const SizedBox(height: 8),
                   Group(
                     children: [
+                      if (canChangeType(ref, key))
+                        changeTypeRow(context, onTap: () => unawaited(startTypeChange(context, ref, key, unsaved: _unsaved))),
                       GroupRow(
-                        first: true,
+                        first: !canChangeType(ref, key),
                         icon: const Icon(Icons.delete_outline_rounded),
                         primary: context.t('keys.delete'),
                         danger: true,

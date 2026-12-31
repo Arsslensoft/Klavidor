@@ -19,6 +19,7 @@ import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
+import '../convert/change_type_sheet.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
 import '../fields/unsaved_guard.dart';
@@ -462,6 +463,24 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
           LinkedItemsSection(entry: account),
 
           ItemSpaceNotice(entry: account),
+          if (panel != _Panel.edit && canChangeType(ref, account))
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: PressScale(
+                child: TextButton.icon(
+                  key: const ValueKey('change-type'),
+                  onPressed: () => unawaited(startTypeChange(context, ref, account)),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: b.raised,
+                    foregroundColor: p.text,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                  label: Text(context.t('convert.action')),
+                ),
+              ),
+            ),
           if (readOnly)
             const Padding(padding: EdgeInsets.only(top: 16), child: SpaceReadOnlyNotice())
           else

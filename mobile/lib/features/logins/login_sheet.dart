@@ -24,6 +24,7 @@ import '../accounts/service_tile.dart';
 import '../autofill/autofill_sheet.dart' show fillsLoginsProvider;
 import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
+import '../convert/change_type_sheet.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
 import '../links/link_account.dart';
@@ -505,8 +506,9 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                   const SizedBox(height: 8),
                   Group(
                     children: [
+                      if (canChangeType(ref, login)) changeTypeRow(context, onTap: () => unawaited(startTypeChange(context, ref, login))),
                       GroupRow(
-                        first: true,
+                        first: !canChangeType(ref, login),
                         icon: const Icon(Icons.delete_outline_rounded),
                         primary: context.t('logins.delete'),
                         danger: true,
