@@ -2737,43 +2737,30 @@ class VaultController extends Notifier<VaultState> {
 
   // A change of type (kemlock-core's `applyConversion`): an item's kind is never changed in place, a new item takes its place
 
+  /// The vault's copy of [entry] as it is now, following a new id it was given; null when it holds it no more.
+  VaultEntry<Object?>? currentEntry(VaultEntry<Object?> entry) => _current(_held(entry));
+
   /// Saves [created], which a form made of [source], as a new item and does [old] with [source]: what named it names the new one.
   /// The new item is written first, so a stop halfway leaves both, never neither, and a failed save leaves the vault as it was.
   /// [collection] is what the form picked; without one, an item that stays in [source]'s space stays in its collection. False,
-  /// with a toast, when nothing was done; true with a toast that offers Undo.
+  /// with a toast, when nothing was done; true with a toast that offers Undo. Nothing is saved once the item no longer reads as
+  /// [source] does, and [onSourceChanged] is told: the draft is out of date.
   Future<bool> changeType(
     VaultEntry<Object?> source,
     VaultEntry<Object?> created, {
     required OldItem old,
     CollectionPick? collection,
+    void Function()? onSourceChanged,
   }) async {
     final session = state.session;
     if (session == null) return false;
-    final held = _current(_held(source));
-    if (held == null || _inTrash(held)) {
-      _toast('vault.snack.itemRemoved', const {}, ToastSeverity.error);
-      return false;
-    }
-    if (_refusesWrite(held)) return false;
-    final hidden = ref.read(hiddenPasswordsProvider);
-    // What a space hides from this account can't go into an item that may show it
-    if (hidden.hides(held) || hidden.writesNothingIn(created.spaceId)) {
-      _toast('space.item.readOnly', const {}, ToastSeverity.error);
-      return false;
-    }
-    // A Safe Code cannot leave a space whose policy forbids export or is unverified, under another type either
-    if (held is SafeCode && (held.spaceId ?? '').isNotEmpty && (created.spaceId ?? '') != held.spaceId) {
-      final exportRule = ref.read(spaceExportRuleProvider);
-      if (exportRule.forbids(held.spaceId) || exportRule.unknown(held.spaceId)) {
-        _toast('safeCodes.move.blocked', const {}, ToastSeverity.error);
-        return false;
-      }
-    }
+    final first = _changeable(source, created, onSourceChanged);
+    if (first == null) return false;
     if (_alreadyHeld(created)) return false;
     if (created case final Login login when login.passwordChangedAt == null && (login.password?.isNotEmpty ?? false)) {
       created = login.copyWith(passwordChangedAt: _now);
     }
-    final pick = collection != null && collection.space == created.spaceId ? collection : _collectionOf(held, created.spaceId);
+    final pick = collection != null && collection.space == created.spaceId ? collection : _collectionOf(first, created.spaceId);
     if (pick != null) {
       if (_refusesWrite(created, pick: pick)) return false;
       if (!await _place(created.id, pick, session)) {
@@ -2782,6 +2769,9 @@ class VaultController extends Notifier<VaultState> {
       }
     }
     if (!identical(state.session, session)) return false;
+    // Looked at again: a sync may have landed while the new item was placed in its collection
+    final held = _changeable(source, created, onSourceChanged);
+    if (held == null) return false;
     final result = applyConversion(state.lists, source: held, created: created, old: old, now: _now, account: _linkAccount);
     // One this account may not change keeps naming the old item
     bool saves(VaultEntry<Object?> entry) => switch (_current(entry)) {
@@ -2861,9 +2851,47 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Whether [now] still holds what [wrote] held, whenever each was last stamped.
-  bool _sameContent(VaultEntry<Object?> now, VaultEntry<Object?> wrote) =>
-      canonical((now.stamped(0) as VaultEntry<Object?>).toJson()) == canonical((wrote.stamped(0) as VaultEntry<Object?>).toJson());
+  /// The item the vault holds as [source], when [created] may take its place; null, saying why, otherwise. [onSourceChanged] is
+  /// told when the item no longer reads as [source] did: a form's draft made of it would leave that change out.
+  VaultEntry<Object?>? _changeable(VaultEntry<Object?> source, VaultEntry<Object?> created, void Function()? onSourceChanged) {
+    VaultEntry<Object?>? refuse(String message) {
+      _toast(message, const {}, ToastSeverity.error);
+      return null;
+    }
+
+    final held = currentEntry(source);
+    if (held == null || _inTrash(held)) return refuse('vault.snack.itemRemoved');
+    if (_refusesWrite(held)) return null;
+    final hidden = ref.read(hiddenPasswordsProvider);
+    // What a space hides from this account can't go into an item that may show it
+    if (hidden.hides(held) || hidden.writesNothingIn(created.spaceId)) return refuse('space.item.readOnly');
+    // A Safe Code of a space that forbids exports, or hasn't said, is held back as a Safe Code only, wherever it would go
+    if (held is SafeCode) {
+      final exportRule = ref.read(spaceExportRuleProvider);
+      if (exportRule.forbids(held.spaceId) || exportRule.unknown(held.spaceId)) return refuse('safeCodes.share.blocked');
+    }
+    // Only a login's password and a Safe Code are hidden from a member: in another type they would read them
+    if ((held is Login || held is SafeCode) && hidden.hiddenFromSome(held)) {
+      return refuse(held is SafeCode ? 'safeCodes.move.blocked' : 'space.item.readOnly');
+    }
+    // Links aside, which the change takes from the vault's copy
+    if (!_sameContent(held, source, links: false)) {
+      onSourceChanged?.call();
+      return refuse('convert.changed');
+    }
+    return held;
+  }
+
+  /// Whether [now] still holds what [then] held, whenever each was last stamped; with [links] false, whatever each is linked to.
+  bool _sameContent(VaultEntry<Object?> now, VaultEntry<Object?> then, {bool links = true}) {
+    String read(VaultEntry<Object?> entry) {
+      final body = {...(entry.stamped(0) as VaultEntry<Object?>).toJson()};
+      if (!links) body.remove('links');
+      return canonical(body);
+    }
+
+    return read(now) == read(then);
+  }
 
   /// [now] without what a change of type did to it, [before] being the item as it was (null for the new one) and [wrote] as the
   /// change saved it: the links it gave go and the ones it took come back; the Trash, and the code or login an item names, are as
@@ -2902,13 +2930,10 @@ class VaultController extends Notifier<VaultState> {
       return true;
     }
     if (created is! VaultKey) return false;
+    // A live copy only: the one in the Trash may be what the item was changed from, and it can be changed back
     final held = heldKey(created);
-    if (held == null) return false;
-    if (held.trashedAt != null) {
-      _offerRestore(held, 'vault.snack.keyInTrash', held.name);
-    } else {
-      _toast('vault.snack.keyExists', {'name': held.name}, ToastSeverity.error);
-    }
+    if (held == null || held.trashedAt != null) return false;
+    _toast('vault.snack.keyExists', {'name': held.name}, ToastSeverity.error);
     return true;
   }
 

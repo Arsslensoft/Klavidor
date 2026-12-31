@@ -118,6 +118,25 @@ class HiddenPasswords {
     return mine.every((id) => hold.chain.accessOf(hold.account, id)?.hidePasswords ?? true);
   }
 
+  /// Whether anybody of [entry]'s space may be kept from reading its secrets: a member's grants on its collection hide
+  /// passwords, or the space's chain or the entry's collection isn't known. Never for the vault's own entries or a WebDAV space's,
+  /// which have no grants.
+  bool hiddenFromSome(VaultEntry<Object?> entry) {
+    final space = entry.spaceId;
+    if (space == null || space.isEmpty) {
+      return false;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    if (hold == null) {
+      return !(webDavSpaces?.contains(space) ?? false);
+    }
+    final collection = hold.collections[entry.id];
+    if (collection == null || !hold.chain.collections.containsKey(collection)) {
+      return true;
+    }
+    return hold.chain.members.keys.any((member) => hold.chain.accessOf(member, collection)?.hidePasswords ?? false);
+  }
+
   /// Whether this account may change [entry]: an entry of the vault's own always, one of a WebDAV space that has not moved (it
   /// has no roles), and one of a server space only when the verified chain gives the account edit access to its collection.
   /// It fails closed like [hides]: a space whose chain isn't reported yet is not one the account may write, unless the space

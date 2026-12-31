@@ -4802,5 +4802,6 @@
   "convert.field.checkedOn": "Checked on",
   "convert.field.document": "Document",
   "convert.field.wordlist": "Word list",
+  "convert.changed": "This item changed in the meantime. Check the form again: it now holds the newest version.",
   "convert.done": "Type changed"
 }
