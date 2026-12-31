@@ -177,4 +177,18 @@ class DeviceKeyFormatTest {
         assertNull(DeviceKeyFormat.reply(nothing()))
         assertEquals("point", DeviceKeyFormat.reply("point"))
     }
+
+    @Test
+    fun readsTheRawKeyOfAnMlDsa87PublicKeyAndOfNothingElse() {
+        // The head of an ML-DSA-87 SubjectPublicKeyInfo (RFC 9881), then 2592 bytes of key
+        val head = "30820a32300b060960864801650304031303820a2100".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val key = ByteArray(2592) { it.toByte() }
+
+        assertArrayEquals(key, DeviceKeyFormat.secondPublicKey(head + key))
+        assertNull(DeviceKeyFormat.secondPublicKey(head + key.copyOfRange(0, 2591)))
+        // ML-DSA-65 ends its name with 0x12
+        assertNull(DeviceKeyFormat.secondPublicKey(head.clone().also { it[16] = 0x12 } + key))
+        assertFalse(DeviceKeyFormat.asksForSecondKey(36))
+        assertTrue(DeviceKeyFormat.asksForSecondKey(37))
+    }
 }
