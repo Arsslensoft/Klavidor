@@ -308,6 +308,89 @@ void main() {
     expect(await store.loadSecretKeyV2(_server, _user), isNull);
     expect(await store.minSecretKeyVersion(_server, _email), 0);
   });
+
+  group('after a server was restored from a backup', () {
+    final older = KmSecretKey.generate();
+    final newer = KmSecretKeyV2.generate();
+
+    /// The phone held both keys and had pinned the newer, and the person said the server was restored.
+    Future<void> restored() async {
+      await store.keep(_server, userId: _user, email: _email, v1: older, v2: newer, keyVersion: 1);
+      await store.pinSecretKeyVersion(_server, _email, 2);
+      await store.forgetServerProof(_server, _email);
+    }
+
+    test('the older key this phone holds opens an account that was on it, and the newer one is set aside', () async {
+      await server.registerWithOldSecretKey(_password, account, older);
+      await restored();
+
+      await _signIn(_flow(server, values));
+
+      expect((await store.loadSecretKey(_server, _user))!.format(), older.format());
+      expect(await store.loadSecretKeyV2(_server, _user), isNull);
+      expect(await store.pending(_server, _email), [newer]);
+    });
+
+    test('the password alone opens an account with no key, and the phone’s keys are set aside, never dropped', () async {
+      await server.registerOpaque(_password, account);
+      await restored();
+
+      await _signIn(_flow(server, values));
+
+      expect(await store.loadSecretKey(_server, _user), isNull);
+      expect(await store.loadSecretKeyV2(_server, _user), isNull);
+      expect((await store.asideSecretKey(_server, _user))!.format(), older.format());
+      expect(await store.pending(_server, _email), [newer]);
+
+      // Restored again, from a later backup: the key set aside still opens it, and is held again
+      await server.registerWithOldSecretKey(_password, account, older);
+      await _signIn(_flow(server, values));
+
+      expect((await store.loadSecretKey(_server, _user))!.format(), older.format());
+    });
+
+    test('a 128-bit key typed by hand sets the newer one aside', () async {
+      await server.registerWithOldSecretKey(_password, account, older);
+      await store.keep(_server, userId: _user, email: _email, v2: newer, keyVersion: 1);
+      await store.forgetServerProof(_server, _email);
+      final flow = _flow(server, values);
+      await flow.connect(_address, _email);
+
+      final step = await flow.password(_password, secretKey: parseKmSecretKeyEntry(older.format(), expectedVersion: 1)) as KmSignedIn;
+      await flow.finish(step.session, step.account!, trustPhone: false, signed: step);
+
+      expect(await store.loadSecretKeyV2(_server, _user), isNull);
+      expect(await store.pending(_server, _email), [newer]);
+    });
+
+    test('a password typed wrong is not called a missing key, also once a key was added', () async {
+      await server.registerWithSecretKey(_password, account, newer);
+      await restored();
+      Future<void> refused() async {
+        final flow = _flow(server, values);
+        await flow.connect(_address, _email);
+        await expectLater(
+          flow.password('not the password'),
+          throwsA(
+            isA<KmSignInError>()
+                .having((e) => e.issue, 'issue', KmSignInIssue.wrongPassword)
+                .having((e) => e.secretKeyMayBeMissing, 'secretKeyMayBeMissing', isFalse),
+          ),
+        );
+      }
+
+      // No version is pinned: the older key and the password alone are tried too
+      server.opaqueStarts = 0;
+      await refused();
+      expect(server.opaqueStarts, 3);
+
+      // A key added since pins it again
+      await store.pinSecretKeyVersion(_server, _email, 2);
+      server.opaqueStarts = 0;
+      await refused();
+      expect(server.opaqueStarts, 1);
+    });
+  });
 }
 
 class _NoBrowser implements KmBrowserAuth {

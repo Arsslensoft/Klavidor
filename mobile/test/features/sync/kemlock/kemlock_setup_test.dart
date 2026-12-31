@@ -10,9 +10,13 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/prf_wrap.dart';
 import 'package:kemlock/crypto/account/sealed_box.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
+import 'package:kemlock/crypto/account/sig1.dart' show SignContext;
+import 'package:kemlock/crypto/account/sig2.dart';
+import 'package:kemlock/crypto/opaque/opaque_client.dart' show OpaqueException, OpaqueFailure;
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
@@ -40,6 +44,7 @@ import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AlertSeverity, AppAlert;
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show opaque2ServerKeySigningInput;
 import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
@@ -146,6 +151,36 @@ class _Refusing extends FakeDeviceKeys {
       refuse ? Future.error(const DeviceKeyError(DeviceKeyProblem.cancelled)) : super.unwrap(tag, wrapped, reason: reason);
 }
 
+/// `opaque2` whose server proof never verifies, as for a password typed wrong.
+class _RefusingOpaque2 implements KmOpaque2 {
+  @override
+  Future<({Uint8List request, Object state})> start(
+    Uint8List authSecret, {
+    required Uint8List credentialId,
+    required int epoch,
+    required Uint8List serverKx1Public,
+  }) async => (request: Uint8List(32), state: Object());
+
+  @override
+  Future<({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey})> finish(
+    Object state,
+    Uint8List authSecret,
+    Uint8List response,
+  ) => throw const OpaqueException(OpaqueFailure.authentication, 'the server proof does not verify');
+
+  @override
+  Future<({Uint8List request, Object state})> registerStart(
+    Uint8List authSecret, {
+    required Uint8List credentialId,
+    required int epoch,
+    required Uint8List serverKx1Public,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<({Uint8List upload, Uint8List exportKey})> registerFinish(Object state, Uint8List authSecret, Uint8List response) =>
+      throw UnimplementedError();
+}
+
 /// The sync sheet of a vault with sync off, over [server], on the Klavidor Server choice.
 Future<SyncSheetKit> _open(
   WidgetTester tester,
@@ -155,6 +190,7 @@ Future<SyncSheetKit> _open(
   PushTokens? push,
   List<Override> overrides = const [],
   Future<void> Function(SyncSheetKit kit)? before,
+  KmOpaque2 opaque2 = const Opaque2KmOpaque2(),
 }) async {
   final kit = SyncSheetKit(phone: phone);
   await kit.pump(
@@ -168,7 +204,13 @@ Future<SyncSheetKit> _open(
       kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys(hasHardware: hardware)),
       kemlockSetupPartsProvider.overrideWithValue(
-        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        KmSetupParts(
+          opaque: FakeKmOpaque(),
+          opaque2: opaque2,
+          deviceName: 'Klavidor on Pixel 9',
+          deviceKind: 'kemlock-android',
+          argon2: cheapArgon2,
+        ),
       ),
     ],
   );
@@ -439,6 +481,69 @@ void main() {
     expect(find.text(t('kemlock.signin.wrongPasswordOrSecretKey')), findsOneWidget);
     expect(kit.settings?.kemlock, isNull);
   });
+
+  // A phone that only signs in with `opaque2` here: a server that refuses it may have been restored, and one that shows
+  // another identity than the pinned one may have been set up again
+  for (final (wayOut, sameIdentity) in const [('serverRestored', true), ('setUpAgain', false)]) {
+    testWidgets('the way out "$wayOut" does nothing before its second button', (tester) async {
+      final server = await _opaqueServer();
+      final identity = (await tester.runAsync(Sig2.generate))!;
+      final kx1 = (await tester.runAsync(Kx1.generate))!;
+      final signature = (await tester.runAsync(
+        () => Sig2.sign(identity.privateKey, opaque2ServerKeySigningInput(1, kx1.publicKey), context: SignContext.opaque2ServerKey),
+      ))!;
+      server.respond = (request) async => switch (request.url.path) {
+        final path when path.endsWith('/auth/prelogin') => server.answer({
+          'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+          'authProtocolVersion': 2,
+          'opaqueEpoch': 1,
+          'serverIdentityPublic': b64urlEncode(identity.publicKey),
+          'serverKx1Public': b64urlEncode(kx1.publicKey),
+          'serverKx1Sig': b64urlEncode(signature),
+        }),
+        '/kem/v2/auth/login/start' => server.answer({'loginState': 'LS', 'response': b64urlEncode(Uint8List(32))}),
+        _ => await server.handle(request),
+      };
+      final url = Uri.parse(_address);
+      late VaultKmSecretKeyStore store;
+      await _open(
+        tester,
+        server,
+        opaque2: _RefusingOpaque2(),
+        before: (kit) async {
+          store = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
+          await store.pinAuthProtocolVersion(url, _email, 2);
+          await store.pinOpaque2ServerKey(url, sameIdentity ? identity.publicKey : Uint8List(Sig2.publicKeyLength));
+        },
+      );
+      await _connect(tester);
+      await tester.enterText(field(t('kemlock.field.password')), _password);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.signIn'));
+
+      Future<void> press(String key) async {
+        final finder = find.byKey(ValueKey(key));
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      Future<(int, bool, bool)> held() async => (
+        await store.minAuthProtocolVersion(url, _email),
+        await store.restored(url, _email),
+        await store.identityKey(url, const []) != null,
+      );
+
+      await press('kemlock-$wayOut');
+      await press('kemlock-$wayOut-cancel');
+      await press('kemlock-$wayOut');
+      expect(find.text(t('kemlock.$wayOut.warning')), findsOneWidget);
+      expect(await held(), (2, false, true));
+
+      await press('kemlock-$wayOut-confirm');
+      expect(await held(), sameIdentity ? (1, true, true) : (2, false, false));
+    });
+  }
 
   testWidgets('a phone that keeps a Secret Key still takes another one, typed', (tester) async {
     final server = await _opaqueServer();
