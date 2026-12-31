@@ -2798,38 +2798,99 @@ class VaultController extends Notifier<VaultState> {
     }
     ref
         .read(toastsProvider.notifier)
-        .show(_t('convert.done'), actionLabel: _t('app.undo'), onAction: () => unawaited(_undoTypeChange(session, result.undo)));
+        .show(_t('convert.done'), actionLabel: _t('app.undo'), onAction: () => unawaited(_undoTypeChange(session, held, result)));
     return true;
   }
 
-  /// Takes back a change of type, in the vault it was made [from] and no other: the old item and what was linked to it are as they
-  /// were, and the new item goes.
-  Future<void> _undoTypeChange(VaultSession from, ConversionUndo undo) async {
+  /// Takes back a change of type of [source], in the vault it was made [from] and no other. Only what the change did is taken
+  /// back, from each item as it is now: the old one returns, the items whose links moved get them as before, and the new one
+  /// goes. A new one changed since goes to the Trash instead, or stays where its kind has none (recovery codes, contacts).
+  Future<void> _undoTypeChange(VaultSession from, VaultEntry<Object?> source, ConversionResult change) async {
     final session = state.session;
     if (session == null || !identical(session, from)) return;
-    final created = _current(undo.remove);
+    final created = _current(_held(change.created));
     if (created != null && _refusesWrite(created)) return;
-    final back = {for (final entry in undo.restore) (entry.runtimeType, entry.id)};
-    final put = [
-      for (final entry in entriesOf(undo.apply(state.lists, now: _now)))
-        if (back.contains((entry.runtimeType, entry.id)) && _mayWrite(entry)) entry,
-    ];
-    final going = [?created];
+    (Type, String) keyOf(VaultEntry<Object?> entry) => (entry.runtimeType, entry.id);
+    final wrote = {for (final entry in change.changed) keyOf(entry): entry};
+    final put = <VaultEntry<Object?>>[];
+    final edits = <_Edit>[];
+    final restored = <(Type, String)>{};
+    for (final before in change.undo.restore) {
+      final current = _current(_held(before));
+      restored.add(keyOf(current ?? before));
+      if (current == null) {
+        // The old item, deleted for good, comes back; another item removed since stays removed
+        if (keyOf(before) == keyOf(source)) {
+          final back = entriesOf(change.undo.apply(state.lists, now: _now));
+          put.addAll(back.where((entry) => keyOf(entry) == keyOf(before) && _mayWrite(entry)));
+        }
+      } else if (wrote[keyOf(before)] case final saved? when _mayWrite(current)) {
+        edits.add(_Edit(current, (held) => _takingBack(held, before: before, wrote: saved)));
+      }
+    }
+    final going = <VaultEntry<Object?>>[];
+    if (created != null) {
+      if (_sameContent(created, change.created)) {
+        going.add(created);
+      } else {
+        // What was typed into it since is not thrown away
+        final trash = created is! BackupService && created is! Contact;
+        edits.add(
+          _Edit(created, (held) {
+            final released = _takingBack(held, wrote: change.created);
+            return trash && !_inTrash(released) ? _trashed(released) : released;
+          }),
+        );
+      }
+    }
     _bump();
     try {
-      // What was linked to the new item meanwhile drops that link; the old ones are saved back before the new one goes
+      // The old item is back before the new one goes, so a stop halfway leaves both, never neither
+      await _applyEntries(session, put: put, edits: edits);
+      // What was linked to the new item meanwhile drops that link
       await _applyEntries(
         session,
-        put: put,
         remove: going,
         edits: [
           for (final other in _linkedTo(going))
-            if (!back.contains((other.runtimeType, other.id))) _Edit(other, (held) => _droppingLinksTo(held, going)),
+            if (!restored.contains(keyOf(other))) _Edit(other, (held) => _droppingLinksTo(held, going)),
         ],
       );
     } catch (_) {
       _toast('trash.snack.restoreFailed', const {}, ToastSeverity.error);
     }
+  }
+
+  /// Whether [now] still holds what [wrote] held, whenever each was last stamped.
+  bool _sameContent(VaultEntry<Object?> now, VaultEntry<Object?> wrote) =>
+      canonical((now.stamped(0) as VaultEntry<Object?>).toJson()) == canonical((wrote.stamped(0) as VaultEntry<Object?>).toJson());
+
+  /// [now] without what a change of type did to it, [before] being the item as it was (null for the new one) and [wrote] as the
+  /// change saved it: the links it gave go and the ones it took come back; the Trash, and the code or login an item names, are as
+  /// before unless something else set them since.
+  VaultEntry<Object?> _takingBack(VaultEntry<Object?> now, {VaultEntry<Object?>? before, required VaultEntry<Object?> wrote}) {
+    final earlier = before?.links.readable.toList() ?? const <ItemLink>[];
+    final saved = {for (final link in wrote.links.readable) link.key};
+    final given = saved.difference({for (final link in earlier) link.key});
+    final held = {for (final link in now.links.readable) link.key};
+    var entry =
+        now.withLinks([
+              for (final link in now.links)
+                if (!link.isReadable || !given.contains(link.key)) link,
+              for (final link in earlier)
+                if (!saved.contains(link.key) && !held.contains(link.key)) link,
+            ])
+            as VaultEntry<Object?>;
+    switch ((entry, wrote)) {
+      case (final Login login, final Login written) when login.accountId == written.accountId:
+        final id = before is Login ? before.accountId : null;
+        if (id != written.accountId) entry = login.copyWith(accountId: id ?? unset);
+      case (final OtpAccount code, final OtpAccount written) when code.linkedLoginId == written.linkedLoginId:
+        final id = before is OtpAccount ? before.linkedLoginId : null;
+        if (id != written.linkedLoginId) entry = code.copyWith(linkedLoginId: id ?? unset);
+      default:
+    }
+    return before != null && !_inTrash(before) && _inTrash(wrote) ? _outOfTrash(entry) : entry;
   }
 
   /// The entry the vault holds under [entry]'s kind and id, or null.
