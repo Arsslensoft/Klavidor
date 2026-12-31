@@ -2870,10 +2870,8 @@ class VaultController extends Notifier<VaultState> {
       final exportRule = ref.read(spaceExportRuleProvider);
       if (exportRule.forbids(held.spaceId) || exportRule.unknown(held.spaceId)) return refuse('safeCodes.share.blocked');
     }
-    // Only a login's password and a Safe Code are hidden from a member: in another type they would read them
-    if ((held is Login || held is SafeCode) && hidden.hiddenFromSome(held)) {
-      return refuse(held is SafeCode ? 'safeCodes.move.blocked' : 'space.item.readOnly');
-    }
+    // A secret a member sees masked could be read by them in another type
+    if (hidden.hiddenFromSome(held)) return refuse(held is SafeCode ? 'safeCodes.move.blocked' : 'convert.refused');
     // Links aside, which the change takes from the vault's copy
     if (!_sameContent(held, source, links: false)) {
       onSourceChanged?.call();

@@ -4803,5 +4803,6 @@
   "convert.field.document": "Document",
   "convert.field.wordlist": "Word list",
   "convert.changed": "This item changed in the meantime. Check the form again: it now holds the newest version.",
+  "convert.refused": "This item can't be changed to that type.",
   "convert.done": "Type changed"
 }

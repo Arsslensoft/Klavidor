@@ -4803,5 +4803,6 @@
   "convert.field.document": "Document",
   "convert.field.wordlist": "Liste de mots",
   "convert.changed": "Cet élément a changé entre-temps. Vérifiez de nouveau le formulaire : il contient maintenant la dernière version.",
+  "convert.refused": "Impossible de changer cet élément vers ce type.",
   "convert.done": "Type changé"
 }

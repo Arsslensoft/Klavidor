@@ -38,14 +38,14 @@ import 'convert.dart';
 import 'type_change.dart';
 
 /// Whether [entry]'s sheet offers "Change type": not for a passkey, a file or an account on a security key, nor for an item in the
-/// Trash, one this account can't change, or one whose secrets a space hides from it. Nor for a login or a Safe Code whose secret
-/// is hidden from any member, or a Safe Code of a space that forbids exports: another type would show it.
+/// Trash, one this account can't change, or one whose secrets a space hides from it. Nor for one holding a secret that is hidden
+/// from any member, or a Safe Code of a space that forbids exports: another type would show it.
 bool canChangeType(WidgetRef ref, VaultEntry<Object?> entry) {
   // Watched before any answer, so the sheet is rebuilt when a space's grant changes, or a Safe Code's policy
   final readOnly = refusesWriteOf(ref, entry);
   final hidden = hidesSecretsOf(ref, entry);
   final hiddenFromSome = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hiddenFromSome(entry)));
-  if ((entry is Login || entry is SafeCode) && hiddenFromSome) return false;
+  if (hiddenFromSome) return false;
   if (entry is SafeCode) {
     final exportRule = ref.watch(spaceExportRuleProvider);
     if (exportRule.forbids(entry.spaceId) || exportRule.unknown(entry.spaceId)) return false;
