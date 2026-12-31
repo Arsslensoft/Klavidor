@@ -365,8 +365,10 @@ void main() {
 
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
-    await tester.tap(action);
-    await tester.tap(action);
+    // Both before a frame: Flutter itself holds back a second touch once the list is on its way
+    final tap = tester.widget<GroupRow>(action).onTap!;
+    tap();
+    tap();
     await waitFor(tester, find.byType(ChangeTypeSheet));
 
     expect(find.byType(ChangeTypeSheet), findsOneWidget);
@@ -384,8 +386,10 @@ void main() {
     await tester.ensureVisible(add);
     await tester.pumpAndSettle();
 
-    await tester.tap(add);
-    await tester.tap(add);
+    // Both before a frame, as the button is off from the next one on
+    final tap = tester.widget<ButtonStyleButton>(find.ancestor(of: add, matching: find.bySubtype<ButtonStyleButton>())).onPressed!;
+    tap();
+    tap();
     await tester.pumpAndSettle();
 
     expect(vault(app).keys, hasLength(1));
