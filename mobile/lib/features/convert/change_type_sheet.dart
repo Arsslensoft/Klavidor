@@ -103,6 +103,7 @@ const convertLabelIds = {
   'issuingCountry': 'identities.field.issuingCountry',
   'keyKind': 'keys.field.kind',
   'middleName': 'identities.field.middleName',
+  'neverFill': 'convert.field.neverFill',
   'number': 'cards.field.number',
   'passport': 'identities.doc.passport',
   'password': 'logins.password',
@@ -119,9 +120,11 @@ const convertLabelIds = {
   'taxNumber': 'identities.doc.taxNumber',
   'title': 'identities.field.title',
   'type': 'addAccount.field.type',
+  'usedOn': 'convert.field.usedOn',
   'username': 'logins.username',
   'validFrom': 'cards.field.validFrom',
   'website': 'logins.website',
+  'websiteRule': 'convert.field.websiteRule',
   'wordlist': 'convert.field.wordlist',
 };
 
