@@ -22,7 +22,7 @@ import com.arsslensoft.klavidor.autofill.AutofillStore
 
 /**
  * Saves a new passkey to the vault the person picked (design decision 6): the request is read,
- * an algorithm other than ES256 is refused, the caller is checked, the person passes
+ * a site that takes no kind of passkey Klavidor makes is refused, the caller is checked, the person passes
  * biometrics, a credential the site excludes is refused as already registered, and then the key
  * is made, written to the vault's inbox and sealed to the autofill key, and the site gets its
  * response. Cancelling at any point saves nothing.
@@ -44,7 +44,7 @@ class PasskeyCreateActivity : PasskeyActivity() {
         } catch (e: BadRequestException) {
             return fail(CreatePublicKeyCredentialDomException(EncodingError(), e.message))
         }
-        if (!options.acceptsEs256) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Klavidor makes ES256 passkeys only"))
+        if (options.choose(MAKE_ML_DSA) == null) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Klavidor makes no passkey of a kind this site takes"))
         if (store.inboxKey(vault) == null || !AutofillStore(this).takesPasskeys(vault)) return showMessage(getString(R.string.passkeys_off))
 
         background({ CallingApps.verdict(this, provider.callingAppInfo, options.rpId) }) { result ->

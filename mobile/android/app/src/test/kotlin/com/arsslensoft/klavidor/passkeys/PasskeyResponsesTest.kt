@@ -37,7 +37,7 @@ class PasskeyResponsesTest {
         rpId = "webauthn.io",
         origin = origin,
         createdAt = record.getLong("createdAt"),
-        keyPair = KeyPair(P256.publicKey(point), P256.privateKey(pkcs8)),
+        key = PasskeyKey.fromP256(KeyPair(P256.publicKey(point), P256.privateKey(pkcs8))),
         credentialId = ByteArray(16) { it.toByte() },
     )
 
@@ -156,11 +156,11 @@ class PasskeyResponsesTest {
 
     @Test
     fun takesEs256OrWebAuthnsDefaults() {
-        assertTrue(creation().acceptsEs256)
-        assertTrue(creation("[]").acceptsEs256)
-        assertTrue(creation("""[{"type":"public-key","alg":-8},{"type":"public-key","alg":-7}]""").acceptsEs256)
-        assertFalse(creation("""[{"type":"public-key","alg":-257},{"type":"public-key","alg":-8}]""").acceptsEs256)
-        assertFalse(creation("""[{"type":"other","alg":-7},{"type":"public-key","alg":-257}]""").acceptsEs256)
+        assertTrue(creation().choose(mlDsa = false) != null)
+        assertTrue(creation("[]").choose(mlDsa = false) != null)
+        assertTrue(creation("""[{"type":"public-key","alg":-8},{"type":"public-key","alg":-7}]""").choose(mlDsa = false) != null)
+        assertFalse(creation("""[{"type":"public-key","alg":-257},{"type":"public-key","alg":-8}]""").choose(mlDsa = false) != null)
+        assertFalse(creation("""[{"type":"other","alg":-7},{"type":"public-key","alg":-257}]""").choose(mlDsa = false) != null)
         assertThrows { creation("""[{"type":"other","alg":-7}]""") }
     }
 

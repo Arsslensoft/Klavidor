@@ -3,7 +3,6 @@ package com.arsslensoft.klavidor.passkeys
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.arsslensoft.klavidor.autofill.PasskeyEntry
-import java.security.KeyPair
 import java.security.SecureRandom
 
 /**
@@ -30,18 +29,23 @@ object PasskeyResponses {
     fun clientDataJson(type: String, challenge: ByteArray, origin: String): String =
         Json.write(linkedMapOf("type" to type, "challenge" to B64.url(challenge), "origin" to origin, "crossOrigin" to false))
 
-    /** A new ES256 passkey for [options] at [rpId], with attestation `none`. */
+    /**
+     * A new passkey for [options] at [rpId], of the kind [CreationOptions.choose] gives, with
+     * attestation `none`. [key], of that kind, is for tests; it is made here otherwise.
+     */
     fun create(
         options: CreationOptions,
         rpId: String,
         origin: String,
         createdAt: Long,
-        keyPair: KeyPair = P256.newKeyPair(),
+        mlDsa: Boolean = MAKE_ML_DSA,
+        key: PasskeyKey? = null,
         credentialId: ByteArray = newCredentialId(),
     ): Created {
-        require(options.acceptsEs256) { "The site doesn't take ES256" }
-        val point = P256.point(keyPair.public)
-        val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, point)
+        val algorithm = requireNotNull(options.choose(mlDsa)) { "The site takes no kind of passkey Klavidor makes" }
+        require(key == null || key.algorithm == algorithm) { "The key isn't of the chosen kind" }
+        val made = key ?: newPasskeyKey(algorithm)
+        val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, made.coseKey())
         val id = B64.url(credentialId)
         val json = Json.write(
             linkedMapOf(
@@ -54,8 +58,8 @@ object PasskeyResponses {
                     "attestationObject" to B64.url(PasskeyBytes.attestationObject(authData)),
                     "authenticatorData" to B64.url(authData),
                     "transports" to listOf("internal"),
-                    "publicKeyAlgorithm" to PasskeyBytes.ES256,
-                    "publicKey" to B64.url(P256.spki(point)),
+                    "publicKeyAlgorithm" to algorithm.cose,
+                    "publicKey" to B64.url(made.spki()),
                 ),
                 "clientExtensionResults" to if (options.credProps) mapOf("credProps" to mapOf("rk" to true)) else emptyMap(),
             ),
@@ -67,9 +71,11 @@ object PasskeyResponses {
             userHandle = B64.url(options.userHandle),
             userName = options.userName,
             userDisplayName = options.userDisplayName,
-            privateKey = B64.encode(P256.pkcs8(keyPair)),
+            privateKey = B64.encode(made.toPkcs8()),
             createdAt = createdAt,
+            algorithm = algorithm.cose,
         )
+        if (key == null) made.wipe()
         return Created(record, json)
     }
 
@@ -80,11 +86,16 @@ object PasskeyResponses {
      * would vouch for client data Klavidor never saw, with whatever origin the app wrote there.
      */
     fun assertion(passkey: PasskeyEntry, challenge: ByteArray, origin: String, clientDataHash: ByteArray?): String {
-        val key = P256.privateKey(B64.decode(passkey.privateKey ?: throw IllegalArgumentException("No key")))
+        val pkcs8 = B64.decode(passkey.privateKey ?: throw IllegalArgumentException("No key"))
+        val key = PasskeyKey.read(pkcs8, passkey.algorithm)
         val authData = PasskeyBytes.assertionAuthData(passkey.rpId)
         val clientData = clientDataJson("webauthn.get", challenge, origin).toByteArray(Charsets.UTF_8)
         val browsersHash = clientDataHash?.takeIf { !origin.startsWith(APP_ORIGIN) }
-        val signature = P256.sign(key, PasskeyBytes.signedBytes(authData, browsersHash ?: PasskeyBytes.sha256(clientData)))
+        val signature = try {
+            key.sign(PasskeyBytes.signedBytes(authData, browsersHash ?: PasskeyBytes.sha256(clientData)))
+        } finally {
+            key.wipe()
+        }
         val id = B64.url(B64.fromUrl(passkey.credentialId))
         return Json.write(
             linkedMapOf(

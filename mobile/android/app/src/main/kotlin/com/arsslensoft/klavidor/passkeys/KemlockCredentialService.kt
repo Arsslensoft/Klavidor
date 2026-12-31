@@ -111,7 +111,7 @@ class KemlockCredentialService : CredentialProviderService() {
         } catch (_: BadRequestException) {
             return none
         }
-        if (!options.acceptsEs256) return none
+        if (options.choose(MAKE_ML_DSA) == null) return none
         val store = PasskeyStore(this)
         val autofill = AutofillStore(this)
         // A vault's inbox key may be there for its logins alone

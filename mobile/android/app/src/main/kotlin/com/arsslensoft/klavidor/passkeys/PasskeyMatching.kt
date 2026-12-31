@@ -11,7 +11,8 @@ object PasskeyMatching {
     /**
      * The passkeys of [entries] for exactly [rpId], never a subdomain or a parent of it, that
      * [allowed] takes when it names any, each credential once: a passkey the provider made that
-     * the app has since taken in is in both the index and the provider's records.
+     * the app has since taken in is in both the index and the provider's records. A passkey of a
+     * kind Klavidor doesn't know, from a newer version, is left out: it can't sign with it.
      */
     fun matching(rpId: String, allowed: List<ByteArray>, entries: List<PasskeyEntry>): List<PasskeyEntry> {
         val rp = rpId.lowercase().trimEnd('.')
@@ -23,6 +24,7 @@ object PasskeyMatching {
                 return@filter false
             }
             entry.rpId.lowercase().trimEnd('.') == rp &&
+                PasskeyAlgorithm.of(entry.algorithm) != null &&
                 (allowed.isEmpty() || allowed.any { it.contentEquals(id) }) &&
                 seen.add(B64.url(id))
         }

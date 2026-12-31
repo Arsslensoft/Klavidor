@@ -50,7 +50,7 @@ class PasskeyBytesTest {
         assertArrayEquals(ByteArray(16) { it.toByte() }, credentialId)
 
         assertArrayEquals(bytes(registration, "coseKey"), PasskeyBytes.coseKey(point))
-        val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, point)
+        val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, PasskeyBytes.coseKey(point))
         assertArrayEquals(bytes(registration, "authData"), authData)
         assertArrayEquals(bytes(registration, "attestationObject"), PasskeyBytes.attestationObject(authData))
     }

@@ -9,7 +9,7 @@ import java.security.MessageDigest
  *
  * - registration: authenticator data with the flags user present, user verified, backup
  *   eligible, backup state and attested credential data (0x5D), a signature counter of 0,
- *   Klavidor's AAGUID, the credential id and the ES256 public key as a COSE key; and the
+ *   Klavidor's AAGUID, the credential id and the public key as a COSE key; and the
  *   attestation object `{"fmt": "none", "attStmt": {}, "authData": …}` in canonical CBOR;
  * - assertion: authenticator data with user present, user verified, backup eligible and
  *   backup state (0x1D) and a counter of 0, and the bytes signed: that authenticator data
@@ -19,7 +19,7 @@ object PasskeyBytes {
     /** Klavidor's AAGUID, which says which provider made a passkey. */
     const val AAGUID = "f85899be-d2db-4b3b-9b10-9b48e146dc1c"
 
-    /** COSE's number for ES256, ECDSA over P-256 with SHA-256: the only algorithm Klavidor makes. */
+    /** COSE's number for ES256, ECDSA over P-256 with SHA-256; [PasskeyAlgorithm] has the other kinds Klavidor signs with. */
     const val ES256 = -7
 
     /** UP, UV, BE, BS, AT. */
@@ -51,7 +51,7 @@ object PasskeyBytes {
     }
 
     /** A registration's authenticator data for a new passkey. */
-    fun registrationAuthData(rpId: String, credentialId: ByteArray, point: ByteArray): ByteArray {
+    fun registrationAuthData(rpId: String, credentialId: ByteArray, coseKey: ByteArray): ByteArray {
         require(credentialId.size in 1..1023) { "Credential ids are 1 to 1023 bytes" }
         return ByteArrayOutputStream().apply {
             write(rpIdHash(rpId))
@@ -61,7 +61,7 @@ object PasskeyBytes {
             write(credentialId.size shr 8)
             write(credentialId.size and 0xff)
             write(credentialId)
-            write(coseKey(point))
+            write(coseKey)
         }.toByteArray()
     }
 
