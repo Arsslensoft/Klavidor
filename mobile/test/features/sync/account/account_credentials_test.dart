@@ -133,6 +133,7 @@ void main() {
         'ticket': b64urlEncode([1, 2, 3]),
       })
       ..on('POST /account/password/first', <String, Object?>{})
+      ..on('GET /account/profile', profileJson({'hasPassword': false, 'canSetFirstPassword': true}))
       ..on('GET /account/keys', {'keyVersion': 1})
       ..on('GET /config', {
         'server': 'kemlock-server',
