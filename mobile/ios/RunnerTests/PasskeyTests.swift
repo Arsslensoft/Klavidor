@@ -413,14 +413,15 @@ final class PasskeyTests: XCTestCase {
   }
 
   func testRefusesACopysPasskeyWithoutItsKeyOrWithABadId() throws {
-    let withoutKey = try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [try fixturePasskeyItem(withKey: false)]])
-    XCTAssertThrowsError(try AutofillCopy(json: withoutKey)) { XCTAssertEqual($0 as? AutofillFormatError, .field("privateKey")) }
-
-    var badId = try fixturePasskeyItem(withKey: true)
+    let good = try fixturePasskeyItem(withKey: true)
+    let withoutKey = try fixturePasskeyItem(withKey: false)
+    var badId = good
     badId["credentialId"] = "not/base64url"
-    XCTAssertThrowsError(try AutofillCopy(json: try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [badId]]))) {
-      XCTAssertEqual($0 as? AutofillFormatError, .field("credentialId"))
-    }
+
+    // Each bad entry alone is left out: the copy still opens, with the rest
+    let copy = try AutofillCopy(json: try json(["v": 1, "vault": "main", "accounts": [], "passkeys": [withoutKey, badId, good]]))
+
+    XCTAssertEqual(copy.passkeys, [try AutofillPasskey(item: good, withKey: true)])
     XCTAssertThrowsError(try AutofillCopy(json: try json(["v": 1, "vault": "main", "accounts": [], "passkeys": "none"]))) {
       XCTAssertEqual($0 as? AutofillFormatError, .field("passkeys"))
     }

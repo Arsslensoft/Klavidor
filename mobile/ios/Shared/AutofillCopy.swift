@@ -153,11 +153,12 @@ func uniquePasskeys(_ passkeys: [VaultPasskey]) -> [VaultPasskey] {
   return passkeys.filter { seen.insert($0.record).inserted }
 }
 
-/// A copy's or an index's `passkeys`: none when the key is missing, as in every copy before passkeys.
+/// A copy's or an index's `passkeys`: none when the key is missing, as in every copy before passkeys. An entry that
+/// can't be read is left out alone, so it takes none of the vault's codes, logins or other passkeys with it.
 private func readPasskeys(_ root: [String: Any], withKey: Bool) throws -> [AutofillPasskey] {
   guard let value = root["passkeys"] else { return [] }
   guard let list = value as? [[String: Any]] else { throw AutofillFormatError.field("passkeys") }
-  return try list.map { try AutofillPasskey(item: $0, withKey: withKey) }
+  return list.compactMap { try? AutofillPasskey(item: $0, withKey: withKey) }
 }
 
 /// One login the extension can fill, as `AutofillLogin` in autofill_copy.dart writes it: with its
