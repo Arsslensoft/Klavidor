@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_proof.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart' show KmVaultValues;
+import 'package:kemlock/features/sync/kemlock/km_host.dart' show KmFlushedValues, KmVaultValues;
 import 'package:kemlock/features/sync/kemlock/km_session.dart' show keyKemlockSession;
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/second_device_key.dart';
@@ -59,6 +59,13 @@ class _Values implements KmVaultValues {
     for (final entry in map.entries)
       entry.key: entry.value is Map<String, Object?> ? _copy(entry.value! as Map<String, Object?>) : entry.value,
   };
+}
+
+class _Flushed extends _Values implements KmFlushedValues {
+  var flushes = 0;
+
+  @override
+  Future<void> flush() async => flushes++;
 }
 
 Map<String, Object?> _reference() => {'protection': 'secure-enclave', 'tag': 'dpop.main'};
@@ -150,6 +157,15 @@ void main() {
     final saved = values.session!['deviceKey']! as Map<String, Object?>;
     expect(saved['second'], isNotNull);
     expect(saved['tag'], 'dpop.main');
+  });
+
+  test('a key read from the stored session is flushed before it is used', () async {
+    final values = _Flushed()..session = {'userId': 'u', 'deviceKey': _reference()};
+    await PhoneSecondKeyStore(FakeDeviceKeys(), _reference(), values: values).readOrMake();
+    values.flushes = 0;
+
+    expect(await PhoneSecondKeyStore(FakeDeviceKeys(), _reference(), values: values).read(), isNotNull);
+    expect(values.flushes, 1);
   });
 
   test('a key that can not be saved with its session is not used', () async {

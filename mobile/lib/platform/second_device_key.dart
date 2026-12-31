@@ -81,7 +81,15 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
   Future<Object?> _entry() async {
     final held = reference[kmSecondKeyEntry];
     if (held != null || values == null) return held;
-    return (await _stored())?.deviceKey[kmSecondKeyEntry];
+    final entry = (await _stored())?.deviceKey[kmSecondKeyEntry];
+    // Who saved it may not have seen it reach the disk yet, and nothing is sent of a key that isn't kept
+    if (entry != null) await _flush();
+    return entry;
+  }
+
+  Future<void> _flush() async {
+    final values = this.values;
+    if (values is KmFlushedValues) await values.flush();
   }
 
   /// The stored session and its key reference, when they are of this DPoP key.
@@ -103,7 +111,7 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
       ...stored.session,
       'deviceKey': {...stored.deviceKey, kmSecondKeyEntry: entry},
     });
-    if (values is KmFlushedValues) await values.flush();
+    await _flush();
     return true;
   }
 
