@@ -1,12 +1,18 @@
 // "Change type" from end to end, through the screens: the action, the list, the target's own form filled in, and what saving it,
 // or leaving it, does to the vault.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
+import 'package:kemlock/features/contacts/add_person_sheet.dart';
 import 'package:kemlock/features/convert/change_type_sheet.dart';
+import 'package:kemlock/features/convert/convert.dart';
+import 'package:kemlock/features/convert/type_change.dart';
+import 'package:kemlock/features/fields/custom_fields_editor.dart';
 import 'package:kemlock/features/keys/import_key_sheet.dart';
 import 'package:kemlock/features/keys/key_bridge.dart';
 import 'package:kemlock/features/keys/key_sheet.dart';
@@ -14,6 +20,8 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/custom_field.dart';
+import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -238,5 +246,123 @@ void main() {
     expect(notice, findsNothing);
     expect(vault(app).notes, isEmpty);
     expect(vault(app).keys.single.id, 'k1');
+  });
+
+  testWidgets('a form whose item changed meanwhile saves nothing and opens again on the newest version', (tester) async {
+    const note = SecureNote(id: _noteId, title: 'Bank', text: 'username: ada\npassword: made-up-one', addedAt: 0);
+    final app = await openNote(tester, note: note);
+    await choose(tester, 'login');
+    await waitFor(tester, find.byType(LoginEditSheet));
+    final held = vault(app).notes.single;
+    await app.container.read(vaultControllerProvider.notifier).saveEntries([held.copyWith(text: 'username: grace\npassword: made-up-two')]);
+
+    await tapOn(tester, find.widgetWithText(FilledButton, t('logins.save')));
+    await waitFor(tester, find.widgetWithText(TextField, 'grace'));
+
+    expect(app.container.read(toastsProvider)?.message, t('convert.changed'));
+    expect(vault(app).logins, isEmpty);
+    expect(find.byType(LoginEditSheet), findsOneWidget);
+    await waitOutToasts(tester);
+    await tapOn(tester, find.widgetWithText(FilledButton, t('logins.save')));
+
+    expect(vault(app).logins.single.username, 'grace');
+    expect(vault(app).logins.single.password, 'made-up-two');
+  });
+
+  testWidgets('recovery codes with earlier versions do not say these stay with the original', (tester) async {
+    final service = BackupService(
+      id: _service.id,
+      serviceName: _service.serviceName,
+      codes: _service.codes,
+      addedAt: 0,
+      extra: const {
+        'history': [
+          {'at': 1, 'body': <String, Object?>{}},
+        ],
+      },
+    );
+    final app = await openRecoveryCodes(tester, services: [service]);
+    await tapOn(tester, find.text('GitHub'));
+    await choose(tester, 'note');
+    await waitFor(tester, notice);
+
+    expect(find.text(t('convert.notice.noTrash')), findsOneWidget);
+    expect(find.text(t('convert.notice.history')), findsNothing);
+    expect(vault(app).notes, isEmpty);
+  });
+
+  testWidgets('a hidden value the new type has no place for is shown, masked, before it is saved', (tester) async {
+    const note = SecureNote(
+      id: _noteId,
+      title: 'Ada',
+      text: 'email: ada@example.com',
+      fields: [CustomField(name: 'Door', value: 'made-up-door', kind: CustomFieldKind.hidden)],
+      addedAt: 0,
+    );
+    await openNote(tester, note: note);
+
+    await choose(tester, 'contact');
+    await waitFor(tester, find.byType(AddPersonSheet));
+
+    expect(find.byType(CustomFieldsEditor), findsOneWidget);
+    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'made-up-door')).obscureText, isTrue);
+  });
+
+  testWidgets('a code being changed into a login is not offered as that login’s code', (tester) async {
+    const source = OtpAccount(
+      id: '55555555-5555-4555-8555-555555555555',
+      issuer: 'Source',
+      label: 'ada',
+      secret: 'JBSWY3DPEHPK3PXP',
+      addedAt: 0,
+    );
+    final other = source.copyWith(id: '66666666-6666-4666-8666-666666666666', issuer: 'Other', secret: 'KRSXG5CTMVRXEZLU');
+    final app = await openRecoveryCodes(tester, accounts: [source, other]);
+    final change = TypeChange(source: source, to: ConvertKind.login, id: uuid(0x77), now: 0, label: (key) => key);
+    await tester.runAsync(change.convert);
+
+    unawaited(showLoginEditSheet(tester.element(find.byType(Scaffold).last), change: change));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('logins.code')));
+
+    expect(find.byKey(ValueKey('code:${other.id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('code:${source.id}')), findsNothing);
+    expect(vault(app).logins, isEmpty);
+  });
+
+  testWidgets('a second tap on the action does not stack a second list', (tester) async {
+    // Tall enough for the note's page to have built its last rows
+    tester.view.physicalSize = const Size(393, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openNote(tester);
+
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.tap(action);
+    await waitFor(tester, find.byType(ChangeTypeSheet));
+
+    expect(find.byType(ChangeTypeSheet), findsOneWidget);
+  });
+
+  testWidgets('a second tap on Add does not change the note into a key twice', (tester) async {
+    final text = File('test/fixtures/keys/openssh/ed25519').readAsStringSync();
+    final app = await openNote(
+      tester,
+      note: SecureNote(id: _noteId, title: 'Deploy', text: text, addedAt: 0),
+    );
+    await choose(tester, 'key');
+    await waitFor(tester, find.byType(ImportKeySheet));
+    final add = find.text(t('keys.import.add'));
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+
+    await tester.tap(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+
+    expect(vault(app).keys, hasLength(1));
+    expect(app.container.read(toastsProvider)?.message, t('convert.done'));
   });
 }

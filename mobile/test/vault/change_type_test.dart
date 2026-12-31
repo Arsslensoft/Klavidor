@@ -1,15 +1,24 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/toasts.dart';
+import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/convert/change_type_sheet.dart';
 import 'package:kemlock/features/convert/convert.dart';
+import 'package:kemlock/features/export/space_export.dart';
+import 'package:kemlock/features/keys/key_bridge.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/safe_code.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_entry.dart';
+import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/biometrics.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
@@ -17,6 +26,7 @@ import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
+import '../features/spaces/chain_kit.dart';
 import 'fast_kdf.dart';
 
 class _NoBiometrics implements Biometrics {
@@ -61,6 +71,7 @@ void main() {
   late MessageCatalog catalog;
   late _FlakyStore vaultStore;
   late ProviderContainer container;
+  late SpaceExportRule exportRule;
   final now = DateTime.utc(2026, 12, 31, 12);
 
   setUpAll(() async {
@@ -72,6 +83,7 @@ void main() {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
     vaultStore = _FlakyStore(store, vaults);
+    exportRule = SpaceExportRule(blocked: const {}, known: const {}, isServerSpace: (_) => true);
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
@@ -81,6 +93,7 @@ void main() {
         biometricsProvider.overrideWithValue(_NoBiometrics()),
         FakeUnlockKeys(available: false).asOverride,
         clockProvider.overrideWithValue(() => now),
+        spaceExportRuleProvider.overrideWith((ref) => exportRule),
       ],
     );
     addTearDown(container.dispose);
@@ -105,8 +118,22 @@ void main() {
     return session;
   }
 
-  Future<Converted> convert(VaultEntry<Object?> source, ConvertKind to) =>
-      convertEntry(source, to, id: _newId, now: now.millisecondsSinceEpoch, label: (key) => t(convertLabelIds[key]!));
+  Future<Converted> convert(VaultEntry<Object?> source, ConvertKind to, {String id = _newId}) =>
+      convertEntry(source, to, id: id, now: now.millisecondsSinceEpoch, label: (key) => t(convertLabelIds[key]!));
+
+  final space = uuid(0x5a);
+  final everyone = uuid(0xe0);
+
+  /// Reports [space] as Alice's, with [_login] in a collection Bob has [bob] on.
+  void reportSpace(CollectionPermission bob) {
+    final alice = Person(1);
+    final other = Person(2);
+    final chain = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, other, grants: {everyone: bob});
+    final hold = SpaceHold(chain: chain.state, account: alice.id, collections: {_loginId: everyone, _serviceId: everyone});
+    container.read(hiddenPasswordsProvider.notifier).remember(space, hold);
+  }
 
   test('every label kemlock-core asks for has a message, in every language', () {
     expect(convertLabelIds.keys.toSet(), convertLabelKeys.toSet());
@@ -247,6 +274,76 @@ void main() {
 
       expect(state().notes.single.trashedAt, isNull);
       expect(state().backupServices.single.serviceName, 'GitHub work');
+    });
+
+    test('saves nothing of a draft made before the item changed', () async {
+      await open(notes: [_note], logins: [_login]);
+      final read = state().notes.single;
+      final draft = (await convert(read, ConvertKind.backupCodes)).entry;
+      await controller().saveEntries([read.copyWith(text: '9999-aaaa')]);
+      var told = 0;
+
+      expect(await controller().changeType(read, draft, old: OldItem.trash, onSourceChanged: () => told++), isFalse);
+
+      expect(told, 1);
+      expect(toast()?.message, t('convert.changed'));
+      expect(state().backupServices, isEmpty);
+      expect(state().notes.single.text, '9999-aaaa');
+
+      // A link made since is no change to what the draft holds
+      final current = state().notes.single;
+      final again = (await convert(current, ConvertKind.backupCodes)).entry;
+      await controller().linkItems(current, state().logins.single);
+      expect(await controller().changeType(current, again, old: OldItem.trash), isTrue);
+    });
+
+    test('keeps a Safe Code of a space that forbids exports, within the space too', () async {
+      const code = SafeCode(id: _serviceId, name: 'Family', secret: 'made-up-secret', addedAt: 1);
+      exportRule = SpaceExportRule(blocked: {space}, known: {space}, isServerSpace: (_) => true);
+      await open();
+      await controller().saveEntries([code.inSpace(space)]);
+      reportSpace(CollectionPermission.edit);
+      final held = state().safeCodes.single;
+      final draft = (await convert(held, ConvertKind.note)).entry;
+
+      expect(await controller().changeType(held, draft, old: OldItem.trash), isFalse);
+
+      expect(toast()?.message, t('safeCodes.share.blocked'));
+      expect(state().notes, isEmpty);
+      expect(state().safeCodes.single.trashedAt, isNull);
+    });
+
+    test('keeps the type of a login whose password is hidden from any member', () async {
+      await open(logins: [_login.inSpace(space)]);
+      reportSpace(CollectionPermission.editHidePasswords);
+      final login = state().logins.single;
+      final draft = (await convert(login, ConvertKind.note)).entry;
+
+      expect(await controller().changeType(login, draft, old: OldItem.trash), isFalse);
+
+      expect(toast()?.message, t('space.item.readOnly'));
+      expect(state().notes, isEmpty);
+      expect(state().logins.single.trashedAt, isNull);
+      expect(container.read(hiddenPasswordsProvider).hiddenFromSome(login), isTrue);
+      reportSpace(CollectionPermission.edit);
+      expect(container.read(hiddenPasswordsProvider).hiddenFromSome(login), isFalse);
+      // No chain reported: it can't be said that nobody is kept from it
+      expect(const HiddenPasswords().hiddenFromSome(login), isTrue);
+    });
+
+    test('changes a key into a note and back again', () async {
+      await open();
+      final text = File('test/fixtures/keys/openssh/ed25519').readAsStringSync();
+      final parsed = await crypto.readPrivateKey(text);
+      await controller().addKey(vaultKeyOf(parsed, id: _serviceId, name: 'laptop', origin: KeyOrigin.imported));
+      final key = state().keys.single;
+      expect(await controller().changeType(key, (await convert(key, ConvertKind.note)).entry, old: OldItem.trash), isTrue);
+
+      final note = state().notes.single;
+      final back = await convert(note, ConvertKind.key, id: _loginId);
+
+      expect(await controller().changeType(note, back.entry, old: OldItem.trash), isTrue);
+      expect(state().keys.single.id, _loginId);
     });
 
     test('does nothing to an item that is in the Trash by now', () async {
