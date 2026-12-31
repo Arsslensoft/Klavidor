@@ -22,7 +22,8 @@ class ChannelBrowserAuth implements KmBrowserAuth {
 
   @override
   Future<Uri?> authenticate(Uri url, {required String state}) async {
-    _gate.check(url);
+    // Without the fragment: the refusal carries the address, and the passkey page's holds a one-time secret
+    _gate.check(url.removeFragment());
     try {
       final redirect = await _channel.invokeMethod<String>('authenticate', {'url': url.toString(), 'state': state});
       return redirect == null ? null : Uri.tryParse(redirect);
