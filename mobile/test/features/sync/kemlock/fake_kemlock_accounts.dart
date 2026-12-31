@@ -51,12 +51,12 @@ class FakeKmOpaque implements KmOpaque {
   ({Uint8List request, Object state}) start(Uint8List masterKey) => (request: record(masterKey), state: Uint8List.fromList(masterKey));
 
   @override
-  ({Uint8List finalization, Uint8List exportKey}) finish(Object state, Uint8List response) {
+  ({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey}) finish(Object state, Uint8List response) {
     final master = state as Uint8List;
     if (!constantTimeEquals(response, FakeKmOpaque.response(record(master)))) {
       throw const OpaqueException(OpaqueFailure.authentication, 'the server proof does not verify');
     }
-    return (finalization: finalization(record(master)), exportKey: exportKey(master));
+    return (finalization: finalization(record(master)), exportKey: exportKey(master), sessionKey: Uint8List(64));
   }
 
   @override
