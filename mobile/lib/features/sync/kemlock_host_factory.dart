@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../../platform/device_keys.dart';
+import '../../platform/native_ml_dsa.dart' show signsWithDartMlDsa;
 import '../../platform/second_device_key.dart';
 import '../../vault/attachment_store.dart';
 import '../../vault/lock_safe_vault_store.dart';
@@ -90,8 +91,9 @@ class VaultKmValues implements KmFlushedValues {
   }
 }
 
-/// What this app tells a server it supports.
-const kmPhoneClientFeatures = [kmDeviceProofFeature];
+/// What this app tells a server it supports. ML-DSA passkeys only where the library that signs them loaded: the
+/// phone's passkey provider signs with that and nothing else.
+List<String> get kmPhoneClientFeatures => ['opaque2', if (!signsWithDartMlDsa) 'passkey-mldsa', kmDeviceProofFeature];
 
 /// The proofs a session's device key signs, found again by its reference (a hardware key's tag, or the software key
 /// sealed with the session). Null when the phone lost the key. With [values], where the session is stored, the second
