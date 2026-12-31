@@ -29,6 +29,15 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  test('the refusal does not carry the request, which may hold a one-time secret', () async {
+    final address = Uri.parse('https://kem.example.com/kem/v1/webauthn#mode=create&rs=one-time-secret');
+
+    await expectLater(
+      ChannelBrowserAuth(NetworkGate(() => true)).authenticate(address, state: 's'),
+      throwsA(isA<OfflineException>().having((e) => '$e', 'text', isNot(contains('one-time-secret')))),
+    );
+  });
+
   test('with offline mode off the browser sheet is opened with the sign-in\'s state', () async {
     Object? sent;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) async {
