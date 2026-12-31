@@ -22,7 +22,9 @@ import 'flow_kit.dart';
 
 /// Generates an Ed25519 PGP key for [name] and puts it in the open vault.
 Future<VaultKey> _generate(PgpApp pgp, String name, String email, {required String id}) async {
-  final parsed = (await pgp.tester.runAsync(() => crypto.makeKey(crypto.PgpKeyRequest(name: name, email: email))))!;
+  final parsed = (await pgp.tester.runAsync(
+    () => crypto.makeKey(crypto.PgpKeyRequest(name: name, email: email, type: crypto.PgpKeyType.ed25519)),
+  ))!;
   final key = vaultKeyOf(parsed, id: id, name: '$name <$email>', origin: KeyOrigin.generated);
   await pgp.tester.runAsync(() => pgp.app.controller.addKey(key));
   await pgp.tester.pump();

@@ -52,10 +52,10 @@ String _expiryLabel(BuildContext context, int? years) =>
 /// Whether [text] is an address a PGP key can name: one `@` with something on both sides, no spaces or angle brackets.
 bool isKeyAddress(String text) => RegExp(r'^[^\s@<>]+@[^\s@<>]+$').hasMatch(text);
 
-/// The generate sheet: the kind, its algorithm (Ed25519 for SSH and
-/// signing keys, X25519 for exchange keys, unless changed), a name, and for
-/// a PGP key the name and email of its user ID and when it expires. A PGP
-/// key's type is chosen from cards that say who reads each, the standard
+/// The generate sheet: the kind, its algorithm (the first post-quantum one
+/// of [crypto.generatedAlgorithms], unless changed), a name, and for a PGP
+/// key the name and email of its user ID and when it expires. A PGP key's
+/// type is chosen from cards that say who reads each, the Category 5
 /// post-quantum one first. The key is made in a background isolate; the
 /// sheet shows that it is working and offers Cancel, which adds nothing. A
 /// vault that locks meanwhile gets nothing.
