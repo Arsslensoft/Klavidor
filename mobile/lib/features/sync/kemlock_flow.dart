@@ -142,6 +142,9 @@ class KmSetupFlow {
   KmHeldSecretKey? _held;
   String? _heldAccount;
 
+  /// The 128-bit key this phone set aside, which a sign-in after a restore tries too.
+  KmSecretKey? _aside;
+
   /// Keys the server may or may not have taken: an unfinished replacement's, and those kept aside for the address.
   KmSecretKeyV2? _replacing;
 
@@ -219,6 +222,7 @@ class KmSetupFlow {
     final held = keys == null || id == null ? null : await keys.held(url, id);
     _held = held;
     _heldAccount = held?.v1 != null || held?.v2 != null ? id : null;
+    _aside = !_restored || keys == null || id == null ? null : await keys.asideSecretKey(url, id);
     _replacing = keys == null ? null : await KmRotation.pendingSecretKey(keys.values, email: _email);
     _pending = keys == null ? const [] : await keys.pending(url, _email);
     _pinnedSecretKey = keys == null ? 0 : await keys.minSecretKeyVersion(url, _email);
@@ -293,7 +297,10 @@ class KmSetupFlow {
     }
     if (_entry case final typed?) {
       try {
-        return await signIn.password(_email, password, secretKey: typed.v1, secretKeyV2: typed.v2);
+        final step = await signIn.password(_email, password, secretKey: typed.v1, secretKeyV2: typed.v2);
+        // A 128-bit key opened it: a newer one held here isn't what the account uses
+        _olderKey = typed.v1 != null;
+        return step;
       } catch (_) {
         // It opened nothing, so it is never kept
         _dropEntry();
@@ -308,10 +315,12 @@ class KmSetupFlow {
       if (holdsSecretKey) (v1: null, v2: null, alone: false),
       for (final key in pending) (v1: null, v2: key, alone: false),
       if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) (v1: null, v2: null, alone: false),
-      // A restored server may have the account as it was: with the older key this phone holds, or with none
-      if (_restored && holdsSecretKey) ...[
-        if (_held?.v2 != null && _held?.v1 != null) (v1: _held!.v1, v2: null, alone: false),
-        (v1: null, v2: null, alone: true),
+      // A restored server may have the account as it was: with an older key this phone holds, or with none. Never once a
+      // version is pinned that such a try falls short of: a sign-in or a key added since has shown the account has one
+      if (_restored) ...[
+        if (_held case KmHeldSecretKey(:final v1?, v2: _?) when _pinnedSecretKey <= 1) (v1: v1, v2: null, alone: false),
+        if (holdsSecretKey && _pinnedSecretKey == 0) (v1: null, v2: null, alone: true),
+        if (_aside case final aside? when _pinnedSecretKey <= 1) (v1: aside, v2: null, alone: false),
       ],
     ];
     // Keys the person never typed and this phone never kept: a refusal has to say that a Secret Key may be wanted
@@ -325,6 +334,11 @@ class KmSetupFlow {
         final step = await signIn.password(_email, password, secretKey: v1, secretKeyV2: v2, withoutSecretKey: alone);
         _passwordAlone = alone || (v1 == null && v2 == null && !holdsSecretKey);
         _olderKey = alone || v1 != null;
+        if (v1 != null && identical(v1, _aside)) {
+          // The account has it after all: it is held again
+          _held = KmHeldSecretKey(v1: v1, v2: _held?.v2);
+          _aside = null;
+        }
         return step;
       } on KmSignInError catch (e) {
         if (e.issue != KmSignInIssue.wrongPassword) rethrow;
@@ -555,6 +569,8 @@ class KmSetupFlow {
         await keys.deleteSecretKeyV2(server, session.userId);
         newer.wipeKey();
       }
+      // With the password alone, the account has no 128-bit key either
+      if (_passwordAlone) await keys.setAsideSecretKey(server, session.userId);
     }
   }
 
@@ -577,6 +593,8 @@ class KmSetupFlow {
     _held?.wipeKeys();
     _held = null;
     _heldAccount = null;
+    _aside?.wipeKey();
+    _aside = null;
     _replacing?.wipeKey();
     _replacing = null;
     for (final key in _pending) {

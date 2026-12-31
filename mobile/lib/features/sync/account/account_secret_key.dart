@@ -289,6 +289,8 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     }
     await store.keep(server, userId: profile.userId, email: email, v2: key, keyVersion: version);
     if (profile.hasPassword) await store.pinSecretKeyVersion(server, email, 2);
+    // The account has this key now: a restored server's sign-in no longer tries without one
+    await store.clearRestored(server, email);
     key.wipeKey();
     final kept = await store.held(server, profile.userId);
     if (!mounted) return kept.wipeKeys();
