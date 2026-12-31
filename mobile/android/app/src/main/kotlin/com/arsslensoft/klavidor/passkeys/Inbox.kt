@@ -27,7 +27,8 @@ object B64 {
 /**
  * A passkey as the provider seals it (lib/features/passkeys/passkey_inbox.dart's `InboxRecord`):
  * what the site registered, and its key. [credentialId] and [userHandle] are base64url without
- * padding, [privateKey] PKCS#8 DER in base64, [createdAt] epoch milliseconds.
+ * padding, [privateKey] PKCS#8 DER in base64, [createdAt] epoch milliseconds, [algorithm] the
+ * key's COSE algorithm: a record without it is ES256, and an ES256 record is written without it.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class InboxRecord(
@@ -39,6 +40,7 @@ class InboxRecord(
     val userDisplayName: String?,
     val privateKey: String,
     val createdAt: Long,
+    val algorithm: Int = PasskeyBytes.ES256,
 ) {
     /** The record's JSON, keys in the order and bytes Dart's `toJson` gives. */
     fun toJson(): String = Json.write(
@@ -50,6 +52,7 @@ class InboxRecord(
             "userName" to userName,
             "userDisplayName" to userDisplayName,
             "privateKey" to privateKey,
+            "algorithm" to algorithm.takeIf { it != PasskeyBytes.ES256 },
             "createdAt" to createdAt,
         ),
     )
@@ -72,6 +75,7 @@ class InboxRecord(
                 userDisplayName = optional("userDisplayName"),
                 privateKey = text("privateKey"),
                 createdAt = o.optLong("createdAt"),
+                algorithm = o.optInt("algorithm", PasskeyBytes.ES256),
             )
         }
     }

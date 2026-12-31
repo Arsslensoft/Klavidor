@@ -57,3 +57,9 @@ ECDH secret followed by the 32-byte binder (salt: ephemeral point then recipient
 point; info: the case's `purpose`). The file's outer JSON is `v`, `kind` (login,
 card, identity), `bid`, `epk`, `nonce`, `ct`, in that order. Kotlin, Swift and
 Dart must build and open these bytes. The version 1 files above are still opened.
+
+## A passkey's algorithm
+
+A record, and a passkey of the autofill copy and index, may name the key's COSE algorithm in `algorithm`; without it the
+passkey is ES256, as every one before, and an ES256 passkey is written without it. `algorithm.json` holds one ML-DSA-87
+record as the text Dart, Kotlin and Swift must each read and write back unchanged.

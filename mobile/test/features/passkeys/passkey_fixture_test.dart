@@ -59,6 +59,24 @@ void main() {
     expect(es256Verify(point, Uint8List.fromList([...signed, 0]), _bytes(assertion, 'signature')), isFalse);
   });
 
+  test('an ML-DSA record keeps its algorithm, byte for byte', () {
+    final fixture = jsonDecode(File('test/fixtures/passkeys/algorithm.json').readAsStringSync()) as Map<String, Object?>;
+    final json = fixture['record']! as String;
+    final record = InboxRecord.fromJson(jsonDecode(json) as Map<String, Object?>);
+
+    expect(record.algorithm, -50);
+    expect(jsonEncode(record.toJson()), json);
+    expect(record.toPasskey('p1').algorithm, -50);
+  });
+
+  test('a record without an algorithm is ES256, and is written without one', () {
+    final record = InboxRecord.fromJson(_part('inbox')['record']! as Map<String, Object?>);
+
+    expect(record.algorithm, -7);
+    expect(record.toJson(), isNot(contains('algorithm')));
+    expect(record.toPasskey('p1').algorithm, -7);
+  });
+
   test('seals the inbox record to the same file, and opens it', () async {
     final inbox = _part('inbox');
     final key = await P256KeyPair.fromPkcs8(_bytes(inbox['key']! as Map<String, Object?>, 'privateKey'));

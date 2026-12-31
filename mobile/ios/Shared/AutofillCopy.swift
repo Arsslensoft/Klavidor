@@ -52,6 +52,9 @@ struct AutofillPasskey: Equatable {
   let userDisplayName: String?
   /// PKCS#8 DER; nil where only names are kept.
   let privateKey: Data?
+  /// The key's COSE algorithm, ES256 where the copy or index names none. The index names it too, since suggestions leave out the
+  /// kinds the extension can't sign with.
+  let algorithm: Int
   /// The shared space the passkey is in and its name, which the app writes only for a passkey the member may sign in with; nil for the
   /// vault's own passkeys and in every copy from before spaces.
   let spaceId: String?
@@ -59,7 +62,7 @@ struct AutofillPasskey: Equatable {
 
   init(
     credentialId: Data, rpId: String, rpName: String? = nil, userHandle: Data, userName: String, userDisplayName: String? = nil,
-    privateKey: Data?, spaceId: String? = nil, spaceName: String? = nil
+    privateKey: Data?, algorithm: Int = PasskeyBytes.es256, spaceId: String? = nil, spaceName: String? = nil
   ) {
     self.spaceId = spaceId
     self.spaceName = spaceName
@@ -70,6 +73,7 @@ struct AutofillPasskey: Equatable {
     self.userName = userName
     self.userDisplayName = userDisplayName
     self.privateKey = privateKey
+    self.algorithm = algorithm
   }
 
   /// An entry of a copy's `passkeys`, which needs its key, or of an index's, which has none.
@@ -90,6 +94,7 @@ struct AutofillPasskey: Equatable {
     self.userHandle = userHandle
     userName = item["userName"] as? String ?? ""
     userDisplayName = item["userDisplayName"] as? String
+    algorithm = (item["algorithm"] as? NSNumber)?.intValue ?? PasskeyBytes.es256
     let space = (item["spaceId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     spaceId = space
     spaceName = space == nil ? nil : (item["spaceName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -102,7 +107,7 @@ struct AutofillPasskey: Equatable {
     else { throw AutofillFormatError.field("record") }
     self.init(
       credentialId: credentialId, rpId: record.rpId, rpName: record.rpName, userHandle: userHandle, userName: record.userName,
-      userDisplayName: record.userDisplayName, privateKey: key)
+      userDisplayName: record.userDisplayName, privateKey: key, algorithm: record.algorithm)
   }
 
   /// What the list shows under the site: the user name, else the display name.
@@ -112,7 +117,7 @@ struct AutofillPasskey: Equatable {
   var withoutKey: AutofillPasskey {
     AutofillPasskey(
       credentialId: credentialId, rpId: rpId, rpName: rpName, userHandle: userHandle, userName: userName, userDisplayName: userDisplayName,
-      privateKey: nil, spaceId: spaceId, spaceName: spaceName)
+      privateKey: nil, algorithm: algorithm, spaceId: spaceId, spaceName: spaceName)
   }
 
   /// What the list shows beside the name for a passkey of a shared space: the space's name (the start of its id when the app sent
@@ -124,6 +129,7 @@ struct AutofillPasskey: Equatable {
     var item: [String: Any] = ["credentialId": credentialId.base64URL, "rpId": rpId, "userHandle": userHandle.base64URL, "userName": userName]
     if let rpName { item["rpName"] = rpName }
     if let userDisplayName { item["userDisplayName"] = userDisplayName }
+    if algorithm != PasskeyBytes.es256 { item["algorithm"] = algorithm }
     if let spaceId {
       item["spaceId"] = spaceId
       if let spaceName { item["spaceName"] = spaceName }

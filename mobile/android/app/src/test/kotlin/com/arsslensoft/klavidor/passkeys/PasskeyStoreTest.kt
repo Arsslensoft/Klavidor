@@ -92,6 +92,17 @@ class PasskeyStoreTest {
     }
 
     @Test
+    fun keepsAPasskeysAlgorithmBeforeAndAfterBiometrics() {
+        val mlDsa = InboxRecord.parse(JSONObject(fixture("passkeys/algorithm.json").readText()).getString("record"))
+        store.setInboxKey("main", point)
+        store.save("main", mlDsa)
+
+        assertEquals(mlDsa.toJson(), openInbox(store.readInbox("main").single().second))
+        assertEquals(-50, store.created().single().algorithm)
+        assertEquals(-50, store.openCreated("main").single().algorithm)
+    }
+
+    @Test
     fun savesNothingWhilePasskeysAreOff() {
         try {
             store.save("main", record)

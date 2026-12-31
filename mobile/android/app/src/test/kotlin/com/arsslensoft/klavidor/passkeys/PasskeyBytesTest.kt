@@ -110,6 +110,21 @@ class PasskeyBytesTest {
     }
 
     @Test
+    fun keepsAnMlDsaRecordsAlgorithmByteForByte() {
+        val json = JSONObject(fixture("passkeys/algorithm.json").readText()).getString("record")
+        val record = InboxRecord.parse(json)
+        assertEquals(-50, record.algorithm)
+        assertEquals(json, record.toJson())
+    }
+
+    @Test
+    fun aRecordWithoutAnAlgorithmIsEs256AndIsWrittenWithoutOne() {
+        val record = InboxRecord.parse(fixture.getJSONObject("inbox").getJSONObject("record").toString())
+        assertEquals(PasskeyBytes.ES256, record.algorithm)
+        assertFalse(record.toJson().contains("algorithm"))
+    }
+
+    @Test
     fun sealsAFreshFileTheInboxKeyOpens() {
         val inbox = fixture.getJSONObject("inbox")
         val inboxKey = inbox.getJSONObject("key")

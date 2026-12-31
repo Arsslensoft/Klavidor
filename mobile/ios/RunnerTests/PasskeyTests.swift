@@ -230,6 +230,37 @@ final class PasskeyTests: XCTestCase {
     XCTAssertEqual(try PasskeyRecord(json: record.json()), record)
   }
 
+  private static let algorithmURL = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("../../test/fixtures/passkeys/algorithm.json")
+    .standardizedFileURL
+
+  private func mlDsaRecordJSON() throws -> String {
+    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.algorithmURL)) as? [String: Any])
+    return try XCTUnwrap(root["record"] as? String)
+  }
+
+  func testKeepsAnMLDSARecordsAlgorithmByteForByte() throws {
+    let json = try mlDsaRecordJSON()
+    let record = try PasskeyRecord(json: Data(json.utf8))
+
+    XCTAssertEqual(record.algorithm, -50)
+    XCTAssertEqual(String(decoding: record.json(), as: UTF8.self), json)
+    let passkey = try AutofillPasskey(record: record)
+    XCTAssertEqual(passkey.algorithm, -50)
+    // The index keeps it, without the key
+    XCTAssertEqual(passkey.withoutKey.algorithm, -50)
+    XCTAssertEqual(try AutofillPasskey(item: passkey.indexItem, withKey: false), passkey.withoutKey)
+  }
+
+  func testARecordWithoutAnAlgorithmIsES256AndIsWrittenWithoutOne() throws {
+    let record = try PasskeyRecord(item: try XCTUnwrap(try part("inbox")["record"] as? [String: Any]))
+
+    XCTAssertEqual(record.algorithm, -7)
+    XCTAssertFalse(String(decoding: record.json(), as: UTF8.self).contains("algorithm"))
+    XCTAssertNil(try AutofillPasskey(record: record).indexItem["algorithm"])
+  }
+
   func testSealsAFreshFileEachTimeThatOpensOnlyWithTheInboxKey() throws {
     let inboxKey = P256.KeyAgreement.PrivateKey()
     let record = PasskeyRecord(credentialId: "AAE", rpId: "example.com", userHandle: "dQ", userName: "alice", privateKey: "AA==", createdAt: 1)
