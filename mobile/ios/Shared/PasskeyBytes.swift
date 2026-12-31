@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// The bytes a passkey provider hands a site (WebAuthn Level 3, CTAP 2.1),
-/// built as lib/features/passkeys/passkey_bytes.dart builds them and pinned
+/// built as Klavidor-core's features/passkeys/passkey_bytes.dart builds them and pinned
 /// by the fixtures in mobile/test/fixtures/passkeys:
 ///
 /// - registration: authenticator data with the flags user present, user

@@ -5,7 +5,7 @@ import java.security.MessageDigest
 
 /**
  * The bytes a passkey provider hands a site (WebAuthn Level 3, CTAP 2.1), built as
- * lib/features/passkeys/passkey_bytes.dart builds them and pinned by test/fixtures/passkeys:
+ * Klavidor-core's features/passkeys/passkey_bytes.dart builds them and pinned by test/fixtures/passkeys:
  *
  * - registration: authenticator data with the flags user present, user verified, backup
  *   eligible, backup state and attested credential data (0x5D), a signature counter of 0,

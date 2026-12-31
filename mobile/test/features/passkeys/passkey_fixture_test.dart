@@ -6,8 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/passkeys/passkey_bytes.dart';
 import 'package:kemlock/features/passkeys/passkey_inbox.dart';
+import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
 
 /// The passkey fixtures, which are never regenerated (see the README beside
 /// them): the iOS and Android providers build these same bytes.
@@ -38,7 +38,7 @@ void main() {
     final credentialId = unb64url(credential['credentialId']! as String);
 
     expect(coseEs256Key(point), _bytes(registration, 'coseKey'));
-    final authData = registrationAuthData(rpId: credential['rpId']! as String, credentialId: credentialId, point: point);
+    final authData = registrationAuthData(rpId: credential['rpId']! as String, credentialId: credentialId, coseKey: coseEs256Key(point));
     expect(authData, _bytes(registration, 'authData'));
     expect(attestationObject(authData), _bytes(registration, 'attestationObject'));
   });
