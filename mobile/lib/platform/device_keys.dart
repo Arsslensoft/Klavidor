@@ -40,13 +40,16 @@ enum DeviceKeyUse { signing, wrapping }
 
 /// A key the phone's hardware made: its public point when it has one, and where it lives.
 class DeviceKeyInfo {
-  const DeviceKeyInfo({required this.protection, this.point});
+  const DeviceKeyInfo({required this.protection, this.point, this.madeAt});
 
   /// One of [DeviceKeyProtection].
   final String protection;
 
   /// The public point, 65 bytes (0x04, x, y), of a signing key; null for a wrapping key.
   final Uint8List? point;
+
+  /// When a `trust3.` key was made; null for every other key, or when the phone doesn't say.
+  final DateTime? madeAt;
 }
 
 /// The phone's side of the device keys the Klavidor Server session uses: a Secure Enclave P-256 key on
@@ -168,7 +171,12 @@ class ChannelDeviceKeys implements DeviceKeys {
     final protection = answer['protection'];
     if (protection is! String) return null;
     final point = answer['point'];
-    return DeviceKeyInfo(protection: protection, point: point is Uint8List && point.isNotEmpty ? point : null);
+    final madeAt = answer['madeAt'];
+    return DeviceKeyInfo(
+      protection: protection,
+      point: point is Uint8List && point.isNotEmpty ? point : null,
+      madeAt: madeAt is int ? DateTime.fromMillisecondsSinceEpoch(madeAt) : null,
+    );
   }
 
   Future<T?> _call<T>(String method, Map<String, Object?> arguments) async {
@@ -326,6 +334,9 @@ class DeviceKeysWrapper implements KmKeyWrapper {
 
   @override
   Future<bool> usable(String tag) => _keys.usable(tag);
+
+  @override
+  Future<DateTime?> madeAt(String tag) async => (await _keys.info(tag))?.madeAt;
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {

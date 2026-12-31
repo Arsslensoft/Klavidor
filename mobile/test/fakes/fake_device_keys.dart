@@ -23,6 +23,11 @@ class FakeDeviceKeys implements DeviceKeys {
   /// The wrapping keys, by tag.
   final Map<String, Uint8List> wrapping = {};
 
+  /// The phone's time, which a wrapping key is dated with.
+  DateTime now = DateTime.now();
+
+  final Map<String, DateTime> _dates = {};
+
   /// Tags whose key the phone still names but no longer opens with, as after its screen lock was removed.
   final Set<String> dead = {};
 
@@ -57,6 +62,7 @@ class FakeDeviceKeys implements DeviceKeys {
       return DeviceKeyInfo(protection: protection, point: pair.point);
     }
     wrapping[tag] = randomBytes(32);
+    _dates[tag] = now;
     return DeviceKeyInfo(protection: protection);
   }
 
@@ -65,7 +71,7 @@ class FakeDeviceKeys implements DeviceKeys {
     _maybeFail();
     final pair = signing[tag];
     if (pair != null) return DeviceKeyInfo(protection: protection, point: pair.point);
-    return wrapping.containsKey(tag) ? DeviceKeyInfo(protection: protection) : null;
+    return wrapping.containsKey(tag) ? DeviceKeyInfo(protection: protection, madeAt: _dates[tag]) : null;
   }
 
   @override

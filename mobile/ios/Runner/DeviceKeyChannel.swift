@@ -190,6 +190,15 @@ enum DeviceKeychain {
     return secret
   }
 
+  /// When the `trust3.` key under [tag] was made, as the Keychain dates its secret; nil when it has none.
+  static func madeAt(_ tag: String) -> Date? {
+    var query = localQuery(tag)
+    query[kSecReturnAttributes as String] = true
+    var item: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let attributes = item as? [String: Any] else { return nil }
+    return attributes[kSecAttrCreationDate as String] as? Date
+  }
+
   private static func makeLocalSecret(_ tag: String) throws {
     let attributes = localAttributes(tag, secret: try randomBytes(32))
     let status = SecItemAdd(attributes as CFDictionary, nil)
@@ -302,7 +311,11 @@ enum DeviceKeychain {
   static func wrap(_ tag: String, key: Data) throws -> Data {
     if isUnknownTrust(tag) { throw DeviceKeyError.failed("This version doesn't know that key") }
     guard let pub = SecKeyCopyPublicKey(try privateKey(tag)) else { throw DeviceKeyError.failed("The key has no public half") }
-    if isTrust3(tag) { return try wrapTrust3(key, to: pub, local: try localSecret(tag), tag: tag) }
+    if isTrust3(tag) {
+      var local = try localSecret(tag)
+      defer { local.resetBytes(in: 0..<local.count) }
+      return try wrapTrust3(key, to: pub, local: local, tag: tag)
+    }
     return try wrap(key, to: pub)
   }
 
@@ -311,6 +324,7 @@ enum DeviceKeychain {
   static func unwrap(_ tag: String, wrapped: Data, reason: String? = nil) throws -> Data {
     if isUnknownTrust(tag) { throw DeviceKeyError.failed("This version doesn't know that key") }
     var local: Data?
+    defer { local?.resetBytes(in: 0..<32) }
     if isTrust3(tag) { local = try localSecret(tag) }
     var context: LAContext?
     if asksForAuth(tag) {
@@ -330,14 +344,17 @@ enum DeviceKeychain {
   }
 
   private static func trust3Key(inner: Data, local: Data, tag: String) -> SymmetricKey {
-    HKDF<SHA256>.deriveKey(
-      inputKeyMaterial: SymmetricKey(data: inner + local), info: Data((trust3Info + tag).utf8), outputByteCount: 32)
+    var material = inner + local
+    defer { material.resetBytes(in: 0..<material.count) }
+    return HKDF<SHA256>.deriveKey(
+      inputKeyMaterial: SymmetricKey(data: material), info: Data((trust3Info + tag).utf8), outputByteCount: 32)
   }
 
   /// [key], the trusted-device key, sealed under a key from a fresh `inner` and [local], with `inner` wrapped by ECIES
   /// to [publicKey] before it.
   static func wrapTrust3(_ key: Data, to publicKey: SecKey, local: Data, tag: String) throws -> Data {
-    let inner = try randomBytes(32)
+    var inner = try randomBytes(32)
+    defer { inner.resetBytes(in: 0..<inner.count) }
     let header = trust3Header(tag)
     let sealed = try AES.GCM.seal(
       key, using: trust3Key(inner: inner, local: local, tag: tag), authenticating: header + Data(tag.utf8))
@@ -356,7 +373,8 @@ enum DeviceKeychain {
     guard wrapped.count == trust3Length, wrapped.prefix(header.count) == header else {
       throw DeviceKeyError.failed("The wrapped key isn't of this key")
     }
-    let inner = try unwrap(Data(wrapped.dropFirst(header.count).prefix(eciesLength)), with: privateKey)
+    var inner = try unwrap(Data(wrapped.dropFirst(header.count).prefix(eciesLength)), with: privateKey)
+    defer { inner.resetBytes(in: 0..<inner.count) }
     do {
       let box = try AES.GCM.SealedBox(combined: Data(wrapped.dropFirst(header.count + eciesLength)))
       return try AES.GCM.open(box, using: trust3Key(inner: inner, local: local, tag: tag), authenticating: header + Data(tag.utf8))
@@ -489,7 +507,13 @@ final class DeviceKeyChannel {
       answer {
         do {
           let key = try DeviceKeychain.wholeKey(tag)
-          return ["protection": "secure-enclave", "point": FlutterStandardTypedData(bytes: try DeviceKeychain.publicPoint(of: key))] as [String: Any]
+          var info: [String: Any] = [
+            "protection": "secure-enclave", "point": FlutterStandardTypedData(bytes: try DeviceKeychain.publicPoint(of: key)),
+          ]
+          if DeviceKeychain.isTrust3(tag), let made = DeviceKeychain.madeAt(tag) {
+            info["madeAt"] = Int64(made.timeIntervalSince1970 * 1000)
+          }
+          return info
         } catch DeviceKeyError.missing {
           return nil
         }
