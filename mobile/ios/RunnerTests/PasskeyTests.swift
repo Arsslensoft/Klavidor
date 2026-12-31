@@ -823,7 +823,7 @@ final class PasskeyTests: XCTestCase {
     return (root, levels)
   }
 
-  private func algorithm(of level: [String: Any]) throws -> PasskeyAlgorithm {
+  private func kind(of level: [String: Any]) throws -> PasskeyAlgorithm {
     try XCTUnwrap(PasskeyAlgorithm(rawValue: try XCTUnwrap(level["cose"] as? Int)))
   }
 
@@ -851,7 +851,7 @@ final class PasskeyTests: XCTestCase {
     let (root, levels) = try mlDsa()
     let rpId = try XCTUnwrap(root["rpId"] as? String)
     for level in levels {
-      let algorithm = try algorithm(of: level)
+      let algorithm = try kind(of: level)
       let key = try PasskeyKey(algorithm, seed: try bytes(level, "seed"))
       XCTAssertEqual(key.toPkcs8(), try bytes(level, "pkcs8"))
       XCTAssertEqual(key.coseKey(), try bytes(level, "coseKey"))
@@ -872,7 +872,7 @@ final class PasskeyTests: XCTestCase {
     let signed = try bytes(root, "signedBytes")
     let clientDataHash = Data(SHA256.hash(data: Data(try XCTUnwrap(root["clientDataJSON"] as? String).utf8)))
     for level in levels {
-      let algorithm = try algorithm(of: level)
+      let algorithm = try kind(of: level)
       let pkcs8 = try bytes(level, "pkcs8")
       let key = try PasskeyKey.read(pkcs8, cose: algorithm.rawValue)
       XCTAssertEqual(try key.sign(signed, randomness: Data(count: 32)), try bytes(level, "signature"))
@@ -893,7 +893,7 @@ final class PasskeyTests: XCTestCase {
   func testReadsOnlyTheSeedFormOfTheRecordsOwnLevel() throws {
     let es256 = try bytes(try part("credential"), "privateKey")
     for level in try mlDsa().levels {
-      let cose = try algorithm(of: level).rawValue
+      let cose = try kind(of: level).rawValue
       let pkcs8 = try bytes(level, "pkcs8")
       XCTAssertEqual(pkcs8.count, 54)
       XCTAssertThrowsError(try PasskeyKey.read(try bytes(level, "pkcs8SeedAndExpanded"), cose: cose))
