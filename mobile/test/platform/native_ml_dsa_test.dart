@@ -56,7 +56,9 @@ void main() {
   for (final level in MlDsaLevel.values) {
     group('ML-DSA-${level.parameterSet}', () {
       test("gives NIST's known public keys", () {
-        for (final v in _objects(_acvp(level)['keyGen'])) {
+        final cases = _objects(_acvp(level)['keyGen']);
+        expect(cases, hasLength(3));
+        for (final v in cases) {
           expect(native.publicKeyFromSeed(level, _hex(v, 'seed')), _hex(v, 'pk'), reason: 'tcId ${v['tcId']}');
         }
       });

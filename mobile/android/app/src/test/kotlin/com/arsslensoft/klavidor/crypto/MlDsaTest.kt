@@ -33,7 +33,9 @@ class MlDsaTest {
     @Test
     fun givesNistsKnownPublicKeys() {
         for (level in MlDsa.Level.entries) {
-            for (v in acvp(level, "").objects("keyGen")) {
+            val cases = acvp(level, "").objects("keyGen")
+            assertEquals(3, cases.size)
+            for (v in cases) {
                 assertArrayEquals("$level ${v.getInt("tcId")}", v.bytes("pk"), MlDsa.publicKeyFromSeed(level, v.bytes("seed")))
             }
         }

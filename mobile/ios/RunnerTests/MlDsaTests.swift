@@ -33,7 +33,9 @@ final class MlDsaTests: XCTestCase {
 
   func testGivesNistsKnownPublicKeys() throws {
     for level in MlDsa.Level.allCases {
-      for v in try list(acvp(level), "keyGen") {
+      let cases = try list(acvp(level), "keyGen")
+      XCTAssertEqual(cases.count, 3)
+      for v in cases {
         XCTAssertEqual(try MlDsa.publicKeyFromSeed(level, seed: hex(v, "seed")), try hex(v, "pk"), "\(level) \(v["tcId"] ?? "")")
       }
     }
