@@ -15,12 +15,14 @@ struct PasskeyRecord: Equatable {
   let userDisplayName: String?
   /// PKCS#8 DER, base64.
   let privateKey: String
+  /// The key's COSE algorithm. A record without the member is ES256, and an ES256 record is written without it.
+  let algorithm: Int
   /// Epoch ms the passkey was made.
   let createdAt: Int64
 
   init(
     credentialId: String, rpId: String, rpName: String? = nil, userHandle: String, userName: String, userDisplayName: String? = nil,
-    privateKey: String, createdAt: Int64
+    privateKey: String, algorithm: Int = PasskeyBytes.es256, createdAt: Int64
   ) {
     self.credentialId = credentialId
     self.rpId = rpId
@@ -29,6 +31,7 @@ struct PasskeyRecord: Equatable {
     self.userName = userName
     self.userDisplayName = userDisplayName
     self.privateKey = privateKey
+    self.algorithm = algorithm
     self.createdAt = createdAt
   }
 
@@ -45,6 +48,7 @@ struct PasskeyRecord: Equatable {
     userName = item["userName"] as? String ?? ""
     userDisplayName = optional("userDisplayName")
     privateKey = try text("privateKey")
+    algorithm = (item["algorithm"] as? NSNumber)?.intValue ?? PasskeyBytes.es256
     createdAt = (item["createdAt"] as? NSNumber)?.int64Value ?? 0
   }
 
@@ -59,7 +63,9 @@ struct PasskeyRecord: Equatable {
     if let rpName { pairs.append(("rpName", .string(rpName))) }
     pairs += [("userHandle", .string(userHandle)), ("userName", .string(userName))]
     if let userDisplayName { pairs.append(("userDisplayName", .string(userDisplayName))) }
-    pairs += [("privateKey", .string(privateKey)), ("createdAt", .integer(createdAt))]
+    pairs.append(("privateKey", .string(privateKey)))
+    if algorithm != PasskeyBytes.es256 { pairs.append(("algorithm", .integer(Int64(algorithm)))) }
+    pairs.append(("createdAt", .integer(createdAt)))
     return JSONValue.object(pairs)
   }
 }

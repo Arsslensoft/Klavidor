@@ -140,6 +140,14 @@ class CopyFormatTest {
     }
 
     @Test
+    fun readsEachPasskeysAlgorithmAndTakesNoneForEs256() {
+        val json = """{"v":1,"vault":"main","accounts":[],"passkeys":[
+            {"credentialId":"AA","rpId":"github.com","userHandle":"dQ","userName":"me"},
+            {"credentialId":"AQ","rpId":"github.com","userHandle":"dQ","userName":"me","algorithm":-50}]}"""
+        assertEquals(listOf(-7, -50), CopyFormat.parsePasskeys(json).map { it.algorithm })
+    }
+
+    @Test
     fun keepsWhatAVaultTakes() {
         val takes = VaultTakes(passkeys = true, logins = false, suggest = true)
         assertEquals(takes, VaultTakes.parse(takes.toJson()))

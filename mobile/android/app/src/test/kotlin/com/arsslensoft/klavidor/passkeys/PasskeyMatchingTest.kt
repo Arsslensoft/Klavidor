@@ -3,7 +3,9 @@ package com.arsslensoft.klavidor.passkeys
 import com.arsslensoft.klavidor.autofill.CopyFormat
 import com.arsslensoft.klavidor.autofill.PasskeyEntry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PasskeyMatchingTest {
@@ -48,6 +50,35 @@ class PasskeyMatchingTest {
         assertEquals(emptyList<String>(), matching("github.com", id(4)))
         // Padding or not, the id is the same
         assertEquals(listOf("alice-work"), matching("github.com", id(2) + "=="))
+    }
+
+    @Test
+    fun offersNoPasskeyOfAKindKlavidorDoesntKnow() {
+        fun of(credentialId: String, userName: String, algorithm: Int) =
+            PasskeyEntry("main", credentialId, "github.com", null, "dQ", userName, null, algorithm = algorithm)
+        // The unknown one doesn't hide a known one of the same credential either
+        val kinds = listOf(of("AQ", "newer", -999), of("Ag", "es256", -7), of("Aw", "mldsa", -50), of("AQ", "same", -48))
+        assertEquals(listOf("es256", "mldsa", "same"), PasskeyMatching.matching("github.com", emptyList(), kinds) { true }.map { it.userName })
+    }
+
+    private fun ofEachKind() = listOf(-7 to "AQ", -48 to "Ag", -49 to "Aw", -50 to "BA")
+        .map { (algorithm, credentialId) -> PasskeyEntry("main", credentialId, "github.com", null, "dQ", "$algorithm", null, algorithm = algorithm) }
+
+    @Test
+    fun offersMlDsaPasskeysOnlyWhereTheLibraryLoaded() {
+        fun offered(available: Boolean) = PasskeyMatching.matching("github.com", emptyList(), ofEachKind()) { available }.map { it.userName }
+        assertEquals(listOf("-7", "-48", "-49", "-50"), offered(true))
+        assertEquals(listOf("-7"), offered(false))
+    }
+
+    @Test
+    fun neverAsksForTheLibraryForAnEs256Passkey() {
+        val es256 = ofEachKind().take(1)
+        val found = PasskeyMatching.matching("github.com", emptyList(), es256) { throw AssertionError("ES256 asked for the library") }
+        assertEquals(listOf("-7"), found.map { it.userName })
+        assertTrue(canSignPasskey(-7) { throw AssertionError("ES256 asked for the library") })
+        assertFalse(canSignPasskey(-999) { true })
+        assertFalse(canSignPasskey(-50) { false })
     }
 
     @Test

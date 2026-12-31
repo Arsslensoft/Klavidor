@@ -344,6 +344,9 @@ class AutofillLogin {
 /// name as [spaceName] (`spaceName`, which the provider shows beside the site so it is told apart from the person's own); the
 /// ones the member may not use are left out by the caller (`HiddenPasswords.canUsePasskey`), so the provider never sees them. An
 /// older provider ignores both keys. A copy of a passkey is never written to carry a sign count: it stays 0.
+///
+/// `algorithm` is the key's COSE algorithm, in the copy and the index alike, since the provider needs it before it opens anything:
+/// it offers only the kinds it can sign with. An ES256 passkey has none.
 Map<String, Object?> autofillPasskey(Passkey passkey, {required bool withKey, String? spaceName}) => {
   'credentialId': passkey.credentialId,
   'rpId': passkey.rpId,
@@ -351,6 +354,7 @@ Map<String, Object?> autofillPasskey(Passkey passkey, {required bool withKey, St
   'userHandle': passkey.userHandle,
   'userName': passkey.userName,
   'userDisplayName': ?passkey.userDisplayName,
+  if (passkey.algorithm != coseEs256) 'algorithm': passkey.algorithm,
   if (passkey.spaceId case final space? when space.isNotEmpty) ...{'spaceId': space, 'spaceName': ?spaceName},
   if (withKey) 'privateKey': passkey.privateKey,
 };

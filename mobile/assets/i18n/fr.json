@@ -964,6 +964,8 @@
   "passkeys.displayName": "Affiché comme",
   "passkeys.created": "Créée le",
   "passkeys.keyHidden": "La clé privée reste dans le coffre et n’est jamais affichée. La connexion s’en sert sans la révéler.",
+  "passkeys.unsupported": "Mettez à jour Klavidor sur cet appareil pour utiliser cette clé d’accès.",
+  "passkeys.unusableHere": "Ce téléphone ne peut pas utiliser cette clé d’accès. Utilisez-la sur un autre appareil.",
   "passkeys.label": "Libellé",
   "passkeys.note": "Note",
   "passkeys.save": "Enregistrer",

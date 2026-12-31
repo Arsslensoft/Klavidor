@@ -47,7 +47,16 @@ class CreationOptions(
     /** The site asks whether the passkey is discoverable. */
     val credProps: Boolean,
 ) {
-    val acceptsEs256: Boolean get() = algorithms.isEmpty() || PasskeyBytes.ES256 in algorithms
+    /**
+     * The kind of passkey to make: Klavidor's own order, whatever the site's, with ML-DSA only when
+     * [mlDsa] allows it. An empty list is WebAuthn's defaults, ES256 among them. Null when the site
+     * takes none Klavidor makes.
+     */
+    fun choose(mlDsa: Boolean): PasskeyAlgorithm? = if (algorithms.isEmpty()) {
+        PasskeyAlgorithm.ES256
+    } else {
+        PasskeyAlgorithm.entries.firstOrNull { (mlDsa || it == PasskeyAlgorithm.ES256) && it.cose in algorithms }
+    }
 
     companion object {
         fun parse(json: String): CreationOptions {

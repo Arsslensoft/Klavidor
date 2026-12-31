@@ -36,12 +36,13 @@ class _FlakyStore extends VaultStore {
       failSaves ? Future.error(Exception('disk full')) : super.savePasskeys(passkeys, session);
 }
 
-InboxRecord _record(String credentialId, {String rpId = 'github.com'}) => InboxRecord(
+InboxRecord _record(String credentialId, {String rpId = 'github.com', int algorithm = -7}) => InboxRecord(
   credentialId: credentialId,
   rpId: rpId,
   userHandle: 'dXNlcg',
   userName: 'octocat@example.com',
   privateKey: b64(newP256KeyPair().toPkcs8()),
+  algorithm: algorithm,
   createdAt: 1763200000000,
 );
 
@@ -116,6 +117,18 @@ void main() {
     final calls = autofill.calls;
     expect(calls.lastIndexWhere((call) => call.startsWith('write')), lessThan(calls.indexWhere((call) => call.startsWith('clearInbox'))));
     expect(container.read(toastsProvider)?.message, t('passkeys.inbox.added', {'count': 2}));
+  });
+
+  testWidgets('a drained passkey is saved with its algorithm, and the copy names it', (tester) async {
+    final inbox = await open(tester);
+    // The key isn't read on the way in: only what the record says of it is under test
+    await putInbox(tester, inbox, 'a.json', _record('cred-a', algorithm: -50));
+
+    await resume(tester);
+
+    expect(passkeys().single.algorithm, -50);
+    final copied = (autofill.copies[vaultId()]!['passkeys']! as List).single as Map;
+    expect(copied['algorithm'], -50);
   });
 
   testWidgets('a vault opened again drains its inbox at unlock', (tester) async {

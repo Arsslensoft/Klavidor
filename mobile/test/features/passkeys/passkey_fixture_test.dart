@@ -6,8 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/passkeys/passkey_bytes.dart';
 import 'package:kemlock/features/passkeys/passkey_inbox.dart';
+import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
 
 /// The passkey fixtures, which are never regenerated (see the README beside
 /// them): the iOS and Android providers build these same bytes.
@@ -38,7 +38,7 @@ void main() {
     final credentialId = unb64url(credential['credentialId']! as String);
 
     expect(coseEs256Key(point), _bytes(registration, 'coseKey'));
-    final authData = registrationAuthData(rpId: credential['rpId']! as String, credentialId: credentialId, point: point);
+    final authData = registrationAuthData(rpId: credential['rpId']! as String, credentialId: credentialId, coseKey: coseEs256Key(point));
     expect(authData, _bytes(registration, 'authData'));
     expect(attestationObject(authData), _bytes(registration, 'attestationObject'));
   });
@@ -57,6 +57,24 @@ void main() {
     final key = await P256KeyPair.fromPkcs8(_bytes(credential, 'privateKey'));
     expect(es256Verify(point, signed, es256Sign(key, signed)), isTrue);
     expect(es256Verify(point, Uint8List.fromList([...signed, 0]), _bytes(assertion, 'signature')), isFalse);
+  });
+
+  test('an ML-DSA record keeps its algorithm, byte for byte', () {
+    final fixture = jsonDecode(File('test/fixtures/passkeys/algorithm.json').readAsStringSync()) as Map<String, Object?>;
+    final json = fixture['record']! as String;
+    final record = InboxRecord.fromJson(jsonDecode(json) as Map<String, Object?>);
+
+    expect(record.algorithm, -50);
+    expect(jsonEncode(record.toJson()), json);
+    expect(record.toPasskey('p1').algorithm, -50);
+  });
+
+  test('a record without an algorithm is ES256, and is written without one', () {
+    final record = InboxRecord.fromJson(_part('inbox')['record']! as Map<String, Object?>);
+
+    expect(record.algorithm, -7);
+    expect(record.toJson(), isNot(contains('algorithm')));
+    expect(record.toPasskey('p1').algorithm, -7);
   });
 
   test('seals the inbox record to the same file, and opens it', () async {

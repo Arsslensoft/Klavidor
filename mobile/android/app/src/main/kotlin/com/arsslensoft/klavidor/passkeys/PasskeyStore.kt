@@ -178,7 +178,7 @@ class PasskeyStore(
             val r = InboxRecord.parse(String(open(sealed), Charsets.UTF_8))
             // Written again when an earlier version sealed it, unless the app has taken it in meanwhile
             if (AutofillEnvelope.isOld(sealed) && File(createdDir(vault), name).exists()) runCatching { writeCreated(vault, name, r) }
-            PasskeyEntry(vault, r.credentialId, r.rpId, r.rpName, r.userHandle, r.userName, r.userDisplayName, r.privateKey)
+            PasskeyEntry(vault, r.credentialId, r.rpId, r.rpName, r.userHandle, r.userName, r.userDisplayName, r.privateKey, algorithm = r.algorithm)
         } catch (e: KeyInvalidatedException) {
             throw e
         } catch (_: Exception) {
@@ -216,6 +216,7 @@ class PasskeyStore(
         "userHandle" to record.userHandle,
         "userName" to record.userName,
         "userDisplayName" to record.userDisplayName,
+        "algorithm" to record.algorithm.takeIf { it != PasskeyBytes.ES256 },
     )
 
     private fun entry(vault: String, o: JSONObject?): PasskeyEntry? {
@@ -229,6 +230,7 @@ class PasskeyStore(
             userHandle = optional("userHandle") ?: return null,
             userName = optional("userName").orEmpty(),
             userDisplayName = optional("userDisplayName"),
+            algorithm = o.optInt("algorithm", PasskeyBytes.ES256),
         )
     }
 

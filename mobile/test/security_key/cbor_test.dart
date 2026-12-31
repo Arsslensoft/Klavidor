@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/passkeys/passkey_bytes.dart';
 import 'package:kemlock/security_key/cbor.dart';
+import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
 
 Uint8List _hex(String hex) {
   final clean = hex.replaceAll(' ', '');
@@ -148,7 +148,7 @@ void main() {
     expect(cborDecode(cose), {1: 2, 3: -7, -1: 1, -2: pair.x, -3: pair.y});
     expect(cborEncode({-3: pair.y, -2: pair.x, -1: 1, 3: -7, 1: 2}), cose, reason: 'the two writers agree on the canonical form');
 
-    final authData = registrationAuthData(rpId: 'example.org', credentialId: Uint8List.fromList(List.filled(16, 7)), point: pair.point);
+    final authData = registrationAuthData(rpId: 'example.org', credentialId: Uint8List.fromList(List.filled(16, 7)), coseKey: cose);
     final attestation = attestationObject(authData);
     expect(cborDecode(attestation), {'fmt': 'none', 'attStmt': <Object, Object?>{}, 'authData': authData});
     expect(cborEncode({'authData': authData, 'fmt': 'none', 'attStmt': <Object, Object?>{}}), attestation);

@@ -51,4 +51,26 @@ void main() {
     expect(copy['passkeys'], [autofillPasskey(own, withKey: true)]);
     expect((copy['passkeys']! as List<Object?>).single, isNot(contains('spaceId')));
   });
+
+  test('the copy and the index name a passkey’s algorithm when it isn’t ES256, since the phone needs it before it opens anything', () {
+    const mlDsa = Passkey(
+      id: 'p3',
+      credentialId: 'cred-p3',
+      rpId: 'github.com',
+      userHandle: 'dXNlcg',
+      userName: 'octocat',
+      privateKey: 'KEY-p3',
+      algorithm: -50,
+      addedAt: 0,
+    );
+
+    for (final written in [
+      autofillCopy('main', const [], passkeys: [own, mlDsa]),
+      autofillIndex('main', const [], passkeys: [own, mlDsa]),
+    ]) {
+      final passkeys = (written['passkeys']! as List<Object?>).cast<Map<String, Object?>>();
+      expect(passkeys.first, isNot(contains('algorithm')));
+      expect(passkeys.last['algorithm'], -50);
+    }
+  });
 }
