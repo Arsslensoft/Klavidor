@@ -154,6 +154,12 @@ class KmSetupFlow {
   /// The password alone went through, with no Secret Key.
   var _passwordAlone = false;
 
+  /// The server was restored from a backup, by the person's word ([VaultKmSecretKeyStore.restored]).
+  var _restored = false;
+
+  /// The password went through without the newest Secret Key this phone holds: with the older one, or with none.
+  var _olderKey = false;
+
   /// The pinned Secret Key version of the address: above 0, the password alone is never sent.
   var _pinnedSecretKey = 0;
 
@@ -207,7 +213,8 @@ class KmSetupFlow {
     if (keys != null && accountId != null && servers.any((listed) => Uri.tryParse(listed.url)?.origin == url.origin)) {
       await keys.carry(url, userId: accountId, email: _email, listed: servers);
     }
-    final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url) ?? VaultKmSecretKeyStore.listedIdentityKey(servers, url);
+    final pinnedIdentity = keys == null ? null : await keys.identityKey(url, servers);
+    _restored = keys != null && await keys.restored(url, _email);
     final id = keys == null ? null : accountId ?? await keys.accountIdFor(url, _email);
     final held = keys == null || id == null ? null : await keys.held(url, id);
     _held = held;
@@ -247,6 +254,25 @@ class KmSetupFlow {
     return signIn.ways(_email);
   }
 
+  /// The person said the server was restored from a backup: what this phone requires of the account's sign-ins there is
+  /// dropped ([VaultKmSecretKeyStore.forgetServerProof]), and the attempt starts over.
+  Future<void> serverRestored() async {
+    final keys = secretKeys;
+    final url = _server;
+    if (keys == null || url == null) return;
+    await keys.forgetServerProof(url, _email, listed: _servers);
+    await connect(url.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
+  }
+
+  /// The person said the server was set up again: its identity key is forgotten, and the attempt starts over.
+  Future<void> serverSetUpAgain() async {
+    final keys = secretKeys;
+    final url = _server;
+    if (keys == null || url == null) return;
+    await keys.forgetServerIdentity(url);
+    await connect(url.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
+  }
+
   /// Whether this phone keeps a Secret Key for the address, so the sheet asks for one only when the person has another.
   bool get holdsSecretKey => _held?.v1 != null || _held?.v2 != null;
 
@@ -260,6 +286,7 @@ class KmSetupFlow {
       await connect(server.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
     }
     _passwordAlone = false;
+    _olderKey = false;
     if (secretKey != null) {
       _dropEntry();
       _entry = secretKey;
@@ -276,31 +303,39 @@ class KmSetupFlow {
 
     // Null stands for what the sign-in was built with: the kept key, or none
     final pending = _pending.reversed.where((key) => key != _held?.v2 && key != _replacing).toList();
-    final attempts = <KmSecretKeyV2?>[
-      ?_replacing,
-      if (holdsSecretKey) null,
-      ...pending,
-      if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) null,
+    final attempts = <({KmSecretKey? v1, KmSecretKeyV2? v2, bool alone})>[
+      if (_replacing case final replacing?) (v1: null, v2: replacing, alone: false),
+      if (holdsSecretKey) (v1: null, v2: null, alone: false),
+      for (final key in pending) (v1: null, v2: key, alone: false),
+      if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) (v1: null, v2: null, alone: false),
+      // A restored server may have the account as it was: with the older key this phone holds, or with none
+      if (_restored && holdsSecretKey) ...[
+        if (_held?.v2 != null && _held?.v1 != null) (v1: _held!.v1, v2: null, alone: false),
+        (v1: null, v2: null, alone: true),
+      ],
     ];
     // Keys the person never typed and this phone never kept: a refusal has to say that a Secret Key may be wanted
-    final unseen = !holdsSecretKey && !attempts.contains(null);
-    const wanted = KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true);
+    final unseen = !holdsSecretKey && !attempts.any((attempt) => attempt.v2 == null);
     // What the kept key was refused with, which is what is said when nothing else goes through either
     KmSignInError? keptRefused;
     for (var i = 0; ; i++) {
-      final key = attempts[i];
+      final (:v1, :v2, :alone) = attempts[i];
       final last = i == attempts.length - 1;
       try {
-        final step = await signIn.password(_email, password, secretKeyV2: key);
-        _passwordAlone = key == null && !holdsSecretKey;
+        final step = await signIn.password(_email, password, secretKey: v1, secretKeyV2: v2, withoutSecretKey: alone);
+        _passwordAlone = alone || (v1 == null && v2 == null && !holdsSecretKey);
+        _olderKey = alone || v1 != null;
         return step;
       } on KmSignInError catch (e) {
         if (e.issue != KmSignInIssue.wrongPassword) rethrow;
         if (e.usedHeldSecretKey) keptRefused = e;
-        if (last) throw unseen ? wanted : keptRefused ?? e;
+        if (last) {
+          if (!unseen) throw keptRefused ?? e;
+          throw KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true, offerServerRestored: e.offerServerRestored);
+        }
       } on KmError catch (e) {
         if (e.problem != KmProblem.auth) rethrow;
-        if (last) throw unseen ? wanted : keptRefused ?? e;
+        if (last) throw unseen ? const KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true) : keptRefused ?? e;
       }
     }
   }
@@ -504,9 +539,23 @@ class KmSetupFlow {
       v2: store ? key : null,
       keyVersion: store ? version : null,
     );
-    if (key != null) await keys.pinSecretKeyVersion(server, _email, 2);
-    // An account the password alone opens has none of the keys kept aside for it
-    if (key == null && _passwordAlone) await keys.forgetPending(server, _email);
+    if (key != null) {
+      await keys.pinSecretKeyVersion(server, _email, 2);
+      // The account has its newest key again: a sign-in no longer tries older ones
+      await keys.clearRestored(server, _email);
+    }
+    // An account the password alone opens has none of the keys kept aside for it. A restored one may get its own back
+    if (key == null && _passwordAlone && !_restored) await keys.forgetPending(server, _email);
+    // A restored account doesn't use the newer key: that one is set aside, not dropped, so that the account's own changes
+    // don't prove the password with it
+    if (key == null && _restored && _olderKey) {
+      final newer = await keys.loadSecretKeyV2(server, session.userId);
+      if (newer != null) {
+        await keys.savePending(server, _email, newer);
+        await keys.deleteSecretKeyV2(server, session.userId);
+        newer.wipeKey();
+      }
+    }
   }
 
   /// Ends a sign-in that opened the account and can't be kept: wipes its keys and ends the session on the server.
@@ -535,6 +584,8 @@ class KmSetupFlow {
     }
     _pending = const [];
     _passwordAlone = false;
+    _restored = false;
+    _olderKey = false;
     _pinnedSecretKey = 0;
     _signIn?.close();
     _signIn = null;

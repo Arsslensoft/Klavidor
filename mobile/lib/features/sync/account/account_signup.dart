@@ -288,6 +288,8 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           strength: await kmPasswordStrength(),
           inviteToken: token.isEmpty ? null : token,
           opaque: parts.opaque,
+          opaque2: parts.opaque2,
+          pinnedOpaque2ServerKey: await keys.identityKey(server, const []),
           argon2: parts.argon2,
         );
       } on KmRegisterError catch (e) {
