@@ -2873,14 +2873,12 @@ class VaultController extends Notifier<VaultState> {
     final saved = {for (final link in wrote.links.readable) link.key};
     final given = saved.difference({for (final link in earlier) link.key});
     final held = {for (final link in now.links.readable) link.key};
-    var entry =
-        now.withLinks([
-              for (final link in now.links)
-                if (!link.isReadable || !given.contains(link.key)) link,
-              for (final link in earlier)
-                if (!saved.contains(link.key) && !held.contains(link.key)) link,
-            ])
-            as VaultEntry<Object?>;
+    var entry = now.withLinks([
+      for (final link in now.links)
+        if (!link.isReadable || !given.contains(link.key)) link,
+      for (final link in earlier)
+        if (!saved.contains(link.key) && !held.contains(link.key)) link,
+    ]) as VaultEntry<Object?>;
     switch ((entry, wrote)) {
       case (final Login login, final Login written) when login.accountId == written.accountId:
         final id = before is Login ? before.accountId : null;
