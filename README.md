@@ -374,6 +374,7 @@ Where Flutter isn't installed, `mobile/tool/docker/flutter.sh 'flutter analyze &
 
 ## Bundled data and assets
 
+- **ML-DSA.** `mobile/native/mldsa/upstream` holds the sources of [mldsa-native](https://github.com/pq-code-package/mldsa-native) 2.1.0, byte for byte, under Apache-2.0, ISC or MIT; `mobile/native/mldsa/SOURCE` names the commit and each file's hash. The app signs `sig1` and `sig2` with them.
 - **Text recognition.** Recovery codes are read off pictures on the phone: on Android by Google ML Kit, whose Latin model is in the app, and on iOS by Apple's Vision, so the iOS build holds no ML Kit.
 - **2FA directory.** `mobile/assets/data/two_factor_directory.json` is a trimmed copy of 2fa.directory with its MIT licence inside.
 - **Service logos.** `mobile/assets/data/service_icons.json` holds the Simple Icons paths, drawn with `flutter_svg`.
