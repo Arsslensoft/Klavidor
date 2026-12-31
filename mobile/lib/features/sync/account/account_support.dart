@@ -592,3 +592,63 @@ Future<void> checkPasswordFirst(WidgetRef ref, KmConnection connection, TypedPro
   if (password == null || password.isEmpty) return;
   await provePassword(ref, connection, password);
 }
+
+/// The way out [wayOut] (`serverRestored` or `setUpAgain`) offers of [problem], or, once [confirming], what it risks and the
+/// two buttons: only the second does anything.
+class KemlockWayOut extends StatelessWidget {
+  const KemlockWayOut({
+    required this.wayOut,
+    required this.problem,
+    required this.confirming,
+    required this.enabled,
+    required this.onChoose,
+    required this.onConfirm,
+    this.hint,
+    super.key,
+  });
+
+  final String wayOut;
+  final String problem;
+  final String? hint;
+  final bool confirming;
+  final bool enabled;
+
+  /// The way out was chosen (true), or put back (false).
+  final ValueChanged<bool> onChoose;
+
+  /// The second button.
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) => AppAlert(
+    severity: confirming ? AlertSeverity.warning : AlertSeverity.error,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (confirming) Text(context.t('kemlock.$wayOut.warning')) else ...[Text(problem), if (hint case final hint?) Text(hint)],
+        Wrap(
+          spacing: 8,
+          children: [
+            if (confirming) ...[
+              TextButton(
+                key: ValueKey('kemlock-$wayOut-cancel'),
+                onPressed: enabled ? () => onChoose(false) : null,
+                child: Text(context.t('changePw.cancel')),
+              ),
+              TextButton(
+                key: ValueKey('kemlock-$wayOut-confirm'),
+                onPressed: enabled ? onConfirm : null,
+                child: Text(context.t('kemlock.$wayOut.confirm')),
+              ),
+            ] else
+              TextButton(
+                key: ValueKey('kemlock-$wayOut'),
+                onPressed: enabled ? () => onChoose(true) : null,
+                child: Text(context.t('kemlock.$wayOut.action')),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

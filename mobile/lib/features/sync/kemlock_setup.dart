@@ -47,6 +47,7 @@ import '../spaces/space_policies_provider.dart';
 import 'account/account_rotation.dart' show kemlockReplacesSafely, kemlockRotationsProvider;
 import 'account/account_secret_key_step.dart';
 import 'account/account_signup.dart';
+import 'account/account_support.dart' show KemlockWayOut;
 import 'account/kemlock_marks.dart';
 import 'account/kemlock_replace_offer.dart';
 import 'account/kemlock_secret_keys.dart';
@@ -950,47 +951,6 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
           },
   );
 
-  /// The way out [wayOut] offers of [problem], or, once chosen, what it risks and the two buttons.
-  Widget _wayOutAlert(BuildContext context, String wayOut, String problem, {String? hint}) {
-    final confirming = _wayOut == wayOut;
-    return AppAlert(
-      severity: confirming ? AlertSeverity.warning : AlertSeverity.error,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (confirming)
-            Text(context.t('kemlock.$wayOut.warning'))
-          else ...[
-            Text(problem),
-            if (hint != null) Text(hint),
-          ],
-          Wrap(
-            spacing: 8,
-            children: [
-              if (confirming) ...[
-                TextButton(
-                  key: ValueKey('kemlock-$wayOut-cancel'),
-                  onPressed: _busy ? null : () => setState(() => _wayOut = null),
-                  child: Text(context.t('changePw.cancel')),
-                ),
-                TextButton(
-                  key: ValueKey('kemlock-$wayOut-confirm'),
-                  onPressed: _busy ? null : () => unawaited(_takeWayOut(wayOut)),
-                  child: Text(context.t('kemlock.$wayOut.confirm')),
-                ),
-              ] else
-                TextButton(
-                  key: ValueKey('kemlock-$wayOut'),
-                  onPressed: _busy ? null : () => setState(() => _wayOut = wayOut),
-                  child: Text(context.t('kemlock.$wayOut.action')),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   /// The second button: only it drops anything.
   Future<void> _takeWayOut(String wayOut) => _run(() async {
     final flow = _flow;
@@ -1004,11 +964,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (error == null) return null;
     if (error is KmSignInError && (error.offerServerRestored || error.issue == KmSignInIssue.serverChanged)) {
       final restored = error.offerServerRestored;
-      return _wayOutAlert(
-        context,
-        restored ? 'serverRestored' : 'setUpAgain',
-        kemlockProblemText(context, error, host: kmHost(_server.text)),
+      final wayOut = restored ? 'serverRestored' : 'setUpAgain';
+      return KemlockWayOut(
+        wayOut: wayOut,
+        problem: kemlockProblemText(context, error, host: kmHost(_server.text)),
         hint: restored ? context.t('kemlock.serverRestored.hint') : null,
+        confirming: _wayOut == wayOut,
+        enabled: !_busy,
+        onChoose: (chosen) => setState(() => _wayOut = chosen ? wayOut : null),
+        onConfirm: () => unawaited(_takeWayOut(wayOut)),
       );
     }
     if (error is KmKeysWentBack) {
