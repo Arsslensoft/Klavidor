@@ -28,6 +28,8 @@ const allowedLibraries = {
   'libVkLayer_khronos_validation.so',
   // The app's own Dart, compiled by this build
   'libapp.so',
+  // ML-DSA on mldsa-native (native/mldsa), compiled from the sources in this repository by this build
+  'libklavidor_mldsa.so',
   // The jni package's bridge (path_provider_android), compiled from its source by this build
   'libdartjni.so',
   // AndroidX, from Google's Maven, built from AOSP's source: DataStore (shared_preferences)

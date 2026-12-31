@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -17,6 +18,7 @@ import 'features/mail/mail_service.dart';
 import 'features/pgp/pgp_files.dart';
 import 'features/settings/native_licenses.dart';
 import 'i18n/messages.dart';
+import 'platform/native_ml_dsa.dart';
 import 'platform/network.dart';
 import 'platform/scratch.dart';
 import 'vault/vault_controller.dart';
@@ -24,6 +26,9 @@ import 'vault/vault_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // sig1 and sig2 sign with mldsa-native, in every isolate that signs (platform/native_ml_dsa.dart)
+  mlDsaFactory = phoneMlDsa;
+  recordMlDsa();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   registerNativeLicences();
 

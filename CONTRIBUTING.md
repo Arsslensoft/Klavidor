@@ -25,7 +25,8 @@ vulnerability, don't open an issue: follow the [security policy](.github/SECURIT
 ## Set up
 
 You need the Flutter SDK, version 3.50.4 (the one CI uses), and, for the native code, the Android
-SDK with a JDK 17 and Xcode with the iOS 26.2 SDK or later. Where Flutter isn't installed,
+SDK with a JDK 17 and Xcode with the iOS 26.2 SDK or later. The tests also build the ML-DSA library
+(`mobile/native/mldsa`) for your machine, with CMake 3.22.1 or later and a C compiler. Where Flutter isn't installed,
 `mobile/tool/docker/flutter.sh '<command>'` runs a command against `mobile/` in a container.
 
 ```bash
@@ -43,6 +44,11 @@ cd mobile
 
 # Format. The page width, 140, comes from analysis_options.yaml: don't pass -l.
 dart format --output=none --set-exit-if-changed lib test packages tool/build tool/release
+
+# ML-DSA's library for this machine, which the tests load: they fail without it. The Kotlin tests
+# need the Java bindings (-DKLAVIDOR_MLDSA_JNI=ON, with JAVA_HOME naming the JDK).
+cmake -S native/mldsa -B build/mldsa-host -DKLAVIDOR_MLDSA_JNI=ON
+cmake --build build/mldsa-host
 
 # Analyze, and test. The parts of each build are analyzed and tested with that build.
 flutter analyze && flutter analyze packages/parts_store

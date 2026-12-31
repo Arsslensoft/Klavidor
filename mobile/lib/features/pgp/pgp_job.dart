@@ -11,6 +11,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 
 import '../../crypto/keys/pgp.dart' as pgp;
 
@@ -398,7 +399,7 @@ class _IsolatePgpJob implements PgpJob {
     try {
       final isolate = await Isolate.spawn(
         _run,
-        (port.sendPort, request, _stopFile?.path, _card != null),
+        (port.sendPort, request, _stopFile?.path, _card != null, mlDsaFactory),
         onError: port.sendPort,
         onExit: port.sendPort,
       );
@@ -463,8 +464,10 @@ Future<void> _deleteDirectory(Directory directory) async {
   }
 }
 
-Future<void> _run((SendPort, PgpRequest, String?, bool) message) async {
-  final (port, request, stopPath, card) = message;
+Future<void> _run((SendPort, PgpRequest, String?, bool, MlDsaProviderFactory) message) async {
+  final (port, request, stopPath, card, factory) = message;
+  // This isolate starts with the Dart ML-DSA: it signs with the app's
+  mlDsaFactory = factory;
   final stopFile = stopPath == null ? null : File(stopPath);
   var sent = -1.0;
   final outcome = await runPgpRequest(

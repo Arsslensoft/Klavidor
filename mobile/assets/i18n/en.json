@@ -548,6 +548,8 @@
   "about.tech.device.body": "DPoP (RFC 9449): each request is signed with ES256 by a key this phone holds.",
   "about.tech.transfer.title": "Exports, QR transfers and Sends",
   "about.tech.transfer.body": "Encrypted export: ML-KEM-1024 and AES-256-GCM, opened with your export password through scrypt. QR transfer: AES-256-GCM with scrypt (N 2^17, r 8, p 1) from the password. Sends: AES-256-GCM, with the key in the link.",
+  "about.tech.signer.title": "Signing on this phone",
+  "about.tech.signer.body": "This phone could not load the app’s ML-DSA library. ML-DSA signatures are made by slower code whose timing is not constant: how long it takes depends on the key.",
   "app.terms.title": "Terms & Privacy Policy",
   "app.terms.lastUpdated": "Last updated: {date}",
   "app.terms.intro": "By installing or using Klavidor, you agree to the following terms and privacy policy. Please read them carefully.",

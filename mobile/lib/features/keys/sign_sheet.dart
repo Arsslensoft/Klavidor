@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/toasts.dart';
@@ -38,7 +39,7 @@ const maxSignedFileBytes = 64 * 1024 * 1024;
 /// the PKCS#8 DER [pkcs8], off the UI isolate: hashing a large file and an
 /// RSA signature both take a moment.
 Future<String> sshSignInBackground(Uint8List pkcs8, String namespace, Uint8List message) =>
-    Isolate.run(() async => sshsigSign(await readPkcs8(pkcs8), namespace, message), debugName: 'sshsigSign');
+    Isolate.run(withMlDsa(() async => sshsigSign(await readPkcs8(pkcs8), namespace, message)), debugName: 'sshsigSign');
 
 /// Makes an SSH signature; tests replace it with one that needs no isolate.
 final sshSignerProvider = Provider<Future<String> Function(Uint8List pkcs8, String namespace, Uint8List message)>(
