@@ -63,7 +63,7 @@ flutter test
 
 Both run on the Flutter SDK alone, so they also run in Docker, without the
 Android SDK or Xcode. Where Flutter isn't installed, `tool/docker/flutter.sh`
-builds an image with Flutter 3.50.3 and runs a command on a copy of
+builds an image with Flutter 3.50.4 and runs a command on a copy of
 `mobile/`:
 
 ```sh
