@@ -174,10 +174,17 @@ class FakeKemlockServer {
   static String thumbprint(Map<String, Object?> jwk) =>
       b64urlEncode(sha256.convert(utf8.encode('{"crv":"P-256","kty":"EC","x":"${jwk['x']}","y":"${jwk['y']}"}')).bytes);
 
+  /// Whether the values a client hands back (login states, challenges, refresh tokens) are base64url, as the server's are:
+  /// a second device key signs their decoded bytes, so a client sends no proof with one that doesn't decode.
+  var base64Values = false;
+
+  /// [value] as the server would hand it out, when [base64Values].
+  String handedOut(String value) => base64Values ? b64urlEncode(utf8.encode(value)) : value;
+
   /// Tokens for the device whose key has [jkt], as a sign-in answers them.
   Map<String, Object?> issueTokens(String jkt) {
     final access = 'access-${++_tokens}';
-    final refresh = 'refresh-$_tokens';
+    final refresh = handedOut('refresh-$_tokens');
     _accessTokens[access] = jkt;
     _refreshTokens[refresh] = jkt;
     return {

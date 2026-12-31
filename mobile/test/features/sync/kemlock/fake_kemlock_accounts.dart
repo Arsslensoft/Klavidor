@@ -12,10 +12,13 @@ import 'package:kemlock/crypto/account/password_wrap.dart';
 import 'package:kemlock/crypto/account/private_keys.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
+import 'package:kemlock/crypto/account/sig2.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/opaque/opaque_client.dart';
 import 'package:kemlock/features/sync/kemlock/km_phrase.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
+import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show opaque2ServerKeySigningInput;
+import 'package:kemlock_core/crypto/opaque/sign_in_macs.dart';
 
 import 'fake_kemlock_server.dart';
 
@@ -27,13 +30,16 @@ Future<Uint8List> cheapArgon2(Uint8List password, Uint8List salt, Argon2idSettin
 final fakeSalt = Uint8List.fromList(List.generate(16, (i) => i + 1));
 
 /// The members of the server's `DeviceDto`.
-const _deviceMembers = {'id', 'name', 'kind'};
+const _deviceMembers = {'id', 'name', 'kind', 'clientFeatures'};
 
 /// OPAQUE as bytes with no group arithmetic: the server's record is a hash of the master key, and the messages are hashes of
 /// the record, so a wrong password fails at the phone's check of the server's proof, as the real client's does, and a server
 /// that doesn't hold the record gives an answer nothing verifies.
 class FakeKmOpaque implements KmOpaque {
   static Uint8List _hash(String label, List<int> data) => Uint8List.fromList(sha256.convert([...utf8.encode(label), ...data]).bytes);
+
+  /// The session key of a sign-in against [record], 64 bytes: the client and the server both make it.
+  static Uint8List sessionKey(Uint8List record) => Uint8List.fromList(sha512.convert([...utf8.encode('session1'), ...record]).bytes);
 
   /// What the server stores for [masterKey].
   static Uint8List record(Uint8List masterKey) => _hash('record', masterKey);
@@ -56,7 +62,7 @@ class FakeKmOpaque implements KmOpaque {
     if (!constantTimeEquals(response, FakeKmOpaque.response(record(master)))) {
       throw const OpaqueException(OpaqueFailure.authentication, 'the server proof does not verify');
     }
-    return (finalization: finalization(record(master)), exportKey: exportKey(master), sessionKey: Uint8List(64));
+    return (finalization: finalization(record(master)), exportKey: exportKey(master), sessionKey: sessionKey(record(master)));
   }
 
   @override
@@ -68,6 +74,105 @@ class FakeKmOpaque implements KmOpaque {
     final master = state as Uint8List;
     return (upload: record(master), exportKey: exportKey(master));
   }
+}
+
+/// `opaque2` over hashes, as [FakeKmOpaque] is for `opaque1`: a login request is the epoch and nothing of the password, and
+/// the server answers with a hash of its record, so a wrong password or a part of another epoch fails at the client's check.
+class FakeKmOpaque2 implements KmOpaque2 {
+  static Uint8List _hash(String label, List<int> data) => Uint8List.fromList(sha512.convert([...utf8.encode(label), ...data]).bytes);
+
+  static Uint8List _stretch(Uint8List hash, int length) => Uint8List.fromList([for (var i = 0; i < length; i++) hash[i % hash.length]]);
+
+  static Uint8List record(Uint8List authSecret) => _hash('record2', authSecret);
+
+  /// The server's 3,608-byte login response for [record].
+  static Uint8List response(Uint8List record) => _stretch(_hash('response2', record), 3608);
+
+  static Uint8List finalization(Uint8List record) => _hash('finalization2', record);
+
+  static Uint8List sessionKey(Uint8List record) => _hash('session2', record);
+
+  static Uint8List exportKey(Uint8List authSecret) => _hash('export2', authSecret);
+
+  static Uint8List _request(int epoch, int length) => Uint8List(length)..buffer.asByteData().setUint32(0, epoch);
+
+  @override
+  Future<({Uint8List request, Object state})> start(
+    Uint8List authSecret, {
+    required Uint8List credentialId,
+    required int epoch,
+    required Uint8List serverKx1Public,
+  }) async {
+    return (request: _request(epoch, 3296), state: Uint8List.fromList(authSecret));
+  }
+
+  @override
+  Future<({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey})> finish(
+    Object state,
+    Uint8List authSecret,
+    Uint8List response,
+  ) async {
+    final secret = state as Uint8List;
+    if (!constantTimeEquals(response, FakeKmOpaque2.response(record(secret)))) {
+      throw const OpaqueException(OpaqueFailure.authentication, 'the server proof does not verify');
+    }
+    return (finalization: finalization(record(secret)), exportKey: exportKey(secret), sessionKey: sessionKey(record(secret)));
+  }
+
+  @override
+  Future<({Uint8List request, Object state})> registerStart(
+    Uint8List authSecret, {
+    required Uint8List credentialId,
+    required int epoch,
+    required Uint8List serverKx1Public,
+  }) async {
+    return (request: _request(epoch, 1664), state: Uint8List.fromList(authSecret));
+  }
+
+  @override
+  Future<({Uint8List upload, Uint8List exportKey})> registerFinish(Object state, Uint8List authSecret, Uint8List response) async {
+    final secret = state as Uint8List;
+    return (upload: record(secret), exportKey: exportKey(secret));
+  }
+}
+
+/// A server's identity key and the keys of its live epochs, newest first, signed by it.
+class FakeServerKeys {
+  FakeServerKeys._(this.identity, this.entries);
+
+  static Future<FakeServerKeys> create({List<int> epochs = const [1], int seed = 1}) async {
+    final identity = await Sig2.generate(Uint8List(Sig2.privateKeyLength)..fillRange(0, Sig2.privateKeyLength, seed));
+    final entries = <({int epoch, Uint8List kx1Public, Uint8List signature})>[];
+    for (final epoch in epochs) {
+      final kx1Public = Uint8List(Kx1.publicKeyLength)..fillRange(0, Kx1.publicKeyLength, epoch);
+      final signature = await Sig2.sign(
+        identity.privateKey,
+        opaque2ServerKeySigningInput(epoch, kx1Public),
+        context: SignContext.opaque2ServerKey,
+      );
+      entries.add((epoch: epoch, kx1Public: kx1Public, signature: signature));
+    }
+    return FakeServerKeys._(identity, entries);
+  }
+
+  final ({Uint8List publicKey, Uint8List privateKey}) identity;
+  final List<({int epoch, Uint8List kx1Public, Uint8List signature})> entries;
+
+  int get active => entries.first.epoch;
+
+  Map<String, Object?> prelogin() => {
+    'opaqueEpoch': active,
+    'authProtocolVersion': 1,
+    'oprfSuite': 1,
+    'serverKx1Public': b64urlEncode(entries.first.kx1Public),
+    'serverKx1Sig': b64urlEncode(entries.first.signature),
+    'serverIdentityPublic': b64urlEncode(identity.publicKey),
+    'signIn': 2,
+    'serverKeys': [
+      for (final entry in entries)
+        {'epoch': entry.epoch, 'kx1Public': b64urlEncode(entry.kx1Public), 'signature': b64urlEncode(entry.signature)},
+    ],
+  };
 }
 
 /// An account with real keys: its root key, `kx1` and `sig1` pairs, bundle, signature and sealed private keys, as registration
@@ -162,6 +267,16 @@ class FakeApproval {
 /// OPAQUE starts there were.
 class FakeKemlockAccountServer extends FakeKemlockServer {
   FakeKemlockAccountServer({super.userId});
+
+  /// The keys of a server as it is now, with `signIn: 2`: prelogin lists them, the combined sign-in of `/kem/v2/auth/` is
+  /// served and the profile says `devicesSupport`. Null plays an older server, which leaves all of those out.
+  FakeServerKeys? serverKeys;
+
+  /// The account's protocol and, for `opaque2`, its epoch and record.
+  var accountProtocol = 1;
+  var accountEpoch = 1;
+  Uint8List? opaque2Record;
+  final _signIns = <String, String>{};
 
   /// What `/auth/methods` answers.
   Map<String, Object?> methods = {
@@ -348,13 +463,115 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       'opaqueEpoch': 1,
       'authProtocolVersion': 1,
       'oprfSuite': 1,
+      ...?serverKeys?.prelogin(),
     });
+  }
+
+  /// Registers [password] for [account] over `opaque2` at [epoch], as a move or a sign-up would.
+  Future<void> registerOpaque2(String password, KmTestAccount account, {int epoch = 1}) async {
+    final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
+    opaque2Record = FakeKmOpaque2.record(master);
+    accountProtocol = 2;
+    accountEpoch = epoch;
+    final wrapped = await wrapRootWithPassword(
+      masterKey: master,
+      exportKey: FakeKmOpaque2.exportKey(master),
+      accountId: uuidBytes(account.userId),
+      keyVersion: account.keyVersion,
+      rootKey: account.root,
+    );
+    material = {...account.material(wrappedRoot: wrapped), 'authProtocolVersion': 2, 'opaqueEpoch': epoch};
+  }
+
+  http.Response _signInStart(Map<String, Object?> body, String jkt) {
+    final keys = serverKeys!;
+    final attempts = (body['attempts']! as List<Object?>).cast<Map<String, Object?>>();
+    final offered = {for (final entry in keys.entries) entry.epoch};
+    final asked = [for (final attempt in attempts) attempt['epoch']! as int];
+    if (asked.length != offered.length || !offered.containsAll(asked)) return problem(409, 'sign-in-keys-changed');
+    final state = handedOut('sign-in-state-${++_states}');
+    _signIns[state] = jkt;
+    final standIn = Uint8List(64);
+    return answer({
+      'loginState': state,
+      if (body.containsKey('opaque1Request'))
+        'opaque1Response': b64urlEncode(FakeKmOpaque.response(accountProtocol == 1 ? opaqueRecord ?? standIn : standIn)),
+      'answers': [
+        for (final epoch in asked)
+          _part(epoch, FakeKmOpaque2.response(accountProtocol == 2 && epoch == accountEpoch ? opaque2Record ?? standIn : standIn)),
+      ],
+    });
+  }
+
+  static Map<String, Object?> _part(int epoch, Uint8List response) => {
+    'epoch': epoch,
+    'serverNonce': b64urlEncode(response.sublist(0, 32)),
+    'ctE': b64urlEncode(response.sublist(32, 1632)),
+    'ctC': b64urlEncode(response.sublist(1632, 3232)),
+    'sealedOprfAndEnvelope': b64urlEncode(response.sublist(3232, 3544)),
+    'serverMac': b64urlEncode(response.sublist(3544)),
+  };
+
+  http.Response _signInFinish(Map<String, Object?> body, String jkt) {
+    if (_signIns.remove(body['loginState']) != jkt) return problem(400, 'invalid-request');
+    final protocol = body['protocol']! as int;
+    final record = protocol == 2 ? opaque2Record : opaqueRecord;
+    if (record == null || protocol != accountProtocol || (protocol == 2 && body['epoch'] != accountEpoch)) {
+      return problem(401, 'unauthorized');
+    }
+    final sessionKey = protocol == 2 ? FakeKmOpaque2.sessionKey(record) : FakeKmOpaque.sessionKey(record);
+    final finalization = protocol == 2 ? FakeKmOpaque2.finalization(record) : FakeKmOpaque.finalization(record);
+    if (!constantTimeEquals(b64urlDecode(body['finalization']! as String), finalization) ||
+        !constantTimeEquals(b64urlDecode(body['deviceMac']! as String), kmDeviceMac(sessionKey, jkt))) {
+      return problem(401, 'unauthorized');
+    }
+    if (refusal case final slug?) return problem(403, slug);
+    devicesSeen.add(body['device']! as Map<String, Object?>);
+    final named = serverKeys!.identity.publicKey;
+    return _signedIn(
+      jkt,
+      extra: {
+        'identity': {'publicKey': b64urlEncode(named), 'mac': b64urlEncode(kmIdentityMac(protocol, sessionKey, named))},
+      },
+    );
+  }
+
+  /// The sign-in routes of `/kem/v2/auth/`, which a server with [serverKeys] serves: the combined one, and `opaque2`'s own
+  /// first step.
+  @override
+  Future<http.Response?> otherRoute(http.Request request, String path) async {
+    const auth = '/kem/v2/auth/';
+    if (serverKeys == null || !path.startsWith(auth)) return null;
+    final proof = proofOf(request);
+    if (proof is http.Response) return proof;
+    final jkt = proof as String;
+    final body = jsonDecode(request.body) as Map<String, Object?>;
+    final device = body['device'];
+    if (device is Map<String, Object?> && !_deviceMembers.containsAll(device.keys)) return problem(400, 'invalid-request');
+    switch (path.substring(auth.length)) {
+      case 'sign-in/start':
+        return _signInStart(body, jkt);
+      case 'sign-in/finish':
+        return _signInFinish(body, jkt);
+      case 'login/start':
+        final state = handedOut('login2-state-${++_states}');
+        _signIns[state] = jkt;
+        final asked = b64urlDecode(body['request']! as String).buffer.asByteData().getUint32(0);
+        final standIn = Uint8List(64);
+        final response = FakeKmOpaque2.response(asked == accountEpoch ? opaque2Record ?? standIn : standIn);
+        // As the server: the response whole and in its parts, and the state under both names
+        return answer(
+          {..._part(asked, response), 'response': b64urlEncode(response), 'loginState': state, 'loginStateToken': state}..remove('epoch'),
+        );
+      default:
+        return problem(404, 'not-found');
+    }
   }
 
   http.Response _signedIn(String jkt, {Map<String, Object?> extra = const {}}) {
     final owed = secondStep;
     if (owed != null) {
-      return answer({'status': 'two_factor_required', 'challenge': 'challenge-1', 'methods': owed, ...extra});
+      return answer({'status': 'two_factor_required', 'challenge': handedOut('challenge-1'), 'methods': owed, ...extra});
     }
     return answer({'status': 'signed_in', 'tokens': issueTokens(jkt), ...extra});
   }
@@ -381,7 +598,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       case '/auth/opaque/start':
         opaqueStarts++;
         final record = opaqueRecord ?? Uint8List(32);
-        final state = 'login-state-${++_states}';
+        final state = handedOut('login-state-${++_states}');
         _loginStates[state] = jkt;
         return answer({'response': b64urlEncode(FakeKmOpaque.response(record)), 'loginState': state});
       case '/auth/opaque/finish':
@@ -420,10 +637,10 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
             'allowCredentials': <Object?>[],
             'userVerification': 'required',
           },
-          'challenge': 'sealed-challenge-1',
+          'challenge': handedOut('sealed-challenge-1'),
         });
       case '/auth/passkey/verify':
-        if (body['challenge'] != 'sealed-challenge-1' || body['credential'] is! Map<String, Object?>) {
+        if (body['challenge'] != handedOut('sealed-challenge-1') || body['credential'] is! Map<String, Object?>) {
           return problem(400, 'invalid-request');
         }
         passkeyVerifies.add(body);
@@ -447,28 +664,29 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       case '/auth/device/challenge':
         final asked = approvals[body['requestId']];
         if (asked == null || asked.jkt != jkt || asked.status != 'approved') return problem(400, 'invalid-request');
-        return answer({'challenge': 'device-challenge-${asked.id}'});
+        return answer({'challenge': handedOut('device-challenge-${asked.id}')});
       case '/auth/device/verify':
-        final challenge = '${body['challenge']}';
-        final answered = approvals[challenge.replaceFirst('device-challenge-', '')];
+        final answered = approvals.values.where((asked) => handedOut('device-challenge-${asked.id}') == body['challenge']).firstOrNull;
         if (answered == null || answered.jkt != jkt) return problem(401, 'unauthorized');
         answered.status = 'used';
         if (deviceSecondStep case final owed?) {
-          return answer({'status': 'two_factor_required', 'challenge': 'challenge-1', 'methods': owed});
+          return answer({'status': 'two_factor_required', 'challenge': handedOut('challenge-1'), 'methods': owed});
         }
         return answer(issueTokens(jkt));
       case '/auth/device-key/challenge':
         if (!knownDevices.contains(body['deviceId'])) return problem(401, 'unauthorized');
-        replicaJkts['replica-challenge-1'] = jkt;
-        return answer({'challenge': 'replica-challenge-1'});
+        replicaJkts[handedOut('replica-challenge-1')] = jkt;
+        return answer({'challenge': handedOut('replica-challenge-1')});
       case '/auth/device-key/verify':
         if (replicaJkts[body['challenge']] != jkt) return problem(401, 'unauthorized');
         return answer(issueTokens(jkt));
       case '/auth/two-factor':
-        if (body['challenge'] != 'challenge-1' || body['method'] != 'totp' || body['code'] != totpCode) return problem(401, 'unauthorized');
+        if (body['challenge'] != handedOut('challenge-1') || body['method'] != 'totp' || body['code'] != totpCode) {
+          return problem(401, 'unauthorized');
+        }
         return answer(issueTokens(jkt));
       case '/auth/two-factor/email/send':
-        if (body['challenge'] != 'challenge-1') return problem(401, 'unauthorized');
+        if (body['challenge'] != handedOut('challenge-1')) return problem(401, 'unauthorized');
         if (emailsRefused > 0) {
           emailsRefused--;
           return problem(503, 'unavailable');
@@ -477,13 +695,15 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         return answer({}, status: 204);
       case '/auth/two-factor/email':
         // As the server: the code only counts once it was mailed
-        if (body['challenge'] != 'challenge-1' || emailsSent == 0 || body['code'] != emailCode) return problem(401, 'unauthorized');
+        if (body['challenge'] != handedOut('challenge-1') || emailsSent == 0 || body['code'] != emailCode) {
+          return problem(401, 'unauthorized');
+        }
         return answer(issueTokens(jkt));
       case '/auth/two-factor/recovery':
-        if (body['challenge'] != 'challenge-1' || body['code'] != recoveryCode) return problem(401, 'unauthorized');
+        if (body['challenge'] != handedOut('challenge-1') || body['code'] != recoveryCode) return problem(401, 'unauthorized');
         return answer(issueTokens(jkt));
       case '/auth/two-factor/webauthn/options':
-        if (body['challenge'] != 'challenge-1') return problem(401, 'unauthorized');
+        if (body['challenge'] != handedOut('challenge-1')) return problem(401, 'unauthorized');
         return answer({
           'options': {
             'publicKey': {
@@ -498,7 +718,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         });
       case '/auth/two-factor/webauthn':
         final credential = body['credential'];
-        if (body['challenge'] != 'challenge-1' || credential is! Map<String, Object?> || credential['id'] != securityKeyId) {
+        if (body['challenge'] != handedOut('challenge-1') || credential is! Map<String, Object?> || credential['id'] != securityKeyId) {
           return problem(401, 'unauthorized');
         }
         securityKeyAnswers.add(credential);
@@ -569,6 +789,14 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
     enrolRefusals++;
     return problem(400, 'invalid-request');
   }
+
+  /// What `GET` and `PATCH /account/profile` answer.
+  Map<String, Object?> get _profile => {
+    'userId': userId,
+    'email': profileEmail,
+    'allowDeviceRequests': ?allowDeviceRequests,
+    if (serverKeys != null) 'devicesSupport': ['opaque2'],
+  };
 
   @override
   Future<http.Response?> tokenRoute(http.Request request, String route) async {
@@ -653,13 +881,13 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       case 'GET /devices':
         return answer({'devices': deviceList});
       case 'GET /account/profile':
-        return answer({'userId': userId, 'email': profileEmail, 'allowDeviceRequests': ?allowDeviceRequests});
+        return answer(_profile);
       case 'PATCH /account/profile':
         final patch = jsonDecode(request.body) as Map<String, Object?>;
         if (profileRefusal case final slug?) return problem(403, slug);
         profilePatches.add(patch);
         allowDeviceRequests = patch['allowDeviceRequests'] as bool?;
-        return answer({'userId': userId, 'email': profileEmail, 'allowDeviceRequests': ?allowDeviceRequests});
+        return answer(_profile);
       case 'GET /account/passkeys':
         return answer({
           'passkeys': [
