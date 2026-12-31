@@ -1,13 +1,14 @@
 # The Flutter SDK for checking mobile/ where Flutter isn't installed.
 # Formatting, analysis and the tests need nothing else (no Android SDK or
 # Xcode) but clang, with which pdfrx's PDFium (pdfium_dart's build hook)
-# builds its native part for the tests, and python3, which the tests of the
-# iOS signing script (tool/release/ios_sign.py) run. Built and run by tool/docker/flutter.sh. The browser extension's
+# builds its native part for the tests, cmake and make, which build ML-DSA's
+# library for them (native/mldsa), and python3, which the tests of the iOS
+# signing script (tool/release/ios_sign.py) run. Built and run by tool/docker/flutter.sh. The browser extension's
 # Node image moved with it to the Klavidor-browser repository.
 FROM debian:bookworm-slim AS flutter
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git curl ca-certificates unzip xz-utils libglu1-mesa clang lld python3 \
+ && apt-get install -y --no-install-recommends git curl ca-certificates unzip xz-utils libglu1-mesa clang lld cmake make python3 \
  && rm -rf /var/lib/apt/lists/*
 
 # Flutter 3.50.4 stable, checked against the release's published SHA-256.

@@ -364,16 +364,18 @@ The App Store review notes say how to try AutoFill, which needs no account or se
 ## Testing
 
 ```bash
+cmake -S native/mldsa -B build/mldsa-host && cmake --build build/mldsa-host   # ML-DSA's library, for the tests
 flutter analyze
 flutter test
 ```
 
-Where Flutter isn't installed, `mobile/tool/docker/flutter.sh 'flutter analyze && flutter test'` runs them in Docker. The tests run the real crypto (scrypt, ML-KEM, AES-GCM), and the whole-app flows run as widget tests through the real router (`mobile/test/flows`) with fakes for the camera, biometrics and the store. Sync tests run against an in-memory WebDAV server (`mobile/test/features/sync/fake_webdav.dart`) and, for the move from Vaultwarden, an in-memory Vaultwarden (`mobile/test/features/sync/vaultwarden/fake_vaultwarden.dart`). The Kotlin and Swift of AutoFill make their codes from `mobile/test/fixtures/autofill/codes.json`, the TypeScript app's code vectors as the autofill copy holds them, so all three are held to the same codes: `./gradlew :app:testDebugUnitTest` in `mobile/android`, and RunnerTests in Xcode. The breach checks talk to fakes of Have I Been Pwned in the tests. GitHub runs the checks, and those tests, on pull requests and pushes to `main` (`.github/workflows/ci.yml`).
+Where Flutter isn't installed, `mobile/tool/docker/flutter.sh 'cmake -S native/mldsa -B build/mldsa-host && cmake --build build/mldsa-host && flutter analyze && flutter test'` runs them in Docker. The tests run the real crypto (scrypt, ML-KEM, AES-GCM), and the whole-app flows run as widget tests through the real router (`mobile/test/flows`) with fakes for the camera, biometrics and the store. Sync tests run against an in-memory WebDAV server (`mobile/test/features/sync/fake_webdav.dart`) and, for the move from Vaultwarden, an in-memory Vaultwarden (`mobile/test/features/sync/vaultwarden/fake_vaultwarden.dart`). The Kotlin and Swift of AutoFill make their codes from `mobile/test/fixtures/autofill/codes.json`, the TypeScript app's code vectors as the autofill copy holds them, so all three are held to the same codes: `./gradlew :app:testDebugUnitTest` in `mobile/android` (after building ML-DSA's library with `-DKLAVIDOR_MLDSA_JNI=ON`), and RunnerTests in Xcode. The breach checks talk to fakes of Have I Been Pwned in the tests. GitHub runs the checks, and those tests, on pull requests and pushes to `main` (`.github/workflows/ci.yml`).
 
 `mobile/test/fixtures/legacy-v0.1.0.json` holds a vault, a file export and a QR export encrypted by v0.1.0, and `mobile/test/crypto/legacy_v0_1_0_test.dart` proves they still decrypt — **never regenerate this fixture**; if those tests fail after a dependency upgrade, existing users would be locked out of their data. The other files in `mobile/test/fixtures` were made by the earlier TypeScript app, so the Dart code is held to the formats people already have, except the ones of formats the Flutter app added since (attached files in `attachments`, exports of keys, notes and passkeys in `vault-items`), which were written when those formats were and aren't regenerated either.
 
 ## Bundled data and assets
 
+- **ML-DSA.** `mobile/native/mldsa/upstream` holds the sources of [mldsa-native](https://github.com/pq-code-package/mldsa-native) 2.1.0, byte for byte, under Apache-2.0, ISC or MIT; `mobile/native/mldsa/SOURCE` names the commit and each file's hash. The app signs `sig1` and `sig2` with them.
 - **Text recognition.** Recovery codes are read off pictures on the phone: on Android by Google ML Kit, whose Latin model is in the app, and on iOS by Apple's Vision, so the iOS build holds no ML Kit.
 - **2FA directory.** `mobile/assets/data/two_factor_directory.json` is a trimmed copy of 2fa.directory with its MIT licence inside.
 - **Service logos.** `mobile/assets/data/service_icons.json` holds the Simple Icons paths, drawn with `flutter_svg`.

@@ -67,7 +67,7 @@ void main() {
   });
 
   test('passes an APK of free software: the app, AndroidX, Flutter and the jni bridge', () {
-    expect(problemsOf(apkOf(libraries: ['libflutter.so', 'libapp.so', 'libdartjni.so'])), isEmpty);
+    expect(problemsOf(apkOf(libraries: ['libflutter.so', 'libapp.so', 'libdartjni.so', 'libklavidor_mldsa.so'])), isEmpty);
   });
 
   test('names each closed package an APK holds classes of', () {
