@@ -113,7 +113,7 @@ class PasskeyGetActivity : PasskeyActivity() {
             autofill.openPasskeys(vault, dek) + PasskeyStore(this).openCreated(vault) { dek.open(it) }
         }
         return held.firstOrNull {
-            it.privateKey != null && PasskeyAlgorithm.of(it.algorithm) != null && it.rpId.equals(rpId, ignoreCase = true) && runCatching { B64.fromUrl(it.credentialId) }.getOrNull()?.contentEquals(id) == true
+            it.privateKey != null && it.rpId.equals(rpId, ignoreCase = true) && runCatching { B64.fromUrl(it.credentialId) }.getOrNull()?.contentEquals(id) == true && canSignPasskey(it.algorithm)
         }
     }
 

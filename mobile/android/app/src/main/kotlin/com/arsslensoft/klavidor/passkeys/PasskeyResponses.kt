@@ -38,7 +38,7 @@ object PasskeyResponses {
         rpId: String,
         origin: String,
         createdAt: Long,
-        mlDsa: Boolean = MAKE_ML_DSA,
+        mlDsa: Boolean = makesMlDsa(),
         key: PasskeyKey? = null,
         credentialId: ByteArray = newCredentialId(),
     ): Created {

@@ -44,7 +44,7 @@ class PasskeyCreateActivity : PasskeyActivity() {
         } catch (e: BadRequestException) {
             return fail(CreatePublicKeyCredentialDomException(EncodingError(), e.message))
         }
-        if (options.choose(MAKE_ML_DSA) == null) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Klavidor makes no passkey of a kind this site takes"))
+        if (options.choose(makesMlDsa()) == null) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Klavidor makes no passkey of a kind this site takes"))
         if (store.inboxKey(vault) == null || !AutofillStore(this).takesPasskeys(vault)) return showMessage(getString(R.string.passkeys_off))
 
         background({ CallingApps.verdict(this, provider.callingAppInfo, options.rpId) }) { result ->

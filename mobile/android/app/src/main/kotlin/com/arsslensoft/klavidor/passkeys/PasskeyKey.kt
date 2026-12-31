@@ -32,6 +32,19 @@ enum class PasskeyAlgorithm(val cose: Int) {
     }
 }
 
+/**
+ * Whether this phone can sign with a passkey of COSE algorithm [cose]: a kind Klavidor knows and,
+ * for ML-DSA, with its native library loaded. [mlDsaAvailable] is asked about an ML-DSA one alone,
+ * so an ES256 passkey never touches the library.
+ */
+fun canSignPasskey(cose: Int, mlDsaAvailable: () -> Boolean = { MlDsa.isAvailable }): Boolean {
+    val algorithm = PasskeyAlgorithm.of(cose) ?: return false
+    return algorithm == PasskeyAlgorithm.ES256 || mlDsaAvailable()
+}
+
+/** Whether to make ML-DSA passkeys: once [MAKE_ML_DSA] is on, where the library loaded. */
+fun makesMlDsa(): Boolean = MAKE_ML_DSA && MlDsa.isAvailable
+
 private const val SEED_BYTES = 32
 
 /** A passkey's private key. [wipe] it when done. */
