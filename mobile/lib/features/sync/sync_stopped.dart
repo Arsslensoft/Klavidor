@@ -17,7 +17,7 @@ import 'sync_store.dart';
 /// Whether [problem] stays until the person does something about it. A server that can't be reached, or one busy with
 /// another device, is tried again by itself.
 bool needsPerson(SyncProblem? problem) => switch (problem) {
-  null || SyncProblem.network || SyncProblem.server || SyncProblem.conflict => false,
+  null || SyncProblem.network || SyncProblem.server || SyncProblem.conflict || SyncProblem.deviceKeyBusy => false,
   _ => true,
 };
 
@@ -28,7 +28,9 @@ bool syncStopped(SyncSnapshot sync) => sync.status.values.any((status) => needsP
 /// null when none ever did, and the answer is null while each try got through. Such a problem is tried again by itself, but a
 /// certificate this phone doesn't trust looks the same, and lasts.
 ({int? lastSyncAt})? syncUnreached(SyncSnapshot sync) {
-  final failing = sync.status.values.where((s) => s.problem == SyncProblem.network || s.problem == SyncProblem.server);
+  final failing = sync.status.values.where(
+    (s) => s.problem == SyncProblem.network || s.problem == SyncProblem.server || s.problem == SyncProblem.deviceKeyBusy,
+  );
   if (failing.isEmpty) return null;
   // The list of spaces fails with no time of its own beside the account's entries, which have one
   return (lastSyncAt: failing.map((s) => s.lastSyncAt).nonNulls.maxOrNull);

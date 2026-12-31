@@ -6,9 +6,10 @@ import 'kemlock/km_api.dart' show kmServerUrl;
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'sync.dart' show SyncProblem;
 
-/// Whether sync stopped because this phone's session is over, which only a new sign-in mends.
+/// Whether sync stopped because this phone's session is over, or the server refuses the key that confirms the phone:
+/// only a new sign-in mends either.
 bool needsSignIn(SyncProblem? problem) => switch (problem) {
-  SyncProblem.sessionEnded || SyncProblem.sessionReused => true,
+  SyncProblem.sessionEnded || SyncProblem.sessionReused || SyncProblem.deviceKeyRefused => true,
   _ => false,
 };
 
