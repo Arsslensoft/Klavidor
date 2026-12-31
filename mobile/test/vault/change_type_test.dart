@@ -211,6 +211,44 @@ void main() {
       expect(state().notes, isEmpty);
     });
 
+    test('keeps what was changed meanwhile through Undo, and puts a changed new item in the Trash', () async {
+      final session = await open(notes: [_note], logins: [_login]);
+      await controller().linkItems(state().logins.single, state().notes.single);
+      final login = state().logins.single;
+      await controller().changeType(login, (await convert(login, ConvertKind.note)).entry, old: OldItem.trash);
+      final undo = toast()!.onAction!;
+      final added = state().notes.firstWhere((note) => note.id == _newId);
+      final linked = state().notes.firstWhere((note) => note.id == _noteId);
+      expect(await controller().saveEntries([added.copyWith(text: 'typed since'), linked.copyWith(title: 'Renamed')]), isTrue);
+
+      undo();
+      await pumpEventQueue();
+
+      expect(state().logins.single.trashedAt, isNull);
+      expect(state().logins.single.links.map((link) => link.id), [_noteId]);
+      expect(state().notes.single.title, 'Renamed');
+      expect(state().notes.single.links.map((link) => link.id), [_loginId]);
+      final thrown = state().allNotes.firstWhere((note) => note.id == _newId);
+      expect(thrown.text, 'typed since');
+      expect(thrown.trashedAt, isNotNull);
+      expect(thrown.links, isEmpty);
+      expect((await vaultStore.loadLogins(session)).single.trashedAt, isNull);
+    });
+
+    test('keeps a changed new item through Undo where its kind has no Trash', () async {
+      await open(notes: [_note]);
+      final note = state().notes.single;
+      await controller().changeType(note, (await convert(note, ConvertKind.backupCodes)).entry, old: OldItem.trash);
+      final undo = toast()!.onAction!;
+      await controller().saveEntries([state().backupServices.single.copyWith(serviceName: 'GitHub work')]);
+
+      undo();
+      await pumpEventQueue();
+
+      expect(state().notes.single.trashedAt, isNull);
+      expect(state().backupServices.single.serviceName, 'GitHub work');
+    });
+
     test('does nothing to an item that is in the Trash by now', () async {
       await open(notes: [_note]);
       final note = state().notes.single;
