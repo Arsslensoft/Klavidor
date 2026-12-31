@@ -92,6 +92,20 @@ class DeviceKeyFormatTest {
     }
 
     @Test
+    fun trust3_is_never_made_without_a_prompt() {
+        for (tag in listOf("trust3.main.account", "trust3.main.account.2")) {
+            assertTrue(DeviceKeyFormat.asksForPresence(tag))
+            assertTrue(DeviceKeyFormat.asksForAuth(tag))
+            // Android can't make these keys yet
+            assertTrue(DeviceKeyFormat.isRefused(tag))
+        }
+        assertTrue(DeviceKeyFormat.isRefused("trust4.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("trust2.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("trust.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("dpop.main.account"))
+    }
+
+    @Test
     fun agentBioTagsRequireDedicatedStrongBiometricProtection() {
         assertTrue(DeviceKeyFormat.asksForStrongBiometric("agentbio.agent.main.approver-1"))
         assertTrue(DeviceKeyFormat.asksForAuth("agentbio.agent.main.approver-1"))

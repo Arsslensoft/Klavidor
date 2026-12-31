@@ -90,18 +90,30 @@ class FakeDeviceKeys implements DeviceKeys {
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);
     final sealed = await aesGcmEncrypt(wrapKey, key);
+    // A `trust3.` wrap as the iPhone lays it out: u8(3), u8(slot), 113 bytes of ECIES (zeros here), nonce, ciphertext
+    if (tag.startsWith('trust3.')) {
+      return concatBytes([
+        Uint8List.fromList([3, tag.endsWith('.2') ? 2 : 1]),
+        Uint8List(113),
+        sealed.nonce,
+        sealed.ct,
+      ]);
+    }
     return concatBytes([sealed.nonce, sealed.ct]);
   }
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped, {String? reason}) async {
     calls.add('unwrap $tag');
-    if (tag.startsWith('trust2.') || tag.startsWith('agentbio.')) reasons.add(reason);
+    if (tag.startsWith('trust2.') || tag.startsWith('trust3.') || tag.startsWith('agentbio.')) reasons.add(reason);
     _maybeFail();
     final wrapKey = wrapping[tag];
     if (wrapKey == null) throw const DeviceKeyError(DeviceKeyProblem.missing);
+    final newest = tag.startsWith('trust3.');
+    if (newest && wrapped.length != 175) throw const DeviceKeyError(DeviceKeyProblem.failed, 'does not open');
+    final sealed = newest ? wrapped.sublist(115) : wrapped;
     try {
-      return await aesGcmDecrypt(wrapKey, wrapped.sublist(0, 12), wrapped.sublist(12));
+      return await aesGcmDecrypt(wrapKey, sealed.sublist(0, 12), sealed.sublist(12));
     } on AesGcmAuthError {
       throw const DeviceKeyError(DeviceKeyProblem.failed, 'does not open');
     }

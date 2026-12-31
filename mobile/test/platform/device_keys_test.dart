@@ -219,8 +219,7 @@ void main() {
           return open();
         },
       );
-      await wrapper.create('trust2.main.acct');
-      final wrapped = await wrapper.wrap('trust2.main.acct', Uint8List.fromList([7]));
+      final wrapped = await wrapper.createAndWrap('trust2.main.acct', Uint8List.fromList([7]));
 
       expect(await wrapper.unwrap('trust2.main.acct', wrapped), [7]);
       expect(keys.reasons, ['Confirm it’s you']);
@@ -233,6 +232,16 @@ void main() {
 
       await expectLater(wrapper.unwrap('trust2.main.acct', Uint8List(60)), throwsA(isA<KmTrustCancelled>()));
     });
+  });
+
+  test('an iPhone makes trust3 keys, and a phone that doesn’t never makes one', () async {
+    final keys = FakeDeviceKeys(protection: 'keystore');
+    final android = DeviceKeysWrapper(keys, protection: 'keystore');
+
+    expect(android.makesTrust3, isFalse);
+    expect(DeviceKeysWrapper(keys, protection: 'secure-enclave').makesTrust3, isTrue);
+    await expectLater(android.createAndWrap('trust3.main.acct', Uint8List(32)), throwsA(isA<KmTrustUnavailable>()));
+    expect(keys.calls, isEmpty);
   });
 
   test('a dead trust key beside a working one is no trust: the server’s copy may be under it', () async {

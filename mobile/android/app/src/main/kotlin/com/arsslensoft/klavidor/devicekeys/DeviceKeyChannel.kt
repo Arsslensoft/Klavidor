@@ -91,13 +91,29 @@ object DeviceKeyFormat {
     const val PRESENCE_PREFIX = "trust2."
 
     /**
+     * The wrapping keys of a trusted phone whose wrap also needs a secret kept on the phone. This app makes none on
+     * Android yet: they are refused ([isRefused]), and ask for the person wherever one is named.
+     */
+    const val TRUST3_PREFIX = "trust3."
+
+    /** The wrapping keys of a phone trusted by an earlier version, which ask for nothing. */
+    const val OLDEST_TRUST_PREFIX = "trust."
+
+    /**
      * The wrapping keys of an Agent Access approver (`agent_approver_service.dart`): an RSA key pair gated strictly
      * by Class 3 strong biometrics (`AUTH_BIOMETRIC_STRONG`, per-use `CryptoObject`, invalidated on biometric
      * enrollment changes, with no passcode fallback and no weak biometrics).
      */
     const val AGENT_BIO_PREFIX = "agentbio."
 
-    fun asksForPresence(tag: String): Boolean = tag.startsWith(PRESENCE_PREFIX)
+    fun asksForPresence(tag: String): Boolean = tag.startsWith(PRESENCE_PREFIX) || tag.startsWith(TRUST3_PREFIX)
+
+    /**
+     * Whether no key may be made or used under [tag]: a `trust` tag that is neither of the two this app makes on
+     * Android, which would otherwise be made or used without a prompt.
+     */
+    fun isRefused(tag: String): Boolean =
+        tag.startsWith("trust") && !tag.startsWith(OLDEST_TRUST_PREFIX) && !tag.startsWith(PRESENCE_PREFIX)
 
     fun asksForStrongBiometric(tag: String): Boolean = tag.startsWith(AGENT_BIO_PREFIX)
 
@@ -454,6 +470,10 @@ class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context)
         if (call.method == "deleteAll") return background(result) { DeviceKeystore.deleteAll() }
         val tag = call.argument<String>("tag")
         if (tag == null || !DeviceKeyFormat.isValidTag(tag)) return result.error("failed", "No valid tag", null)
+        // Asking about such a key, or deleting it, finds none
+        if (DeviceKeyFormat.isRefused(tag) && call.method in setOf("create", "sign", "wrap", "unwrap")) {
+            return result.error("unavailable", "This phone can't make that key", null)
+        }
         when (call.method) {
             "create" -> {
                 val use = call.argument<String>("use")

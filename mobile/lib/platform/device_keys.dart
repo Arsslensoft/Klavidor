@@ -53,8 +53,9 @@ class DeviceKeyInfo {
 /// iOS (`ios/Runner/DeviceKeyChannel.swift`, this device only) and an Android Keystore key
 /// (`android/.../devicekeys/DeviceKeyChannel.kt`, in StrongBox where the phone has one). The private half
 /// never leaves the hardware. A signing key asks for nothing, so a sync needs no prompt; a wrapping key of
-/// a trusted phone (a `trust2.` tag, `km_trust.dart`) unwraps only once the person has confirmed it's
-/// them on an unlocked phone. Keys are tagged by vault and account, so vaults stay apart.
+/// a trusted phone (a `trust2.` or `trust3.` tag, `km_trust.dart`) unwraps only once the person has confirmed
+/// it's them on an unlocked phone. On iOS a `trust3.` key's wrap also needs a secret kept in the Keychain.
+/// Keys are tagged by vault and account, so vaults stay apart.
 abstract interface class DeviceKeys {
   /// Whether the phone has a hardware key to hold these.
   Future<bool> hardware();
@@ -303,21 +304,28 @@ class DeviceKeysWrapper implements KmKeyWrapper {
   @override
   final String protection;
 
+  /// The iPhone makes `trust3.` keys. The Keystore doesn't yet: phones there keep making and using `trust2.` ones.
   @override
-  Future<void> create(String tag) async {
+  bool get makesTrust3 => protection == DeviceKeyProtection.secureEnclave;
+
+  @override
+  Future<Uint8List> createAndWrap(String tag, Uint8List key) async {
+    // The phone's side refuses it too
+    if (!makesTrust3 && tag.startsWith('trust3.')) throw const KmTrustUnavailable();
     try {
       await _keys.create(tag, DeviceKeyUse.wrapping);
     } on DeviceKeyError catch (e) {
       if (e.problem == DeviceKeyProblem.unavailable) throw const KmTrustUnavailable();
       rethrow;
     }
+    return _keys.wrap(tag, key);
   }
 
   @override
   Future<bool> exists(String tag) async => await _keys.info(tag) != null;
 
   @override
-  Future<Uint8List> wrap(String tag, Uint8List key) => _keys.wrap(tag, key);
+  Future<bool> usable(String tag) => _keys.usable(tag);
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) async {
