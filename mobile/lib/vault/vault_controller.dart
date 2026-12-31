@@ -22,6 +22,7 @@ import '../crypto/p256.dart';
 import '../features/agent_access/agent_approver_service.dart' show agentHardwareTagsForVault, agentHardwareTagsKey;
 import '../features/backup/backup_codes.dart';
 import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
+import '../features/convert/convert.dart';
 import '../features/duplicates/dedup_store.dart' show DedupStore;
 import '../features/duplicates/duplicate_merge.dart';
 import '../features/duplicates/duplicate_rules.dart' show contactTagInput;
@@ -2733,6 +2734,144 @@ class VaultController extends Notifier<VaultState> {
       return false;
     }
   }
+
+  // A change of type (kemlock-core's `applyConversion`): an item's kind is never changed in place, a new item takes its place
+
+  /// Saves [created], which a form made of [source], as a new item and does [old] with [source]: what named it names the new one.
+  /// The new item is written first, so a stop halfway leaves both, never neither, and a failed save leaves the vault as it was.
+  /// [collection] is what the form picked; without one, an item that stays in [source]'s space stays in its collection. False,
+  /// with a toast, when nothing was done; true with a toast that offers Undo.
+  Future<bool> changeType(
+    VaultEntry<Object?> source,
+    VaultEntry<Object?> created, {
+    required OldItem old,
+    CollectionPick? collection,
+  }) async {
+    final session = state.session;
+    if (session == null) return false;
+    final held = _current(_held(source));
+    if (held == null || _inTrash(held)) {
+      _toast('vault.snack.itemRemoved', const {}, ToastSeverity.error);
+      return false;
+    }
+    if (_refusesWrite(held)) return false;
+    final hidden = ref.read(hiddenPasswordsProvider);
+    // What a space hides from this account can't go into an item that may show it
+    if (hidden.hides(held) || hidden.writesNothingIn(created.spaceId)) {
+      _toast('space.item.readOnly', const {}, ToastSeverity.error);
+      return false;
+    }
+    // A Safe Code cannot leave a space whose policy forbids export or is unverified, under another type either
+    if (held is SafeCode && (held.spaceId ?? '').isNotEmpty && (created.spaceId ?? '') != held.spaceId) {
+      final exportRule = ref.read(spaceExportRuleProvider);
+      if (exportRule.forbids(held.spaceId) || exportRule.unknown(held.spaceId)) {
+        _toast('safeCodes.move.blocked', const {}, ToastSeverity.error);
+        return false;
+      }
+    }
+    if (_alreadyHeld(created)) return false;
+    if (created case final Login login when login.passwordChangedAt == null && (login.password?.isNotEmpty ?? false)) {
+      created = login.copyWith(passwordChangedAt: _now);
+    }
+    final pick = collection != null && collection.space == created.spaceId ? collection : _collectionOf(held, created.spaceId);
+    if (pick != null) {
+      if (_refusesWrite(created, pick: pick)) return false;
+      if (!await _place(created.id, pick, session)) {
+        if (identical(state.session, session)) _toast(_addFailedOf(created), const {}, ToastSeverity.error);
+        return false;
+      }
+    }
+    if (!identical(state.session, session)) return false;
+    final result = applyConversion(state.lists, source: held, created: created, old: old, now: _now, account: _linkAccount);
+    // One this account may not change keeps naming the old item
+    bool saves(VaultEntry<Object?> entry) => switch (_current(entry)) {
+      final previous? => identical(previous, held) || _mayWrite(previous),
+      null => true,
+    };
+    _bump();
+    try {
+      // The new item's list is saved first, so a stop halfway leaves both; all or none
+      await _applyEntries(session, put: [result.created, ...result.changed.where(saves)], remove: [?result.deleted]);
+    } catch (_) {
+      _toast(_addFailedOf(created), const {}, ToastSeverity.error);
+      return false;
+    }
+    ref
+        .read(toastsProvider.notifier)
+        .show(_t('convert.done'), actionLabel: _t('app.undo'), onAction: () => unawaited(_undoTypeChange(session, result.undo)));
+    return true;
+  }
+
+  /// Takes back a change of type, in the vault it was made [from] and no other: the old item and what was linked to it are as they
+  /// were, and the new item goes.
+  Future<void> _undoTypeChange(VaultSession from, ConversionUndo undo) async {
+    final session = state.session;
+    if (session == null || !identical(session, from)) return;
+    final created = _current(undo.remove);
+    if (created != null && _refusesWrite(created)) return;
+    final back = {for (final entry in undo.restore) (entry.runtimeType, entry.id)};
+    final put = [
+      for (final entry in entriesOf(undo.apply(state.lists, now: _now)))
+        if (back.contains((entry.runtimeType, entry.id)) && _mayWrite(entry)) entry,
+    ];
+    final going = [?created];
+    _bump();
+    try {
+      // What was linked to the new item meanwhile drops that link; the old ones are saved back before the new one goes
+      await _applyEntries(
+        session,
+        put: put,
+        remove: going,
+        edits: [
+          for (final other in _linkedTo(going))
+            if (!back.contains((other.runtimeType, other.id))) _Edit(other, (held) => _droppingLinksTo(held, going)),
+        ],
+      );
+    } catch (_) {
+      _toast('trash.snack.restoreFailed', const {}, ToastSeverity.error);
+    }
+  }
+
+  /// The entry the vault holds under [entry]'s kind and id, or null.
+  VaultEntry<Object?>? _current(VaultEntry<Object?> entry) =>
+      entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == entry.id);
+
+  /// Whether the vault holds the code or key [created] already, saying so: a second copy is not added by a change of type either.
+  bool _alreadyHeld(VaultEntry<Object?> created) {
+    if (created is OtpAccount && state.accounts.any((account) => _accountKey(account) == _accountKey(created))) {
+      _toast('app.snack.accountExists', const {}, ToastSeverity.error);
+      return true;
+    }
+    if (created is! VaultKey) return false;
+    final held = heldKey(created);
+    if (held == null) return false;
+    if (held.trashedAt != null) {
+      _offerRestore(held, 'vault.snack.keyInTrash', held.name);
+    } else {
+      _toast('vault.snack.keyExists', {'name': held.name}, ToastSeverity.error);
+    }
+    return true;
+  }
+
+  /// The collection [entry] is in, when [space] is its server space: where what it is changed into stays.
+  CollectionPick? _collectionOf(VaultEntry<Object?> entry, String? space) {
+    if (space == null || space.isEmpty || space != entry.spaceId) return null;
+    final spaces = ref.read(hiddenPasswordsProvider).spaces;
+    final collection = (spaces[space] ?? spaces[serverSpaceUuidOrNull(space)])?.collections[entry.id];
+    return collection == null ? null : (space: space, collection: collection);
+  }
+
+  /// What a toast says when [entry] couldn't be added.
+  String _addFailedOf(VaultEntry<Object?> entry) => switch (entry) {
+    OtpAccount() => _accounts.messages.addFailed,
+    BackupService() => _services.messages.addFailed,
+    Login() => _logins.messages.addFailed,
+    PaymentCard() => _cards.messages.addFailed,
+    Identity() => _identities.messages.addFailed,
+    Contact() => _contacts.messages.addFailed,
+    VaultKey() => _keys.messages.addFailed,
+    _ => _notes.messages.addFailed,
+  };
 
   // Links between items (docs/crypto.md, "Item bodies", `links`; the web vault's links.ts and relink.ts)
 
