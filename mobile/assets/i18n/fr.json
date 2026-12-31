@@ -3564,7 +3564,7 @@
   "kemlock.acct.secretKey.noneNoPassword": "Ce compte n’a pas encore de clé secrète. Avec elle, vos clés d’accès peuvent aussi ouvrir votre coffre.",
   "kemlock.acct.secretKey.add": "Ajouter une clé secrète",
   "kemlock.acct.secretKey.addStronger": "Ajouter une clé secrète plus forte",
-  "kemlock.acct.secretKey.stronger": "Ajoutez une clé secrète plus forte. Sans elle, quelqu’un qui a copié des données de votre serveur ne pourrait pas deviner votre mot de passe.",
+  "kemlock.acct.secretKey.stronger": "Ajoutez une clé secrète plus forte. Avec elle, une personne ayant copié les données de votre serveur ne pourrait pas deviner votre mot de passe.",
   "kemlock.acct.secretKey.add.devices": "Une clé secrète est un long code dont un nouvel appareil a besoin en plus de votre mot de passe, et qui permet aux clés d’accès d’ouvrir votre coffre. Mettez d’abord Klavidor à jour sur vos autres appareils : les anciennes versions ne pourront plus se connecter une fois le compte doté d’une clé.",
   "kemlock.acct.secretKey.added": "Votre compte a désormais une clé secrète.",
   "kemlock.acct.secretKey.hadOne": "Ce compte a déjà une clé secrète. Ce téléphone la conserve désormais.",

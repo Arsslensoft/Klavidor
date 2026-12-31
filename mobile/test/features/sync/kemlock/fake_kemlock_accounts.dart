@@ -314,6 +314,24 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
     );
   }
 
+  /// [registerWithSecretKey] for an account still on a 128-bit key.
+  Future<void> registerWithOldSecretKey(String password, KmTestAccount account, KmSecretKey key) async {
+    secretKeyVersion = 1;
+    final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
+    final authSecret = derive2skdAuthSecret(passwordKey: master, secretKey: key.bytes, salt: fakeSalt);
+    opaqueRecord = FakeKmOpaque.record(authSecret);
+    material = account.material(
+      wrappedRoot: await wrapRootWithPasswordV2(
+        passwordKey: master,
+        secretKey: key.bytes,
+        exportKey: FakeKmOpaque.exportKey(authSecret),
+        accountId: uuidBytes(account.userId),
+        keyVersion: account.keyVersion,
+        rootKey: account.root,
+      ),
+    );
+  }
+
   Future<void> registerOpaque(String password, KmTestAccount account) async {
     final master = await deriveMasterKey(password, fakeSalt, runner: cheapArgon2);
     opaqueRecord = FakeKmOpaque.record(master);

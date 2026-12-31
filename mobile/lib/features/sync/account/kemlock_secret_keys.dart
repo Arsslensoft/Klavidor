@@ -82,8 +82,25 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   });
 
   @override
-  Future<KmSecretKey?> loadSecretKey(Uri server, String userId) async {
-    final text = await _loadText('v1', server, userId);
+  Future<KmSecretKey?> loadSecretKey(Uri server, String userId) => _loadKey('v1', server, userId);
+
+  /// The account's 128-bit key that [setAsideSecretKey] moved aside, if any.
+  Future<KmSecretKey?> asideSecretKey(Uri server, String userId) => _loadKey('aside', server, userId);
+
+  /// Moves the account's 128-bit key aside, for an account the password alone opens, as one on a restored server may: the key
+  /// stays on this phone, where a sign-in after a restore still tries it, but no proof of the password uses it.
+  Future<void> setAsideSecretKey(Uri server, String userId) => _change(keyKemlockSecretKeys, (record) {
+    final slot = _slot(server, userId);
+    final keys = _section(record, 'v1');
+    final text = keys.remove(slot);
+    if (text == null) return false;
+    record['v1'] = keys;
+    record['aside'] = _section(record, 'aside')..[slot] = text;
+    return true;
+  });
+
+  Future<KmSecretKey?> _loadKey(String section, Uri server, String userId) async {
+    final text = await _loadText(section, server, userId);
     if (text == null) return null;
     try {
       return KmSecretKey.parse(text);
@@ -387,7 +404,7 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   /// Forgets the account's keys on this phone, those still kept under an address it had before too; the pins stay.
   Future<void> forget(Uri server, {required String userId, required String email}) async {
     await _change(keyKemlockSecretKeys, (record) {
-      for (final name in const ['v1', 'v2', 'version']) {
+      for (final name in const ['v1', 'v2', 'version', 'aside']) {
         record[name] = _section(record, name)..removeWhere((slot, _) => slot.endsWith('|$userId'));
       }
       // What was noted as brought from an older address holds keys of the account too

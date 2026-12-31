@@ -128,6 +128,9 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   /// The server and address that have an account this phone asked for before: the person signs in instead.
   var _madeAlready = '';
 
+  /// Whether the person is confirming that the server was set up again.
+  var _wayOut = false;
+
   bool get _signInInstead => _madeAlready == _sheetNames;
 
   ({String token, Uri? server})? get _invitation => parseKmInvitation(_token.text);
@@ -173,6 +176,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       _busy = true;
       _error = null;
       _notice = null;
+      _wayOut = false;
     });
     final http.Client client = ref.read(kemlockClientFactoryProvider)(widget.pin);
     try {
@@ -318,6 +322,14 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     }
   }
 
+  /// The person said the server was set up again: its identity key is forgotten, and the account is asked for again.
+  Future<void> _setUpAgain() async {
+    final keys = kemlockSecretKeysOf(ref);
+    if (keys == null) return;
+    final forgot = await _run((_, server) => keys.forgetServerIdentity(server).then((_) => true));
+    if (forgot == true && mounted) await _create();
+  }
+
   Future<void> _resend() async {
     final ok = await _run((api, server) => resendKmConfirmation(api, server, _madeFor).then((_) => true));
     if (ok == true && mounted) setState(() => _notice = context.t('kemlock.acct.register.resent'));
@@ -339,6 +351,16 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
 
   Widget? get _alert {
     if (_signInInstead) return AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.register.signInInstead')));
+    if (_error case KmRegisterError(issue: KmRegisterIssue.serverChanged) && final problem) {
+      return KemlockWayOut(
+        wayOut: 'setUpAgain',
+        problem: accountProblemText(context, problem),
+        confirming: _wayOut,
+        enabled: !_busy,
+        onChoose: (chosen) => setState(() => _wayOut = chosen),
+        onConfirm: () => unawaited(_setUpAgain()),
+      );
+    }
     if (_error case final problem?) return AppAlert(severity: AlertSeverity.error, child: Text(accountProblemText(context, problem)));
     if (_notice case final text?) return AppAlert(severity: AlertSeverity.info, child: Text(text));
     return null;
