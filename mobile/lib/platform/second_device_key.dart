@@ -72,7 +72,10 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
     if (entry != null) return _open(entry);
     final made = await _make();
     // A key that can't be saved is not used
-    if (!await _save(made.entry)) return null;
+    if (!await _save(made.entry)) {
+      if (made.key case final KmSoftwarePqDeviceKey key) key.wipe();
+      return null;
+    }
     reference[kmSecondKeyEntry] = made.entry;
     return made.key;
   });
