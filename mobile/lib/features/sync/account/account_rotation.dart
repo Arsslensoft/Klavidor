@@ -41,8 +41,7 @@ import '../kemlock/km_passkey.dart';
 import '../kemlock/km_platform_passkey.dart';
 import '../kemlock/km_rotation.dart';
 import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock/km_session.dart' show keyKemlockAccount;
-import '../kemlock/km_trust.dart' show KmTrustUnavailable, kmTrustTag, kmTrustTags;
+import '../kemlock/km_trust.dart' show KmTrustUnavailable, kmTrustTag;
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_unreadable.dart';
 import '../kemlock/km_webauthn_create.dart';
@@ -57,6 +56,7 @@ import 'account_support.dart';
 import 'emergency_sheet_step.dart';
 import 'kemlock_marks.dart';
 import 'kemlock_replace_note.dart';
+import 'rotation_trust.dart';
 
 /// How this screen reaches the engine. Tests put a fake in its place.
 class KemlockRotations {
@@ -90,11 +90,6 @@ class KemlockRotations {
 }
 
 final kemlockRotationsProvider = Provider<KemlockRotations>((ref) => const KemlockRotations());
-
-/// The trusted phone's two wrapping keys as a replacement left them, sealed in the vault: which one it made, which one was
-/// in use, and the key version the new copy is of. It says which of the two the server's copy needs once the replacement is
-/// over, without asking the person to open either.
-const _trustRecord = 'backmycodes_kemlock_rotation_trust';
 
 /// The sealed note that a replacement of the vault key, or the move of the shared spaces to it, may not be over, with the
 /// account it is of. The engine's journal goes as soon as the server takes the new keys, and the spaces move after that.
@@ -704,31 +699,15 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     });
   }
 
-  /// Deletes the wrapping key of the trusted phone's copy that nothing needs: the one a replacement made while the server
-  /// still has the old copy, or the other once it has the new one. While a run is unfinished both may be needed, unless
-  /// [running]: the engine asks for a copy only while the server still has the old key.
+  /// Deletes the trusted phone's wrapping keys that nothing needs ([settleRotationTrustKeys]).
   Future<void> _settleTrustKeys({bool running = false}) async {
     final host = ref.read(kemlockHostProvider);
     if (host == null) return;
+    final rotations = ref.read(kemlockRotationsProvider);
+    final wrapper = ref.read(kemlockTrustProvider).wrapper;
     try {
-      final record = await host.values.load(_trustRecord);
-      if (record is! Map<String, Object?>) return;
-      String? unused;
-      if (running) {
-        unused = record['made'] as String?;
-      } else {
-        if (await ref.read(kemlockRotationsProvider).pending(host.values) != null || !mounted) return;
-        final stored = await host.values.load(keyKemlockAccount);
-        if (stored is Map<String, Object?> && stored['accountId'] == record['accountId']) {
-          final account = KmAccount.fromJson(stored);
-          final installed = account.keyVersion >= (record['keyVersion']! as int);
-          account.wipeSecrets();
-          unused = (installed ? record['spare'] : record['made']) as String?;
-        }
-      }
-      if (unused != null && mounted) await ref.read(kemlockTrustProvider).wrapper.delete(unused);
-      host.values.remove(_trustRecord);
-      _copy = null;
+      final settled = await settleRotationTrustKeys(host.values, wrapper, pending: () => rotations.pending(host.values), running: running);
+      if (settled) _copy = null;
     } on Object catch (error) {
       debugPrint('Deleting the spare trust key failed: ${error.runtimeType}');
     }
@@ -865,8 +844,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
         keyVersion: keyVersion,
       );
       if (sealed != null) {
-        await host?.values.save(_trustRecord, {
-          'made': kmTrustTags(tag).take(2).firstWhere((slot) => slot != sealed.spare),
+        await host?.values.save(keyRotationTrust, {
+          'made': sealed.made,
           'spare': sealed.spare,
           'keyVersion': keyVersion,
           'accountId': accountId,
@@ -890,6 +869,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       host.requireHome(target);
       final trust = ref.read(kemlockTrustProvider);
       final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, account.accountId);
+      // What a replacement noted about the keys says nothing of the ones this makes
+      host.values.remove(keyRotationTrust);
       try {
         await connection.call(
           (token) => trust.trust(

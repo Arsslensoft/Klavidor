@@ -25,6 +25,7 @@ import '../settings/auto_lock.dart';
 import 'account/kemlock_marks.dart';
 import 'account/kemlock_replace_note.dart';
 import 'account/kemlock_secret_keys.dart';
+import 'account/rotation_trust.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_account_changes.dart' show KmHeldSecretKey;
 import 'kemlock/km_api.dart';
@@ -401,8 +402,10 @@ class KmSetupFlow {
   /// an approval or the password.
   Future<KmAccount?> openWithTrust(KmSession session) async {
     trustCancelled = false;
+    // The copy isn't moved to another key while a replacement of the account's keys may still need the one it is under
+    final waits = await KmRotation.pending(values) != null || await values.load(keyRotationTrust) != null;
     try {
-      return await signIn.openWithTrust(session, trust, kmTrustTag(vaultId, session.userId));
+      return await signIn.openWithTrust(session, trust, kmTrustTag(vaultId, session.userId), move: !waits);
     } on KmTrustUnreadable {
       return null;
     } on KmTrustCancelled {
@@ -437,6 +440,8 @@ class KmSetupFlow {
     await _keepSecretKey(session, signed);
     var trusted = false;
     if (trustPhone) {
+      // What a replacement noted about the trusted keys says nothing of the ones this makes
+      values.remove(keyRotationTrust);
       try {
         await signIn.trustThisPhone(session, account, trust, kmTrustTag(vaultId, session.userId));
         trusted = true;

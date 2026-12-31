@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show uuidBytes;
+import '../features/sync/account/account_rotation.dart' show kemlockRotationsProvider;
+import '../features/sync/account/rotation_trust.dart';
 import '../features/sync/kemlock/km_failover.dart' show failoverFailures;
 import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
@@ -136,17 +138,24 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     }
   }
 
-  /// Looks after this phone's trust while the account is open. A phone trusted by an earlier version holds a key that
-  /// asks for nothing: its copy of the account key moves to one that asks for the person, and the old key goes
+  /// Looks after this phone's trust while the account is open. A phone trusted by an earlier version holds a key of an
+  /// earlier kind: its copy of the account key moves to one of the kind made now, and the old key goes
   /// (`KmTrust.upgrade`). A key that stopped working, as one does when the screen lock is removed, is made again with a
-  /// new copy. Only the home server holds that copy. A failure is tried again the next time the vault opens.
+  /// new copy. Only the home server holds that copy. Nothing is touched while a replacement of the vault key may still
+  /// need one of the keys. A failure is tried again the next time the vault opens.
   Future<void> _upgradeTrust(KmHost host, KemlockTarget target) async {
     try {
       final trust = ref.read(kemlockTrustProvider);
+      final keys = ref.read(deviceKeysProvider);
+      final rotations = ref.read(kemlockRotationsProvider);
       final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, target.accountId);
-      final older = await trust.needsUpgrade(tag);
       // With a key that works there is nothing to ask the server about
-      if (!older && await kmTrustKeyUsable(ref.read(deviceKeysProvider), tag)) return;
+      if (!await trust.needsUpgrade(tag) && await kmTrustKeyUsable(keys, tag)) return;
+      Future<Object?> pending() => rotations.pending(host.values);
+      await settleRotationTrustKeys(host.values, trust.wrapper, pending: pending);
+      if (await pending() != null) return;
+      final older = await trust.needsUpgrade(tag);
+      if (!older && await kmTrustKeyUsable(keys, tag)) return;
       var dead = false;
       await host.withAccount<void>(target, (connection, account) async {
         if (connection.server != Uri.parse(target.home.url)) return;
@@ -165,6 +174,8 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
               keyVersion: account.keyVersion,
             ),
           );
+          // It moved nothing and the keys it has don't work: the phone has no screen lock now
+          dead = !await kmTrustKeyUsable(keys, tag) && await trust.holdsKey(tag);
           return;
         }
         // Only a phone the server keeps a copy for was trusted

@@ -230,7 +230,8 @@ void main() {
     );
     final blob = await tester.runAsync(
       () => trust.seal(
-        tag: kmTrustTag(kit.container.read(vaultControllerProvider).vault.id, _account.userId),
+        // A key of the kind an iPhone makes now: an earlier one would be moved once the account is open
+        tag: kmTrustTags(kmTrustTag(kit.container.read(vaultControllerProvider).vault.id, _account.userId)).first,
         rootKey: _account.root,
         accountId: uuidBytes(_account.userId),
         deviceId: uuidBytes(FakeKemlockServer.deviceId),

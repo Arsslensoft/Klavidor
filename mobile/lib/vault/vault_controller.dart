@@ -908,7 +908,7 @@ class VaultController extends Notifier<VaultState> {
         attemptKey(() => deviceKeys.delete(kmDeviceKeyTag(id))),
         for (final tag in agentHwTags) attemptKey(() => deviceKeys.delete(tag)),
         if (accountId != null)
-          // Core keeps the trusted-device key under one of two tags, and both go
+          // Core keeps the trusted-device key under one of several tags, and all go
           for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attemptKey(() => deviceKeys.delete(tag)),
       ] else ...[
         attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
