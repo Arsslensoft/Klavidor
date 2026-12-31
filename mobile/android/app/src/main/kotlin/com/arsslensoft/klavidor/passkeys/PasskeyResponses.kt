@@ -45,37 +45,43 @@ object PasskeyResponses {
         val algorithm = requireNotNull(options.choose(mlDsa)) { "The site takes no kind of passkey Klavidor makes" }
         require(key == null || key.algorithm == algorithm) { "The key isn't of the chosen kind" }
         val made = key ?: newPasskeyKey(algorithm)
-        val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, made.coseKey())
-        val id = B64.url(credentialId)
-        val json = Json.write(
-            linkedMapOf(
-                "id" to id,
-                "rawId" to id,
-                "type" to "public-key",
-                "authenticatorAttachment" to "platform",
-                "response" to linkedMapOf(
-                    "clientDataJSON" to B64.url(clientDataJson("webauthn.create", options.challenge, origin).toByteArray(Charsets.UTF_8)),
-                    "attestationObject" to B64.url(PasskeyBytes.attestationObject(authData)),
-                    "authenticatorData" to B64.url(authData),
-                    "transports" to listOf("internal"),
-                    "publicKeyAlgorithm" to algorithm.cose,
-                    "publicKey" to B64.url(made.spki()),
+        val json: String
+        val record: InboxRecord
+        try {
+            val authData = PasskeyBytes.registrationAuthData(rpId, credentialId, made.coseKey())
+            val id = B64.url(credentialId)
+            json = Json.write(
+                linkedMapOf(
+                    "id" to id,
+                    "rawId" to id,
+                    "type" to "public-key",
+                    "authenticatorAttachment" to "platform",
+                    "response" to linkedMapOf(
+                        "clientDataJSON" to B64.url(clientDataJson("webauthn.create", options.challenge, origin).toByteArray(Charsets.UTF_8)),
+                        "attestationObject" to B64.url(PasskeyBytes.attestationObject(authData)),
+                        "authenticatorData" to B64.url(authData),
+                        "transports" to listOf("internal"),
+                        "publicKeyAlgorithm" to algorithm.cose,
+                        "publicKey" to B64.url(made.spki()),
+                    ),
+                    "clientExtensionResults" to if (options.credProps) mapOf("credProps" to mapOf("rk" to true)) else emptyMap(),
                 ),
-                "clientExtensionResults" to if (options.credProps) mapOf("credProps" to mapOf("rk" to true)) else emptyMap(),
-            ),
-        )
-        val record = InboxRecord(
-            credentialId = id,
-            rpId = rpId,
-            rpName = options.rpName,
-            userHandle = B64.url(options.userHandle),
-            userName = options.userName,
-            userDisplayName = options.userDisplayName,
-            privateKey = B64.encode(made.toPkcs8()),
-            createdAt = createdAt,
-            algorithm = algorithm.cose,
-        )
-        if (key == null) made.wipe()
+            )
+            record = InboxRecord(
+                credentialId = id,
+                rpId = rpId,
+                rpName = options.rpName,
+                userHandle = B64.url(options.userHandle),
+                userName = options.userName,
+                userDisplayName = options.userDisplayName,
+                privateKey = B64.encode(made.toPkcs8()),
+                createdAt = createdAt,
+                algorithm = algorithm.cose,
+            )
+        } finally {
+            // Only a key made here: one the caller gave is the caller's
+            if (key == null) made.wipe()
+        }
         return Created(record, json)
     }
 
