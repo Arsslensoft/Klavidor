@@ -86,6 +86,23 @@ void main() {
     expect(clipboard, isEmpty);
   });
 
+  testWidgets('says to update for a passkey of a kind this version can’t use', (tester) async {
+    await openVaultTab(tester, passkeys: [Passkey.fromJson({..._github.toJson(), 'algorithm': -999})]);
+
+    await tapOn(tester, find.text('GitHub'));
+
+    final sheet = find.byType(PasskeySheet);
+    expect(find.descendant(of: sheet, matching: find.text(t('passkeys.unsupported'))), findsOneWidget);
+  });
+
+  testWidgets('says nothing of updating for the kinds it can use', (tester) async {
+    await openVaultTab(tester, passkeys: [Passkey.fromJson({..._github.toJson(), 'algorithm': -50})]);
+
+    await tapOn(tester, find.text('GitHub'));
+
+    expect(find.byKey(const ValueKey('passkey-unsupported')), findsNothing);
+  });
+
   testWidgets('saves a label, a note and tags', (tester) async {
     final app = await openVaultTab(tester);
     await tapOn(tester, find.text('GitHub'));
