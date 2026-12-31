@@ -118,7 +118,10 @@ jobs:
       - name: Build the app bundle, unsigned
         env:
           BUILD_NUMBER: ${{ steps.number.outputs.build_number }}
-        run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release --build-number "$BUILD_NUMBER"
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release --build-number "$BUILD_NUMBER"
+          # Without the library a phone signs with the Dart ML-DSA, and nothing else shows that
+          dart run tool/release/check_mldsa.dart build/app/outputs/bundle/release/app-release.aab
 
       - name: Checksum of the bundle
         id: bundle
@@ -250,6 +253,8 @@ jobs:
           xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
             CODE_SIGNING_ALLOWED=NO -quiet
+          # Dart looks ML-DSA up by name: without it the app signs with the Dart code, and nothing else shows that
+          nm -gU "$RUNNER_TEMP/Kemlock.xcarchive/Products/Applications/Runner.app/Runner" | grep ' _kmldsa_sign$'
           # One file, so that the links and file modes of the archive survive the artifact
           tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/Kemlock.xcarchive.tar" Kemlock.xcarchive
           echo "sha256=$(shasum -a 256 "$RUNNER_TEMP/Kemlock.xcarchive.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"

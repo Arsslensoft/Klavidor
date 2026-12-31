@@ -119,7 +119,7 @@ Klavidor is a local-first, post-quantum encrypted authenticator and password man
 - sinks: Vault unlock (`hmac-secret`), credential/PIN/PIV/OpenPGP card management commands, in-memory buffer accumulation.
 
 ### S8 Build, CI & Release Supply Chain
-- paths: `.github/workflows/**`, `tool/**`, `mobile/tool/**`, `mobile/packages/kemlock_ports/**`, `mobile/packages/parts_free/**`, `mobile/packages/parts_store/**`, `mobile/pubspec.yaml`, `mobile/pubspec.lock`, `mobile/pubspec.free.lock`
+- paths: `.github/workflows/**`, `tool/**`, `mobile/tool/**`, `mobile/native/**`, `mobile/packages/kemlock_ports/**`, `mobile/packages/parts_free/**`, `mobile/packages/parts_store/**`, `mobile/pubspec.yaml`, `mobile/pubspec.lock`, `mobile/pubspec.free.lock`
 - reached by: P6
 - input: Pull requests, dependency updates, git tags (`v*`), and build scripts.
 - invariants:
@@ -152,3 +152,4 @@ Klavidor is a local-first, post-quantum encrypted authenticator and password man
 - G2 Secret clipboard containment: Copied secrets are marked sensitive on Android and `localOnly` with expiration on iOS, and auto-cleared only if the clipboard still holds Klavidor's token. Enforced: `mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/clipboard/SecretClipboard.kt` `SecretClipboard.copy`, `SecretClipboard.clearIfOurs`; `mobile/ios/Runner/SecretPasteboard.swift` `SecretPasteboard.copy`, `SecretPasteboard.clearIfOurs`.
 - G3 Startup cleanup and offline backstop: App startup installs `GatedHttpOverrides`, finishes any interrupted vault erase, and sweeps leftover PGP/share scratch files. Enforced: `mobile/lib/main.dart` `main` (`GatedHttpOverrides`, `finishCutShortErase`, `sweepPgpTempAtStart`, `sweepPhoneScratch`).
 - G4 Single shared Android engine immunity to intent lifecycle flags: `MainActivity` refuses intent-driven engine destruction so no external intent can tear down an open vault session unexpectedly. Enforced: `mobile/android/app/src/main/kotlin/com/arsslensoft/klavidor/MainActivity.kt` `MainActivity.shouldDestroyEngineWithHost`.
+- G5 ML-DSA runs in mldsa-native, a constant-time C library built from the sources in `mobile/native/mldsa`: `sig1` and `sig2` sign with it in every isolate that signs, and the lengths of everything handed to it are checked on both sides of the boundary. A phone whose library does not load still works, with the Dart code, which is not constant-time; it says so in its log and in About’s technical details, and a build that lacks the library for a processor it ships to fails its checks. The OpenSSH, OpenPGP and `ssh-mldsa44-ed25519` signers use the Dart code. Enforced: `mobile/lib/platform/native_ml_dsa.dart` `phoneMlDsa`, `recordMlDsa`; `mobile/native/mldsa/kmldsa.c`; `mobile/tool/release/check_mldsa.dart` `missingMlDsa`.

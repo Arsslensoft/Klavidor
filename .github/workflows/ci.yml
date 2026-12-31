@@ -152,6 +152,10 @@ jobs:
       - name: Analyze
         run: flutter analyze && flutter analyze packages/parts_${{ matrix.build }}
 
+      # The library the tests load, built for this machine (native/mldsa). Without it they fail.
+      - name: Build ML-DSA's library for the tests
+        run: cmake -S native/mldsa -B build/mldsa-host && cmake --build build/mldsa-host
+
       - name: Test
         run: flutter test ${{ matrix.coverage }} && flutter test packages/parts_${{ matrix.build }}/test
 
@@ -216,6 +220,9 @@ jobs:
         run: |
           # gradlew and its wrapper jar are made by Flutter, not kept in git: --config-only writes them, and builds nothing
           (cd .. && flutter build apk --config-only --debug)
+          # The library MlDsaTest loads: a JVM can't load the Android one (native/mldsa/CMakeLists.txt)
+          JAVA_HOME="$JAVA_HOME_17_X64" cmake -S ../native/mldsa -B ../build/mldsa-host -DKLAVIDOR_MLDSA_JNI=ON
+          cmake --build ../build/mldsa-host
           JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --dependency-verification strict \
             :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest
 
@@ -268,6 +275,10 @@ jobs:
       - name: Build the ${{ matrix.build }} build
         run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --debug
 
+      # Without it a phone signs with the Dart ML-DSA, and nothing else shows that
+      - name: Check the ML-DSA library is in the build
+        run: dart run tool/release/check_mldsa.dart build/app/outputs/flutter-apk/app-debug.apk
+
       # The libraries the release build ships, held to licences an AGPL-3.0-only program may carry.
       - name: Check the Android libraries' licences
         working-directory: mobile/android
@@ -286,13 +297,16 @@ jobs:
       # mobile/tool/release/build.sh.
       - name: Release build of the store build
         if: matrix.build == 'store'
-        run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release
+          dart run tool/release/check_mldsa.dart build/app/outputs/bundle/release/app-release.aab
 
       - name: Release build of the free build, and check it is free
         if: matrix.build == 'free'
         run: |
           JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --release --split-per-abi
           dart run tool/release/check_free.dart build/app/outputs/flutter-apk/app-*-release.apk
+          dart run tool/release/check_mldsa.dart build/app/outputs/flutter-apk/app-*-release.apk
 
       # The resource shrinker drops what is only found by name, and without its icon no notification shows. The bundle keeps
       # the file's name; an APK's files are renamed, and its resource table has the name.
@@ -367,6 +381,8 @@ jobs:
           xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
             CODE_SIGNING_ALLOWED=NO -quiet
+          # Dart looks ML-DSA up by name: without it the app signs with the Dart code, and nothing else shows that
+          nm -gU "$RUNNER_TEMP/Kemlock.xcarchive/Products/Applications/Runner.app/Runner" | grep ' _kmldsa_sign$'
 
   gate:
     name: CI gate
