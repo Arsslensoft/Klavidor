@@ -12,6 +12,11 @@ import '../kemlock/km_trust.dart' show KmKeyWrapper;
 /// replacement is over, without asking the person to open any.
 const keyRotationTrust = 'backmycodes_kemlock_rotation_trust';
 
+/// Whether no replacement of the vault key may still need one of the trusted phone's keys: none is unfinished ([pending]
+/// answers null), and no note of one is left. Core asks it before it moves the phone's copy to another key.
+Future<bool> rotationTrustFree(KmVaultValues values, Future<Object?> Function() pending) async =>
+    await pending() == null && await values.load(keyRotationTrust) == null;
+
 /// Deletes the wrapping keys that nothing needs: the one a replacement made while the server still has the old copy, or
 /// those from before it once it has the new one. While a run is unfinished any may be needed, unless [running]: the
 /// engine asks for a copy only while the server still has the old key. [pending] says whether a run is unfinished.

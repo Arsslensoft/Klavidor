@@ -402,10 +402,14 @@ class KmSetupFlow {
   /// an approval or the password.
   Future<KmAccount?> openWithTrust(KmSession session) async {
     trustCancelled = false;
-    // The copy isn't moved to another key while a replacement of the account's keys may still need the one it is under
-    final waits = await KmRotation.pending(values) != null || await values.load(keyRotationTrust) != null;
     try {
-      return await signIn.openWithTrust(session, trust, kmTrustTag(vaultId, session.userId), move: !waits);
+      return await signIn.openWithTrust(
+        session,
+        trust,
+        kmTrustTag(vaultId, session.userId),
+        // The copy isn't moved to another key while a replacement of the account's keys may still need its own
+        mayMove: () => rotationTrustFree(values, () => KmRotation.pending(values)),
+      );
     } on KmTrustUnreadable {
       return null;
     } on KmTrustCancelled {

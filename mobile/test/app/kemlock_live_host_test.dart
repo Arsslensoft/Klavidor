@@ -127,6 +127,38 @@ void main() {
     );
   }
 
+  testWidgets('an iPhone whose stored copy no key here opens gets a new one', (tester) async {
+    final account = (await tester.runAsync(() => KmTestAccount.create(_target.accountId)))!;
+    // As a server restored from an older backup holds one
+    final server = FakeKemlockAccountServer(userId: account.userId)..keyCopy = {'wrappedKey': 'AAAA', 'protection': 'secure-enclave'};
+    final host = await signedInHost(server, account);
+    final keys = FakeDeviceKeys();
+    final first = 'trust3.main.${_target.accountId}';
+    await keys.create(first, DeviceKeyUse.wrapping);
+    final kit = SyncSheetKit();
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+      overrides: [
+        deviceKeysProvider.overrideWithValue(keys),
+        kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'))),
+      ],
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+
+    await kit.open(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+
+    expect(server.keyCopy!['wrappedKey'], isNot('AAAA'));
+    expect(await keys.usable('$first.2'), isTrue);
+    expect(keys.calls.where((call) => call.startsWith('unwrap')), isEmpty);
+  });
+
   testWidgets('opens the socket on a resume that follows no show', (tester) async {
     final kit = SyncSheetKit();
     await kit.pump(

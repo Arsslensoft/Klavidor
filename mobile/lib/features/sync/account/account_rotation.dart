@@ -842,6 +842,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
         accountId: uuidBytes(accountId),
         deviceId: uuidBytes(connection.session.deviceId),
         keyVersion: keyVersion,
+        // Asked only when two keys are here, to leave the one the server's copy names
+        stored: () async => (await connection.call((token) => connection.api.keyCopy(connection.server, token)))?.wrappedKey,
       );
       if (sealed != null) {
         await host?.values.save(keyRotationTrust, {
