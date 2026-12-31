@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -34,6 +35,232 @@ List<(Map<String, Object?>, Map<String, Object?>)> _cases(MlDsaLevel level, Stri
   for (final group in _objects(_acvp(level, '-$kind')['testGroups']))
     for (final v in _objects(group['tests'])) (group, v),
 ];
+
+typedef _Bytes = ffi.Pointer<ffi.Uint8>;
+
+// kmldsa.h's functions as they are exported, under the Dart class that checks lengths before it calls them.
+typedef _AllocNative = _Bytes Function(ffi.Size length);
+typedef _Alloc = _Bytes Function(int length);
+typedef _FreeNative = ffi.Void Function(ffi.Pointer<ffi.Void> pointer);
+typedef _Free = void Function(ffi.Pointer<ffi.Void> pointer);
+typedef _PublicKeyNative = ffi.Int32 Function(ffi.Int32, _Bytes, ffi.Size, _Bytes, ffi.Size);
+typedef _PublicKey = int Function(int, _Bytes, int, _Bytes, int);
+typedef _KeypairNative = ffi.Int32 Function(ffi.Int32, _Bytes, ffi.Size, _Bytes, ffi.Size, _Bytes, ffi.Size);
+typedef _Keypair = int Function(int, _Bytes, int, _Bytes, int, _Bytes, int);
+typedef _SignNative = ffi.Int32 Function(
+  ffi.Int32,
+  _Bytes,
+  ffi.Size,
+  _Bytes,
+  ffi.Size,
+  _Bytes,
+  ffi.Size,
+  _Bytes,
+  ffi.Size,
+  _Bytes,
+  ffi.Size,
+);
+typedef _Sign = int Function(int, _Bytes, int, _Bytes, int, _Bytes, int, _Bytes, int, _Bytes, int);
+typedef _VerifyNative = ffi.Int32 Function(ffi.Int32, _Bytes, ffi.Size, _Bytes, ffi.Size, _Bytes, ffi.Size, _Bytes, ffi.Size);
+typedef _Verify = int Function(int, _Bytes, int, _Bytes, int, _Bytes, int, _Bytes, int);
+
+/// What kmldsa.c itself refuses (KMLDSA_BAD_ARGUMENT): Kotlin and Swift call it too.
+void _refusedByC() {
+  group('kmldsa.c refuses', () {
+    const ok = 0;
+    const badArgument = -1;
+    const level = MlDsaLevel.l44;
+    const messageLength = 16;
+    // Longer than any length handed over below, so a missing check reads and writes memory that is there.
+    const room = 8192;
+
+    late _Free free;
+    late _PublicKey publicKeyOf;
+    late _Keypair keypair;
+    late _Sign signSeed;
+    late _Sign signSecretKey;
+    late _Verify verify;
+    late _Bytes seed, pk, sk, message, context, rnd, signature;
+
+    setUpAll(() {
+      final library = ffi.DynamicLibrary.open(_libraryPath);
+      final alloc = library.lookupFunction<_AllocNative, _Alloc>('kmldsa_alloc');
+      free = library.lookupFunction<_FreeNative, _Free>('kmldsa_free');
+      publicKeyOf = library.lookupFunction<_PublicKeyNative, _PublicKey>('kmldsa_public_key');
+      keypair = library.lookupFunction<_KeypairNative, _Keypair>('kmldsa_keypair');
+      signSeed = library.lookupFunction<_SignNative, _Sign>('kmldsa_sign');
+      signSecretKey = library.lookupFunction<_SignNative, _Sign>('kmldsa_sign_with_secret_key');
+      verify = library.lookupFunction<_VerifyNative, _Verify>('kmldsa_verify');
+      [seed, pk, sk, message, context, rnd, signature] = [for (var i = 0; i < 7; i++) alloc(room)];
+    });
+
+    tearDownAll(() {
+      for (final buffer in [seed, pk, sk, message, context, rnd, signature]) {
+        free(buffer.cast());
+      }
+    });
+
+    // Each call is a good one but for what it is given; the first expectation of each test shows the good one passes.
+    int publicKeyCall({int? set, _Bytes? seedAt, int seedLength = 32, _Bytes? pkAt, int? pkLength}) =>
+        publicKeyOf(set ?? level.parameterSet, seedAt ?? seed, seedLength, pkAt ?? pk, pkLength ?? level.publicKeyLength);
+
+    int keypairCall({int? set, _Bytes? seedAt, int seedLength = 32, _Bytes? pkAt, int? pkLength, _Bytes? skAt, int? skLength}) => keypair(
+      set ?? level.parameterSet,
+      seedAt ?? seed,
+      seedLength,
+      pkAt ?? pk,
+      pkLength ?? level.publicKeyLength,
+      skAt ?? sk,
+      skLength ?? level.secretKeyLength,
+    );
+
+    int signCall(
+      _Sign function,
+      _Bytes key,
+      int goodKeyLength, {
+      int? set,
+      _Bytes? keyAt,
+      int? keyLength,
+      _Bytes? messageAt,
+      int length = messageLength,
+      _Bytes? contextAt,
+      int contextLength = 0,
+      _Bytes? rndAt,
+      int rndLength = 32,
+      _Bytes? signatureAt,
+      int? signatureLength,
+    }) => function(
+      set ?? level.parameterSet,
+      keyAt ?? key,
+      keyLength ?? goodKeyLength,
+      messageAt ?? message,
+      length,
+      contextAt ?? context,
+      contextLength,
+      rndAt ?? rnd,
+      rndLength,
+      signatureAt ?? signature,
+      signatureLength ?? level.signatureLength,
+    );
+
+    int verifyCall({
+      int? set,
+      _Bytes? pkAt,
+      int? pkLength,
+      _Bytes? messageAt,
+      int length = messageLength,
+      _Bytes? contextAt,
+      int contextLength = 0,
+      _Bytes? signatureAt,
+      int? signatureLength,
+    }) => verify(
+      set ?? level.parameterSet,
+      pkAt ?? pk,
+      pkLength ?? level.publicKeyLength,
+      messageAt ?? message,
+      length,
+      contextAt ?? context,
+      contextLength,
+      signatureAt ?? signature,
+      signatureLength ?? level.signatureLength,
+    );
+
+    test('a bad argument to key generation', () {
+      expect(publicKeyCall(), ok);
+      expect(keypairCall(), ok);
+      for (final set in [0, 43, 66, -1]) {
+        expect(publicKeyCall(set: set), badArgument, reason: 'level $set');
+        expect(keypairCall(set: set), badArgument, reason: 'level $set');
+      }
+      for (final length in [0, 31, 33]) {
+        expect(publicKeyCall(seedLength: length), badArgument, reason: 'seed of $length');
+        expect(keypairCall(seedLength: length), badArgument, reason: 'seed of $length');
+      }
+      expect(publicKeyCall(pkLength: level.publicKeyLength - 1), badArgument);
+      expect(keypairCall(pkLength: level.publicKeyLength + 1), badArgument);
+      expect(keypairCall(skLength: level.secretKeyLength - 1), badArgument);
+      expect(publicKeyCall(seedAt: ffi.nullptr), badArgument);
+      expect(publicKeyCall(pkAt: ffi.nullptr), badArgument);
+      expect(keypairCall(seedAt: ffi.nullptr), badArgument);
+      expect(keypairCall(pkAt: ffi.nullptr), badArgument);
+      expect(keypairCall(skAt: ffi.nullptr), badArgument);
+    });
+
+    test('a bad argument to signing', () {
+      expect(keypairCall(), ok);
+      for (final (name, function, key, goodLength) in [
+        ('kmldsa_sign', signSeed, seed, 32),
+        ('kmldsa_sign_with_secret_key', signSecretKey, sk, level.secretKeyLength),
+      ]) {
+        int call({
+          int? set,
+          _Bytes? keyAt,
+          int? keyLength,
+          _Bytes? messageAt,
+          int length = messageLength,
+          _Bytes? contextAt,
+          int contextLength = 0,
+          _Bytes? rndAt,
+          int rndLength = 32,
+          _Bytes? signatureAt,
+          int? signatureLength,
+        }) => signCall(
+          function,
+          key,
+          goodLength,
+          set: set,
+          keyAt: keyAt,
+          keyLength: keyLength,
+          messageAt: messageAt,
+          length: length,
+          contextAt: contextAt,
+          contextLength: contextLength,
+          rndAt: rndAt,
+          rndLength: rndLength,
+          signatureAt: signatureAt,
+          signatureLength: signatureLength,
+        );
+
+        expect(call(contextLength: 255), ok, reason: name);
+        // A null pointer is allowed with length 0.
+        expect(
+          call(messageAt: ffi.nullptr, length: 0, contextAt: ffi.nullptr),
+          ok,
+          reason: name,
+        );
+        for (final set in [0, 43, 66, -1]) {
+          expect(call(set: set), badArgument, reason: '$name, level $set');
+        }
+        expect(call(keyLength: goodLength - 1), badArgument, reason: name);
+        expect(call(keyLength: goodLength + 1), badArgument, reason: name);
+        expect(call(contextLength: 256), badArgument, reason: name);
+        expect(call(rndLength: 31), badArgument, reason: name);
+        expect(call(signatureLength: level.signatureLength - 1), badArgument, reason: name);
+        expect(call(keyAt: ffi.nullptr), badArgument, reason: name);
+        expect(call(messageAt: ffi.nullptr), badArgument, reason: name);
+        expect(call(contextAt: ffi.nullptr, contextLength: 1), badArgument, reason: name);
+        expect(call(rndAt: ffi.nullptr), badArgument, reason: name);
+        expect(call(signatureAt: ffi.nullptr), badArgument, reason: name);
+      }
+    });
+
+    test('a bad argument to verification', () {
+      expect(keypairCall(), ok);
+      expect(signCall(signSecretKey, sk, level.secretKeyLength), ok);
+      expect(verifyCall(), ok);
+      for (final set in [0, 43, 66, -1]) {
+        expect(verifyCall(set: set), badArgument, reason: 'level $set');
+      }
+      expect(verifyCall(pkLength: level.publicKeyLength - 1), badArgument);
+      expect(verifyCall(signatureLength: level.signatureLength + 1), badArgument);
+      expect(verifyCall(contextLength: 256), badArgument);
+      expect(verifyCall(pkAt: ffi.nullptr), badArgument);
+      expect(verifyCall(messageAt: ffi.nullptr), badArgument);
+      expect(verifyCall(contextAt: ffi.nullptr, contextLength: 1), badArgument);
+      expect(verifyCall(signatureAt: ffi.nullptr), badArgument);
+    });
+  });
+}
 
 Uint8List _hex(Map<String, Object?> v, String field) {
   final text = v[field]! as String;
@@ -135,6 +362,8 @@ void main() {
       });
     });
   }
+
+  _refusedByC();
 
   group('in the app', () {
     final key = Uint8List(64)..fillRange(0, 64, 7);
