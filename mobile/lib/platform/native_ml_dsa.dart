@@ -26,8 +26,8 @@ const _maxContextLength = 255;
 const _ok = 0;
 const _invalidSignature = 1;
 
-/// The ML-DSA of this phone.
-MlDsaProvider phoneMlDsa() => NativeMlDsa.tryOpen() ?? dartMlDsa();
+/// The ML-DSA of this phone. Tests name another [library], such as one that is missing.
+MlDsaProvider phoneMlDsa([@visibleForTesting String? library]) => NativeMlDsa.tryOpen(library) ?? dartMlDsa();
 
 /// Whether this phone signs with the Dart code, which is not constant-time:
 /// the library did not load.

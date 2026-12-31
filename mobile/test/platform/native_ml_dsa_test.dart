@@ -19,6 +19,10 @@ final _libraryPath =
 // Top level, so what goes to another isolate captures nothing from a test.
 MlDsaProvider _hostMlDsa() => NativeMlDsa.open(_libraryPath);
 
+// By a path of its own: once the host's library is loaded, the loader finds it again by its bare name.
+final _missingLibrary = '${Directory.current.path}/build/no-such-library.so';
+MlDsaProvider _phoneWithoutLibrary() => phoneMlDsa(_missingLibrary);
+
 Future<bool> _isNativeInBackground() => runInBackground(() => mlDsa is NativeMlDsa);
 
 Future<Uint8List> _signInBackground(Uint8List key) => runInBackground(() => Sig2.sign(key, _message, context: SignContext.bundle));
@@ -371,14 +375,13 @@ void main() {
     tearDown(() => mlDsaFactory = dartMlDsa);
 
     test('the Dart code signs on a phone whose library does not load', () {
-      expect(NativeMlDsa.tryOpen('${Directory.current.path}/build/no-such-library.so'), isNull);
-      // The build machine has no libklavidor_mldsa.so where the loader looks
-      expect(phoneMlDsa(), isA<DartMlDsa>());
+      expect(NativeMlDsa.tryOpen(_missingLibrary), isNull);
+      expect(_phoneWithoutLibrary(), isA<DartMlDsa>());
     });
 
     test('notes a phone that signs with the Dart code, and no other', () {
       final notes = <String>[];
-      mlDsaFactory = phoneMlDsa;
+      mlDsaFactory = _phoneWithoutLibrary;
       expect(signsWithDartMlDsa, isTrue);
       recordMlDsa(notes.add);
       expect(notes, [contains('not constant-time')]);
