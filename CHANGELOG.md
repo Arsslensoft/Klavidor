@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0](https://github.com/Arsslensoft/Klavidor/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### Features
+
+* **sync:** keep sign-ins, devices and passkeys safe from quantum computers ([#118](https://github.com/Arsslensoft/Klavidor/issues/118)) ([895e656](https://github.com/Arsslensoft/Klavidor/commit/895e6561a092a28212c6425eeaefbc806ffe750d))
+* **vault:** change an item's type ([#119](https://github.com/Arsslensoft/Klavidor/issues/119)) ([d75f29b](https://github.com/Arsslensoft/Klavidor/commit/d75f29b3a1098e36caddd3529627811bc7bfd842))
+
+
+### Bug Fixes
+
+* **settings:** show the licences of the fonts and the code from others ([#115](https://github.com/Arsslensoft/Klavidor/issues/115)) ([2309a28](https://github.com/Arsslensoft/Klavidor/commit/2309a2851fb02ef33b403045ba53dc13db65cffd))
+
+
+### Refactoring
+
+* **mobile:** name the code Klavidor ([#120](https://github.com/Arsslensoft/Klavidor/issues/120)) ([87c6b1c](https://github.com/Arsslensoft/Klavidor/commit/87c6b1c99d3573753b138bac5825018c09d25875))
+
+
+### Documentation
+
+* **repo:** allow google's closed libraries and the app stores' terms ([#117](https://github.com/Arsslensoft/Klavidor/issues/117)) ([dfe2f53](https://github.com/Arsslensoft/Klavidor/commit/dfe2f531b10e73f2441c0ad15c562e8f8e3b4f52))
+
 ## [0.4.0](https://github.com/Arsslensoft/Klavidor/compare/v0.3.0...v0.4.0) (2026-12-29)
 
 
