@@ -8,8 +8,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/features/recovery/shamir.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/recovery/shamir.dart';
 
 typedef _Json = Map<String, Object?>;
 

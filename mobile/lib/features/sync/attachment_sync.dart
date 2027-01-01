@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sync/attachment_sync.dart';
+export 'package:klavidor_core/features/sync/attachment_sync.dart';

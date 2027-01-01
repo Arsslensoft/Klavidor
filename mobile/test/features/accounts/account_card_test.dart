@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/account_card.dart';
-import 'package:kemlock/features/accounts/account_sheet.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/accounts/account_card.dart';
+import 'package:klavidor/features/accounts/account_sheet.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/screenshots.dart' show loadAppFonts;

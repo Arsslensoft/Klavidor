@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/accounts_page.dart';
-import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
+import 'package:klavidor/features/accounts/accounts_page.dart';
+import 'package:klavidor/features/backup/add_backup_service_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_code_readers.dart';

@@ -14,8 +14,8 @@ val releaseKey = Properties().apply {
 }
 
 // Signing a release with the debug key, for `flutter run --release` on a phone at hand only:
-// -Pkemlock.signReleaseWithDebugKey=true, or that line in ~/.gradle/gradle.properties.
-val signReleaseWithDebugKey = providers.gradleProperty("kemlock.signReleaseWithDebugKey").orNull == "true"
+// -Pklavidor.signReleaseWithDebugKey=true, or that line in ~/.gradle/gradle.properties.
+val signReleaseWithDebugKey = providers.gradleProperty("klavidor.signReleaseWithDebugKey").orNull == "true"
 
 android {
     // The Kotlin package. The system stores class names that begin with it, such as the person's choice of autofill
@@ -94,7 +94,7 @@ gradle.taskGraph.whenReady {
     if (releaseKey.isEmpty && allTasks.any { it.project == project && it.name.endsWith("Release") }) {
         logger.warn(
             if (signReleaseWithDebugKey) {
-                "Klavidor: this release is signed with the DEBUG key (kemlock.signReleaseWithDebugKey). Never distribute it."
+                "Klavidor: this release is signed with the DEBUG key (klavidor.signReleaseWithDebugKey). Never distribute it."
             } else {
                 "Klavidor: android/key.properties is missing, so this release build is unsigned."
             },

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/generate_key_sheet.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/generate_key_sheet.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

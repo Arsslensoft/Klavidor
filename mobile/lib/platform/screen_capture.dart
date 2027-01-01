@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Whether the screen is being recorded or mirrored (iOS), `com.kemlock.app/capture`: iOS says when
+/// Whether the screen is being recorded or mirrored (iOS), `com.klavidor.app/capture`: iOS says when
 /// the screen is captured (a screen recording, AirPlay or a cable to a display), and the app covers
 /// itself while it is, so a recording holds no code or password.
 ///
@@ -28,7 +28,7 @@ class ChannelScreenCapture implements ScreenCapture {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/capture');
+  static const _channel = MethodChannel('com.klavidor.app/capture');
   final _changes = StreamController<bool>.broadcast();
 
   @override

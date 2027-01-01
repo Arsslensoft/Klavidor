@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/features/mail/mail_grants.dart';
-import 'package:kemlock/features/mail/mail_handler.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/ui/widgets/grouped.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/features/mail/mail_grants.dart';
+import 'package:klavidor/features/mail/mail_handler.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/ui/widgets/grouped.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/payment_card.dart';
+export 'package:klavidor_core/models/payment_card.dart';

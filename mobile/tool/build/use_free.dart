@@ -12,7 +12,7 @@ const overrides = '''
 # Written by tool/build/use_free.sh: the free build's parts, in place of the
 # store build's (openspec: add-fdroid-release). Not in git.
 dependency_overrides:
-  kemlock_parts:
+  klavidor_parts:
     path: packages/parts_free
 ''';
 

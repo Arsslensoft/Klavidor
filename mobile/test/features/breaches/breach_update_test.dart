@@ -2,13 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/features/breaches/breach_providers.dart';
-import 'package:kemlock/features/security/report_settings.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock_core/features/reports/report_lists.dart';
-import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
+import 'package:klavidor/features/breaches/breach_providers.dart';
+import 'package:klavidor/features/security/report_settings.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor_core/features/reports/report_lists.dart';
+import 'package:klavidor_core/features/reports/report_lists_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';

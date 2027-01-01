@@ -13,10 +13,10 @@ import 'dart:math' show Random;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_input_builder.dart';
-import 'package:kemlock_core/features/reports/report_lists.dart';
-import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/report_input_builder.dart';
+import 'package:klavidor_core/features/reports/report_lists.dart';
+import 'package:klavidor_core/features/reports/report_lists_refresh.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';

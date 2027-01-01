@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/features/logins/login_edit_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/website_rule.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/features/logins/login_edit_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/website_rule.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

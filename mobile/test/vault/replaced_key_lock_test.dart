@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/vault/lock_safe_vault_store.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/vault/lock_safe_vault_store.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../helpers/app_harness.dart';
 import 'fast_kdf.dart';

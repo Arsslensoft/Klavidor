@@ -1,16 +1,16 @@
 /// The Dart side of the Android plugin: one method channel to the connector library, and what the
 /// person's distributor tells the app. The port that parts_store and parts_free implement over it,
-/// `PushTokens` in `kemlock_ports`, turns this into the push token and the nudges.
+/// `PushTokens` in `klavidor_ports`, turns this into the push token and the nudges.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// The channel the plugin's Kotlin class answers on.
-const unifiedPushChannel = MethodChannel('com.kemlock.app/unified_push');
+const unifiedPushChannel = MethodChannel('com.klavidor.app/unified_push');
 
 /// An app that delivers pushes (ntfy, NextPush, Sunup, ...): its package id and the name the phone shows.
 @immutable

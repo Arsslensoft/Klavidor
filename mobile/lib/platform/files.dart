@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' hide PickedFile;
-import 'package:kemlock_ports/kemlock_ports.dart' show PickedFile;
+import 'package:klavidor_ports/klavidor_ports.dart' show PickedFile;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -13,7 +13,7 @@ import '../crypto/bytes.dart';
 import '../features/settings/auto_lock.dart';
 import 'scratch.dart';
 
-export 'package:kemlock_ports/kemlock_ports.dart' show PickedFile;
+export 'package:klavidor_ports/klavidor_ports.dart' show PickedFile;
 
 /// The largest key or certificate file read into memory.
 const keyFileLimit = 10 * 1024 * 1024;

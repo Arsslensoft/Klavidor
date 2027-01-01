@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/features/contacts/lookup/lookup_http.dart';
-import 'package:kemlock/features/contacts/lookup/vks.dart';
+import 'package:klavidor/features/contacts/lookup/lookup_http.dart';
+import 'package:klavidor/features/contacts/lookup/vks.dart';
 
 import 'lookup_kit.dart';
 

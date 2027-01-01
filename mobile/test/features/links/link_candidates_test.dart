@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/links/link_candidates.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_entry.dart';
-import 'package:kemlock_core/models/item_link.dart';
+import 'package:klavidor/features/links/link_candidates.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_entry.dart';
+import 'package:klavidor_core/models/item_link.dart';
 
 // What the "Link an item" picker offers: not the item itself, not what it is linked to already, and what the person can change
 const _login = '11111111-1111-4111-8111-111111111111';

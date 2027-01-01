@@ -4,13 +4,13 @@
 //
 //   dart run tool/keys/write_samples.dart <new directory>
 //
-// test/fixtures/keys/kemlock holds one run's output, and NOTES.md beside it
+// test/fixtures/keys/klavidor holds one run's output, and NOTES.md beside it
 // what the tools printed for those files. Like the other fixtures, they are
 // never regenerated.
 
 import 'dart:io';
 
-import 'package:kemlock/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
 
 const passphrase = 'fixture passphrase';
 

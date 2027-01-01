@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/agent_access/agent_access_flag.dart';
-import 'package:kemlock/features/agent_access/agent_approver_service.dart';
-import 'package:kemlock/features/agent_access/agent_home_screen.dart';
-import 'package:kemlock/features/agent_access/agent_pairing_screen.dart';
-import 'package:kemlock/router.dart';
+import 'package:klavidor/features/agent_access/agent_access_flag.dart';
+import 'package:klavidor/features/agent_access/agent_approver_service.dart';
+import 'package:klavidor/features/agent_access/agent_home_screen.dart';
+import 'package:klavidor/features/agent_access/agent_pairing_screen.dart';
+import 'package:klavidor/router.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

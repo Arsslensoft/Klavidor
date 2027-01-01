@@ -27,13 +27,13 @@ import java.util.concurrent.atomic.AtomicReference
  * the activity it was shared to lives, and the PGP sheets read a file by its path, in pieces.
  * Dart deletes the copy when it is used, dropped or ten minutes old.
  *
- * It belongs to the process's engine (`KemlockEngine`), not to an activity, as the set-up links
+ * It belongs to the process's engine (`KlavidorEngine`), not to an activity, as the set-up links
  * do (openspec: add-pgp-mail-provider, decision 1): the engine may have started without an
  * activity, for a mail app, and Dart asks for the first share only once ([ShareHandOver]).
  * [context] is the application's.
  */
 class ShareChannel(private val context: Context, messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/share")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/share")
     private val worker = Executors.newFixedThreadPool(MAX_CONCURRENT_SHARES)
     private val watchdog = Executors.newSingleThreadScheduledExecutor()
     private val activeShares = AtomicInteger(0)

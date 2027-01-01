@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/service_hue.dart';
+import 'package:klavidor/features/accounts/service_hue.dart';
 
 void main() {
   // The hues the web app's serviceHue gives, so each service keeps its colour on the switch.

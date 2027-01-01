@@ -11,9 +11,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock_signed_changes.dart';
-import '../sync.dart' show kemlockScope;
+import '../klavidor/km_account_changes.dart';
+import '../klavidor_signed_changes.dart';
+import '../sync.dart' show klavidorScope;
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_credentials.dart';
@@ -27,17 +27,17 @@ import 'account_support.dart';
 import 'account_two_step.dart';
 
 /// Shows the account area of the vault's Klavidor Server sign-in.
-Future<void> showKemlockAccount(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('kemlock.acct.title'), builder: (context) => const KemlockAccountSheet());
+Future<void> showKlavidorAccount(BuildContext context) =>
+    showAppBottomSheet<void>(context, label: context.t('klavidor.acct.title'), builder: (context) => const KlavidorAccountSheet());
 
-class KemlockAccountSheet extends ConsumerStatefulWidget {
-  const KemlockAccountSheet({super.key});
+class KlavidorAccountSheet extends ConsumerStatefulWidget {
+  const KlavidorAccountSheet({super.key});
 
   @override
-  ConsumerState<KemlockAccountSheet> createState() => _KemlockAccountSheetState();
+  ConsumerState<KlavidorAccountSheet> createState() => _KlavidorAccountSheetState();
 }
 
-class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with AccountRun<KemlockAccountSheet> {
+class _KlavidorAccountSheetState extends ConsumerState<KlavidorAccountSheet> with AccountRun<KlavidorAccountSheet> {
   KmProfile? _profile;
 
   @override
@@ -47,7 +47,7 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
   }
 
   Future<void> _load() async {
-    final profile = await run((connection, account) => kemlockAccountChanges(ref, connection).profile());
+    final profile = await run((connection, account) => klavidorAccountChanges(ref, connection).profile());
     if (profile != null && mounted) setState(() => _profile = profile);
   }
 
@@ -60,108 +60,111 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
   @override
   Widget build(BuildContext context) {
     // The sign-in was removed (turning sync off, or erasing the account): there is nothing left to show
-    ref.listen(syncProvider.select((sync) => sync.settings?.kemlock), (previous, next) {
+    ref.listen(syncProvider.select((sync) => sync.settings?.klavidor), (previous, next) {
       if (next == null && mounted) Navigator.of(context).maybePop();
     });
     final profile = _profile;
-    final target = kemlockTargetOf(ref);
+    final target = klavidorTargetOf(ref);
     final passwordless = profile != null && (profile.sso || !profile.hasPassword);
     return PopScope(
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.manage_accounts_rounded),
-        title: context.t('kemlock.acct.title'),
+        title: context.t('klavidor.acct.title'),
         actions: [accountClose(context, busy: busy)],
         children: [
-          SheetText(context.t('kemlock.acct.body', {'email': profile?.email ?? target?.email ?? ''})),
+          SheetText(context.t('klavidor.acct.body', {'email': profile?.email ?? target?.email ?? ''})),
           ?alert,
           if (busy && profile == null) const LinearProgressIndicator(),
           if (profile != null) ...[
             if (profile.pendingEmail != null)
-              AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.pendingEmail', {'email': profile.pendingEmail!}))),
+              AppAlert(
+                severity: AlertSeverity.info,
+                child: Text(context.t('klavidor.acct.pendingEmail', {'email': profile.pendingEmail!})),
+              ),
             // Also offered where the account has none here: a server that took it over keeps no password record
             if (!passwordless || profile.canSetFirstPassword)
               AccountTile(
                 key: const ValueKey('account-password'),
                 icon: Icons.password_rounded,
-                title: context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
-                subtitle: context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.hint' : 'kemlock.acct.password.hint'),
+                title: context.t(profile.canSetFirstPassword ? 'klavidor.acct.password.first.title' : 'klavidor.acct.password.title'),
+                subtitle: context.t(profile.canSetFirstPassword ? 'klavidor.acct.password.first.hint' : 'klavidor.acct.password.hint'),
                 onTap: () => _open(
-                  context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
-                  (_) => KemlockPasswordSheet(profile: profile),
+                  context.t(profile.canSetFirstPassword ? 'klavidor.acct.password.first.title' : 'klavidor.acct.password.title'),
+                  (_) => KlavidorPasswordSheet(profile: profile),
                 ),
               ),
             if (!passwordless)
               AccountTile(
                 key: const ValueKey('account-email'),
                 icon: Icons.alternate_email_rounded,
-                title: context.t('kemlock.acct.email.title'),
-                subtitle: context.t('kemlock.acct.email.hint'),
-                onTap: () => _open(context.t('kemlock.acct.email.title'), (_) => KemlockEmailSheet(profile: profile)),
+                title: context.t('klavidor.acct.email.title'),
+                subtitle: context.t('klavidor.acct.email.hint'),
+                onTap: () => _open(context.t('klavidor.acct.email.title'), (_) => KlavidorEmailSheet(profile: profile)),
               ),
             AccountTile(
               key: const ValueKey('account-two-step'),
               icon: Icons.verified_user_outlined,
-              title: context.t('kemlock.acct.twoStep.title'),
-              subtitle: context.t(profile.twoStep ? 'kemlock.acct.twoStep.on' : 'kemlock.acct.twoStep.off'),
-              onTap: () => _open(context.t('kemlock.acct.twoStep.title'), (_) => const KemlockTwoStepSheet()),
+              title: context.t('klavidor.acct.twoStep.title'),
+              subtitle: context.t(profile.twoStep ? 'klavidor.acct.twoStep.on' : 'klavidor.acct.twoStep.off'),
+              onTap: () => _open(context.t('klavidor.acct.twoStep.title'), (_) => const KlavidorTwoStepSheet()),
             ),
             AccountTile(
               key: const ValueKey('account-passkeys'),
               icon: Icons.fingerprint_rounded,
-              title: context.t('kemlock.acct.passkeys.title'),
-              subtitle: context.t('kemlock.acct.passkeys.hint'),
-              onTap: () => _open(context.t('kemlock.acct.passkeys.title'), (_) => const KemlockPasskeysSheet()),
+              title: context.t('klavidor.acct.passkeys.title'),
+              subtitle: context.t('klavidor.acct.passkeys.hint'),
+              onTap: () => _open(context.t('klavidor.acct.passkeys.title'), (_) => const KlavidorPasskeysSheet()),
             ),
             if (profile.hasPassword && profile.secretKeyVersion < 2)
-              AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
+              AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.secretKey.stronger'))),
             AccountTile(
               key: const ValueKey('account-secret-key'),
               icon: Icons.vpn_key_outlined,
-              title: context.t('kemlock.acct.secretKey.title'),
-              subtitle: context.t(profile.hasSecretKey ? 'kemlock.acct.secretKey.hintOn' : 'kemlock.acct.secretKey.hintOff'),
-              onTap: () => _open(context.t('kemlock.acct.secretKey.title'), (_) => KemlockSecretKeySheet(profile: profile)),
+              title: context.t('klavidor.acct.secretKey.title'),
+              subtitle: context.t(profile.hasSecretKey ? 'klavidor.acct.secretKey.hintOn' : 'klavidor.acct.secretKey.hintOff'),
+              onTap: () => _open(context.t('klavidor.acct.secretKey.title'), (_) => KlavidorSecretKeySheet(profile: profile)),
             ),
             AccountTile(
               key: const ValueKey('account-rotation'),
               icon: Icons.autorenew_rounded,
-              title: context.t('kemlock.rotate.title'),
-              subtitle: context.t('kemlock.rotate.hint'),
-              onTap: () => _open(context.t('kemlock.rotate.title'), (_) => const KemlockRotationSheet()),
+              title: context.t('klavidor.rotate.title'),
+              subtitle: context.t('klavidor.rotate.hint'),
+              onTap: () => _open(context.t('klavidor.rotate.title'), (_) => const KlavidorRotationSheet()),
             ),
             AccountTile(
               key: const ValueKey('account-emergency'),
               icon: Icons.health_and_safety_outlined,
-              title: context.t('kemlock.acct.emergency.title'),
-              subtitle: context.t('kemlock.acct.emergency.hint'),
-              onTap: () => _open(context.t('kemlock.acct.emergency.title'), (_) => const KemlockEmergencySheet()),
+              title: context.t('klavidor.acct.emergency.title'),
+              subtitle: context.t('klavidor.acct.emergency.hint'),
+              onTap: () => _open(context.t('klavidor.acct.emergency.title'), (_) => const KlavidorEmergencySheet()),
             ),
             AccountTile(
               key: const ValueKey('account-breach'),
               icon: Icons.mark_email_unread_outlined,
-              title: context.t('kemlock.acct.breach.title'),
-              subtitle: context.t('kemlock.acct.breach.hint'),
-              onTap: () => _open(context.t('kemlock.acct.breach.title'), (_) => KemlockEmailBreachSheet(email: profile.email)),
+              title: context.t('klavidor.acct.breach.title'),
+              subtitle: context.t('klavidor.acct.breach.hint'),
+              onTap: () => _open(context.t('klavidor.acct.breach.title'), (_) => KlavidorEmailBreachSheet(email: profile.email)),
             ),
             if (target != null)
-              KemlockSignedChanges(
+              KlavidorSignedChanges(
                 key: const ValueKey('account-signed-only'),
-                read: () => ref.read(kemlockHostProvider)!.signedWritesRequired(target),
+                read: () => ref.read(klavidorHostProvider)!.signedWritesRequired(target),
                 // The older changes of the vault are signed first, and the next run takes them in
                 require: () async {
                   final sync = ref.read(syncProvider.notifier);
-                  final lastSyncAt = ref.read(syncProvider).status[kemlockScope]?.lastSyncAt;
-                  await ref.read(kemlockHostProvider)!.requireSignedWrites(target, lastSyncAt: lastSyncAt);
+                  final lastSyncAt = ref.read(syncProvider).status[klavidorScope]?.lastSyncAt;
+                  await ref.read(klavidorHostProvider)!.requireSignedWrites(target, lastSyncAt: lastSyncAt);
                   sync.requestSync();
                 },
               ),
             AccountTile(
               key: const ValueKey('account-delete'),
               icon: Icons.delete_forever_outlined,
-              title: context.t('kemlock.acct.delete.title'),
-              subtitle: context.t('kemlock.acct.delete.hint'),
+              title: context.t('klavidor.acct.delete.title'),
+              subtitle: context.t('klavidor.acct.delete.hint'),
               danger: true,
-              onTap: () => _open(context.t('kemlock.acct.delete.title'), (_) => KemlockDeleteSheet(profile: profile)),
+              onTap: () => _open(context.t('klavidor.acct.delete.title'), (_) => KlavidorDeleteSheet(profile: profile)),
             ),
           ],
         ],

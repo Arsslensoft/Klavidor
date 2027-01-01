@@ -19,5 +19,5 @@ rule `fills` there, and the `phones` domains for a login and for an account
 holding only that website. `registrable` lists what the Public Suffix List says
 for the hosts whose registrable domain isn't themselves.
 
-The kemlock-server session may publish vectors of its own for the web vault;
+The klavidor-server session may publish vectors of its own for the web vault;
 where the two disagree the server session and the owner settle it.

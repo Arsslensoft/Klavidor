@@ -4,24 +4,24 @@ import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/contacts/contact_keys.dart';
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/import/import_merge.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/files.dart';
-import 'package:kemlock/vault/attachment_store.dart';
-import 'package:kemlock/vault/export_archive.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/contacts/contact_keys.dart';
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/import/import_merge.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/files.dart';
+import 'package:klavidor/vault/attachment_store.dart';
+import 'package:klavidor/vault/export_archive.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_export.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_attachments.dart';
@@ -112,7 +112,7 @@ void main() {
       openSheet(tester, showImportSheet, vault: vault, files: files, overrides: [attachmentStoreProvider.overrideWithValue(attachments)]);
 
   Future<void> chooseAndOpen(WidgetTester tester, Uint8List bytes) async {
-    files.nextPick = PickedFile(name: 'kemlock-export.zip', bytes: bytes, mimeType: 'application/zip');
+    files.nextPick = PickedFile(name: 'klavidor-export.zip', bytes: bytes, mimeType: 'application/zip');
     await tapOn(tester, find.text(t('import.browse')));
     await tester.enterText(fieldLabelled('import.field.password'), 'pw');
     await tester.pump();
@@ -184,7 +184,7 @@ void main() {
     ];
     final json = (await tester.runAsync(() => exportVault(const [_account], const [], 'pw', keyAccounts: onKey, deriveKey: fastKdf)))!;
     Future<void> openJson() async {
-      files.nextPick = PickedFile(name: 'kemlock-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
+      files.nextPick = PickedFile(name: 'klavidor-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
       await tapOn(tester, find.text(t('import.browse')));
       await tester.enterText(fieldLabelled('import.field.password'), 'pw');
       await tester.pump();
@@ -363,7 +363,7 @@ void main() {
           }),
         ],
       );
-      files.nextPick = PickedFile(name: 'kemlock-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
+      files.nextPick = PickedFile(name: 'klavidor-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
       await tapOn(tester, find.text(t('import.browse')));
       await tester.enterText(fieldLabelled('import.field.password'), 'pw');
       await tester.pump();

@@ -23,7 +23,7 @@ class PictureTextPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
-        channel = MethodChannel(binding.binaryMessenger, "com.kemlock.app/picture_text").also { it.setMethodCallHandler(this) }
+        channel = MethodChannel(binding.binaryMessenger, "com.klavidor.app/picture_text").also { it.setMethodCallHandler(this) }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {

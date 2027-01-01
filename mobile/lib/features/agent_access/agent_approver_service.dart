@@ -12,15 +12,15 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/core/network/answers.dart' show AnswerTooLarge, readAnswer;
-import 'package:kemlock_core/crypto/account/agent1.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/aes_gcm.dart';
-import 'package:kemlock_core/crypto/bytes.dart' show concatBytes, constantTimeEquals, randomBytes;
-import 'package:kemlock_core/features/accounts/otp.dart' show codeAt;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmProofs, kmPathSegment;
-import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart' show jwkThumbprint;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show KmSession, keyKemlockSession;
+import 'package:klavidor_core/core/network/answers.dart' show AnswerTooLarge, readAnswer;
+import 'package:klavidor_core/crypto/account/agent1.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/aes_gcm.dart';
+import 'package:klavidor_core/crypto/bytes.dart' show concatBytes, constantTimeEquals, randomBytes;
+import 'package:klavidor_core/features/accounts/otp.dart' show codeAt;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmProofs, kmPathSegment;
+import 'package:klavidor_core/features/sync/klavidor/km_device_key.dart' show jwkThumbprint;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show KmSession, keyKlavidorSession;
 import 'package:uuid/uuid.dart';
 
 import '../../core/providers.dart' show clockProvider, keyValueStoreProvider;
@@ -31,8 +31,8 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart' show vaultRegistryProvider, vaultStoreProvider;
 import '../../vault/vault_registry.dart';
 import '../../vault/vault_store.dart';
-import '../sync/kemlock_host_factory.dart' show kmProofsFor;
-import '../sync/sync_store.dart' show kemlockClientFactoryProvider, syncProvider;
+import '../sync/klavidor_host_factory.dart' show kmProofsFor;
+import '../sync/sync_store.dart' show klavidorClientFactoryProvider, syncProvider;
 import 'agent_models.dart';
 
 const _approverSigWorkerId = 'agent1:approver_sig';
@@ -3259,17 +3259,17 @@ final agentSecretResolverProvider = Provider<AgentSecretResolver>(
 /// Optional live server HTTP API client wired when the open vault is signed in to Klavidor Server.
 final agentAccessApiProvider = FutureProvider<AgentAccessApi?>((ref) async {
   final vault = ref.watch(vaultControllerProvider);
-  final target = ref.watch(syncProvider.select((s) => s.settings?.kemlock));
+  final target = ref.watch(syncProvider.select((s) => s.settings?.klavidor));
   final session = vault.session;
   if (session == null || target == null || target.servers.isEmpty) return null;
-  final raw = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKemlockSession, session);
+  final raw = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKlavidorSession, session);
   if (raw is! Map<String, Object?>) return null;
   final kmSession = KmSession.fromJson(raw);
   final home = target.home;
   final serverUri = Uri.tryParse(home.url);
   if (serverUri == null || serverUri.scheme != 'https' || serverUri.host.isEmpty) return null;
   final proofs = await kmProofsFor(ref.read(deviceKeysProvider), kmSession);
-  final client = ref.read(kemlockClientFactoryProvider)(home.pin);
+  final client = ref.read(klavidorClientFactoryProvider)(home.pin);
   ref.onDispose(client.close);
   return AgentAccessApi(
     server: serverUri,
@@ -3277,7 +3277,7 @@ final agentAccessApiProvider = FutureProvider<AgentAccessApi?>((ref) async {
     accessToken: () async {
       final currentSession = ref.read(vaultControllerProvider).session;
       if (currentSession == null) throw StateError('vault locked');
-      final fresh = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKemlockSession, currentSession);
+      final fresh = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKlavidorSession, currentSession);
       if (fresh is Map<String, Object?>) {
         return KmSession.fromJson(fresh).tokens.access;
       }
@@ -3462,7 +3462,7 @@ class AgentAccessController extends Notifier<AgentAccessState> {
 
     final vaultSession = ref.read(vaultControllerProvider).session;
     if (vaultSession != null && (effectiveAccountId == null || effectiveDeviceId == null || effectiveDpopJkt == null)) {
-      final rawKm = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKemlockSession, vaultSession);
+      final rawKm = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKlavidorSession, vaultSession);
       if (rawKm is Map<String, Object?>) {
         final km = KmSession.fromJson(rawKm);
         effectiveAccountId ??= km.userId;

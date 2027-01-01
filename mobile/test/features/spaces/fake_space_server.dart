@@ -1,6 +1,6 @@
 // A fake Klavidor Server for one space and its members, behind a MockClient, for the tests of the space sync
 // (docs/plans/add-server-spaces.md, tasks 3a and 4). It knows what the server's code knows
-// (crates/kemlock-api-kem routes/spaces.rs, items.rs and kemlock-domain spaces.rs), and the chain routes the server has
+// (crates/klavidor-api-kem routes/spaces.rs, items.rs and klavidor-domain spaces.rs), and the chain routes the server has
 // pinned (the space chain section of docs/crypto.md): `GET .../chain` with `?from=`, `GET .../chain/{seq}/seals`, the
 // append `POST` (`201 {link, seq}`, `409 {head}`, `422 {reason, seq}`) and the pending changes (`GET /chain/pending`,
 // `POST /chain/pending/{n}`, `DELETE /chain/pending/{n}`). What the server still lacks stays behind "server: to confirm":
@@ -22,16 +22,16 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as hash;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/manifest.dart';
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_pending.dart';
-import 'package:kemlock/features/spaces/space_seals.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/spaces/space_verify.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/manifest.dart';
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_pending.dart';
+import 'package:klavidor/features/spaces/space_seals.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_verify.dart';
 
-import '../sync/kemlock/openapi_checker.dart';
+import '../sync/klavidor/openapi_checker.dart';
 import 'chain_kit.dart';
 
 class FakeSpaceItem {

@@ -2,7 +2,7 @@
 
 ## Why
 
-Kemlock Server now sends pushes itself (kemlock-server 05a71bb): APNs to iPhones, and an empty
+Klavidor Server now sends pushes itself (klavidor-server 05a71bb): APNs to iPhones, and an empty
 Web Push (RFC 8030) `POST` to a UnifiedPush endpoint for Android. The owner ruled out Firebase on
 2026-11-22, so Android has had no push at all: it syncs on its schedule and over `/kem/v1/live`
 while the app is open. UnifiedPush lets a phone get "sync now" from the person's own distributor
@@ -24,21 +24,21 @@ while the app is open. UnifiedPush lets a phone get "sync now" from the person's
      so it syncs at the next open or on its schedule, the same as an iPhone;
    - keeps the endpoint and its Web Push keys in the app's private preferences (`EndpointStore`) so
      one that arrives while Dart is not running is still there at the next open.
-2. **`kemlock_ports`**: `PushTokens.token()` becomes `pushToken()` returning `(kind, token)`, so
+2. **`klavidor_ports`**: `PushTokens.token()` becomes `pushToken()` returning `(kind, token)`, so
    the caller stops assuming `apns`. iOS keeps `apns`; Android gives `unifiedpush` and the
    endpoint URL. `available` is true on Android when a distributor is installed.
 3. **Both Android builds get it**, the store build and the free (F-Droid) build: UnifiedPush is
    free software and is what F-Droid apps use. `parts_free` stops returning `NoPushTokens` on
    Android.
-4. **`kemlock_push.dart`** sends the kind it is given. A new endpoint registers again at once
+4. **`klavidor_push.dart`** sends the kind it is given. A new endpoint registers again at once
    (`POST /kem/v1/devices/push-token`); `onUnregistered` and the push switch turned off send
    `DELETE`.
 5. **The push switch** (Sync settings): with no distributor installed, it says so and links to
    the UnifiedPush page that lists distributors, instead of turning on. With several, it names the
    one in use and lets the person change it.
-6. **Kemlock-core**: `km_auth_api.dart`'s comments name `apns` and `unifiedpush` (not `fcm`). That
-   change is on the kemlock-core branch `docs/push-kinds` (4981e30); the app's pin moves once it is
-   on Kemlock-core's main.
+6. **Klavidor-core**: `km_auth_api.dart`'s comments name `apns` and `unifiedpush` (not `fcm`). That
+   change is on the klavidor-core branch `docs/push-kinds` (4981e30); the app's pin moves once it is
+   on Klavidor-core's main.
 
 ## Sign-in requests
 
@@ -66,12 +66,12 @@ iPhone shows none. An app from before this gets an empty body and syncs.
 ## What the server needs (already true)
 
 The endpoint must be `https` on port 443 or 8443 (ntfy.sh and most hosted distributors are). A
-distributor on the server's own network needs `KEMLOCK_UNIFIEDPUSH_ALLOW_PRIVATE=true` on the
+distributor on the server's own network needs `KLAVIDOR_UNIFIEDPUSH_ALLOW_PRIVATE=true` on the
 server. At most 20 UnifiedPush endpoints per account.
 
 ## Tests
 
-- Dart: `kemlock_push` with a fake `PushTokens` for both kinds; re-registering on a new endpoint;
+- Dart: `klavidor_push` with a fake `PushTokens` for both kinds; re-registering on a new endpoint;
   `DELETE` on unregister and on the switch; the switch's no-distributor and several-distributor
   states (widget tests).
 - Kotlin: `EndpointStore` (the kept endpoint, its loss with the distributor, and a change of

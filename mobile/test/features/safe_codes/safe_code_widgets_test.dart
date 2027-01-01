@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/space_export.dart';
-import 'package:kemlock/features/generator/word_list.dart';
-import 'package:kemlock/features/safe_codes/safe_code_edit_sheet.dart';
-import 'package:kemlock/features/safe_codes/safe_code_otp.dart';
-import 'package:kemlock/features/safe_codes/safe_code_sheet.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/features/export/space_export.dart';
+import 'package:klavidor/features/generator/word_list.dart';
+import 'package:klavidor/features/safe_codes/safe_code_edit_sheet.dart';
+import 'package:klavidor/features/safe_codes/safe_code_otp.dart';
+import 'package:klavidor/features/safe_codes/safe_code_sheet.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_call_verify.dart';

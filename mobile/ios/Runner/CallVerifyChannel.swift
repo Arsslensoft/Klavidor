@@ -4,7 +4,7 @@ import LocalAuthentication
 import UIKit
 import WidgetKit
 
-/// Flutter MethodChannel (`com.kemlock.app/call_verify`) for iOS 18+ WidgetKit,
+/// Flutter MethodChannel (`com.klavidor.app/call_verify`) for iOS 18+ WidgetKit,
 /// Lock Screen widgets, Control Center controls and Action Button shortcuts.
 final class CallVerifyChannel {
   static let shared = CallVerifyChannel()
@@ -23,7 +23,7 @@ final class CallVerifyChannel {
   private init() {}
 
   func register(with registrar: FlutterPluginRegistrar) {
-    let ch = FlutterMethodChannel(name: "com.kemlock.app/call_verify", binaryMessenger: registrar.messenger())
+    let ch = FlutterMethodChannel(name: "com.klavidor.app/call_verify", binaryMessenger: registrar.messenger())
     channel = ch
     wordlistAssetKey = registrar.lookupKey(forAsset: "assets/data/eff_large_wordlist.txt")
     if #available(iOS 18.0, *) {

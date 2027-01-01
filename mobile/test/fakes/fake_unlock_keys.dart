@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/platform/unlock_keys.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/platform/unlock_keys.dart';
 
 /// Stands in for the phone's hardware keys: keeps each vault's key in
 /// memory, answers status as the test says, and can be told to cancel,

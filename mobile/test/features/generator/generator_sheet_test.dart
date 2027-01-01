@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/generator/generator_sheet.dart';
-import 'package:kemlock/features/generator/word_list.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/generator/generator_sheet.dart';
+import 'package:klavidor/features/generator/word_list.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

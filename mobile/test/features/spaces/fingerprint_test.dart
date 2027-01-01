@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/spaces/account_security_sheet.dart';
-import 'package:kemlock/features/spaces/fingerprint.dart';
-import 'package:kemlock/features/spaces/fingerprint_view.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart' show listedNumbers;
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/spaces/account_security_sheet.dart';
+import 'package:klavidor/features/spaces/fingerprint.dart';
+import 'package:klavidor/features/spaces/fingerprint_view.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart' show listedNumbers;
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 

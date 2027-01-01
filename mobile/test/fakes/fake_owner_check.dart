@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/vault/owner_check.dart';
+import 'package:klavidor/features/vault/owner_check.dart';
 
 /// Stands in for the check that whoever holds the open vault is its owner
 /// (`features/vault/owner_check.dart`), for the sheets that ask it: it

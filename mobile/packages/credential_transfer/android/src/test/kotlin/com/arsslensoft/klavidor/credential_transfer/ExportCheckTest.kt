@@ -30,7 +30,7 @@ class ExportCheckTest {
     private fun registered(vararg vaults: String): Map<String, String> = nonces.issue(vaults.toList()).also { nonces.commit(it) }
 
     @Test
-    fun allowsTheSelectorWithAnIdKemlockRegistered() {
+    fun allowsTheSelectorWithAnIdKlavidorRegistered() {
         val ids = registered("main", "work")
 
         val verdict = ExportCheck.verdict("com.google.android.gms", ids.getValue("work"), nonces, system)
@@ -255,7 +255,7 @@ class ExportCheckTest {
     }
 
     @Test
-    fun refusesAContentUriOfKemlocksOwnProviders() {
+    fun refusesAContentUriOfKlavidorsOwnProviders() {
         val own = setOf("com.arsslensoft.klavidor.fileprovider", "com.arsslensoft.klavidor.share", "com.arsslensoft.klavidor.mail")
 
         for (authority in listOf("com.arsslensoft.klavidor.fileprovider", "COM.ARSSLENSOFT.KLAVIDOR.FILEPROVIDER", "10@com.arsslensoft.klavidor.fileprovider", "com.arsslensoft.klavidor.fileprovider:8080")) {

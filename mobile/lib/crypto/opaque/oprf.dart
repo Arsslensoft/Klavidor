@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/opaque/oprf.dart';
+export 'package:klavidor_core/crypto/opaque/oprf.dart';

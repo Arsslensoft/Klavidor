@@ -95,7 +95,7 @@ class _FingerprintCheckFieldsState extends State<FingerprintCheckFields> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final listed = context.t('kemlock.compare.list', {'head': _asked.sublist(0, _asked.length - 1).join(', '), 'last': _asked.last});
+    final listed = context.t('klavidor.compare.list', {'head': _asked.sublist(0, _asked.length - 1).join(', '), 'last': _asked.last});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -113,7 +113,7 @@ class _FingerprintCheckFieldsState extends State<FingerprintCheckFields> {
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: index < _asked.length - 1 ? TextInputAction.next : TextInputAction.done,
-            decoration: InputDecoration(labelText: context.t('kemlock.compare.group', {'number': number})),
+            decoration: InputDecoration(labelText: context.t('klavidor.compare.group', {'number': number})),
             onChanged: (_) => _changed(),
           ),
         if (_complete && !_checked) AppAlert(severity: AlertSeverity.error, child: Text(context.t('fingerprint.check.differ'))),
@@ -138,7 +138,7 @@ class _FingerprintCheckFieldsState extends State<FingerprintCheckFields> {
             Text(
               _asked.contains(number) ? fingerprintMasked : groups[index],
               key: fingerprintGroupKey(index),
-              semanticsLabel: _asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
+              semanticsLabel: _asked.contains(number) ? context.t('klavidor.compare.hidden', {'number': number}) : null,
               style: AppType.mono(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/spaces/space_records.dart';
+export 'package:klavidor_core/features/spaces/space_records.dart';

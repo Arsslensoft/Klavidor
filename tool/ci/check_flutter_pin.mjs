@@ -27,7 +27,7 @@ const PLACES = {
 const DOWNLOADS = ["mobile/tool/docker/Containerfile", "mobile/tool/release/Containerfile"];
 
 const VERSION =
-  /(?:flutter-|Flutter |Flutter SDK, version |--branch |kemlock-flutter:|flutter_linux_|flutter@)(\d+\.\d+\.\d+)/g;
+  /(?:flutter-|Flutter |Flutter SDK, version |--branch |klavidor-flutter:|flutter_linux_|flutter@)(\d+\.\d+\.\d+)/g;
 const ACTION = ".github/actions/setup-flutter/action.yml";
 const COMMIT = /FLUTTER_COMMIT: "([0-9a-f]{40})" # release (\d+\.\d+\.\d+)/g;
 const DOWNLOAD = /flutter_linux_(\d+\.\d+\.\d+)-stable\.tar\.xz[^"]*"([0-9a-f]{64}) {2}\/tmp\/flutter\.tar\.xz"/g;

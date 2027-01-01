@@ -1,18 +1,18 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/dedup_cache.dart';
-import 'package:kemlock/features/duplicates/dedup_tagger.dart';
-import 'package:kemlock/features/duplicates/duplicate_matcher.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/features/duplicates/dedup_cache.dart';
+import 'package:klavidor/features/duplicates/dedup_tagger.dart';
+import 'package:klavidor/features/duplicates/duplicate_matcher.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
 
 const _spaceId = 'team_Alpha-01';
 final _spaceKey = Uint8List.fromList(List<int>.generate(32, (i) => 200 - i));

@@ -2,14 +2,14 @@
 // the fake server with real keys: the Owner closes it, or it closes on its own after a removal, and from then on no moved phone
 // reads or writes the file. The closed file stays in the folder unchanged, and what is left syncs through the server space.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart';
-import 'package:kemlock/features/spaces/space_move.dart' show SpaceMoveError, SpaceMoveProblem;
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart';
+import 'package:klavidor/features/spaces/space_move.dart' show SpaceMoveError, SpaceMoveProblem;
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_kinds.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
 
 import 'space_bridge_kit.dart';
 import 'space_scheduler_kit.dart';
@@ -29,7 +29,7 @@ void main() {
     final lists = Lists(accounts: entries.accounts, logins: entries.logins);
     final bridged = familySpace(family.target.key).withOnServer(SpaceOnServer(state: SpaceCopy.bridged, uuid: familyUuid, at: 1));
     final mover = await openRig(
-      settings: SyncSettings(kemlock: rigTarget, spaces: [bridged]),
+      settings: SyncSettings(klavidor: rigTarget, spaces: [bridged]),
       source: sourceOn(family.server, sam, comparedStore(family.server)),
       webDav: family.webDav,
       lists: lists,
@@ -40,7 +40,7 @@ void main() {
     // The person of that phone had compared the space's fingerprint, and agreed to merge into it
     final joining = familySpace(family.target.key).withOnServer(SpaceOnServer(state: SpaceCopy.joining, uuid: familyUuid, at: 1));
     final joined = await openRig(
-      settings: SyncSettings(kemlock: rigTarget, spaces: [joining]),
+      settings: SyncSettings(klavidor: rigTarget, spaces: [joining]),
       source: await anchoredSourceOn(family.server, sam, <String, Object?>{}),
       webDav: family.webDav,
       lists: lists,
@@ -248,7 +248,7 @@ void main() {
       final requests = touches(family);
 
       final phone = await openRig(
-        settings: SyncSettings(kemlock: rigTarget, spaces: [bridged]),
+        settings: SyncSettings(klavidor: rigTarget, spaces: [bridged]),
         source: sourceOn(family.server, stranger, <String, Object?>{}),
         webDav: family.webDav,
         lists: Lists(accounts: entries.accounts, logins: entries.logins),

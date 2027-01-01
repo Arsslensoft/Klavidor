@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security/security_local.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:klavidor/features/security/security_local.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor_core/models/health_ignore.dart';
 
 import '../../helpers/app_harness.dart';
 

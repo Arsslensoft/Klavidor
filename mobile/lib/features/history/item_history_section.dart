@@ -1,4 +1,4 @@
-// The "History" section of an item's sheet (kemlock-core docs/item-history.md): the earlier versions the item keeps inside its own
+// The "History" section of an item's sheet (klavidor-core docs/item-history.md): the earlier versions the item keeps inside its own
 // encrypted body, newest first, each with its date, what differs from the item now, and Restore. A version that lost a sync
 // reads "Changed on two devices at once". A secret in a version is masked until the eye shows it, as a password is on its sheet,
 // and a grant of "passwords hidden" in a space hides them for good. Every sheet of an item puts this after its linked items, as
@@ -7,9 +7,9 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/item_history.dart';
-import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/item_history.dart';
+import 'package:klavidor_core/vault/item_links.dart' show entriesOf;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock_text.dart';

@@ -4,24 +4,24 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/crypto/account/sig2.dart';
-import 'package:kemlock/features/sync/account/account_signup.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock_flow.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/platform/push.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/crypto/account/sig2.dart';
+import 'package:klavidor/features/sync/account/account_signup.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor_flow.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart' show VaultKmValues;
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/platform/push.dart';
 import 'package:material_ui/material_ui.dart' show ButtonStyleButton, Text, TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/test_app.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -29,7 +29,7 @@ const _password = 'correct horse battery staple';
 const _address = 'https://kem.example.com';
 
 /// With [usedKey], the phone once used a Secret Key of that version for the account, so it won't try the password alone.
-Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server, {int? usedKey}) async {
+Future<SyncSheetKit> _open(WidgetTester tester, FakeKlavidorAccountServer server, {int? usedKey}) async {
   final kit = SyncSheetKit();
   await kit.pump(
     tester,
@@ -37,9 +37,9 @@ Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server,
     clock: DateTime.now,
     overrides: [
       pushTokensProvider.overrideWithValue(FakePushTokens.none()),
-      kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      klavidorClientFactoryProvider.overrideWithValue((pin) => server.client),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
-      kemlockSetupPartsProvider.overrideWithValue(
+      klavidorSetupPartsProvider.overrideWithValue(
         KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
     ],
@@ -48,38 +48,38 @@ Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server,
     await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session)).pinSecretKeyVersion(Uri.parse(_address), accountEmail, usedKey);
   }
   await kit.open(tester);
-  await tester.tap(find.text(t('sync.where.kemlock')));
+  await tester.tap(find.text(t('sync.where.klavidor')));
   await tester.pumpAndSettle();
   return kit;
 }
 
 Future<void> _connect(WidgetTester tester) async {
-  await tester.enterText(field(t('kemlock.field.server')), _address);
-  await tester.enterText(field(t('kemlock.field.email')), accountEmail);
+  await tester.enterText(field(t('klavidor.field.server')), _address);
+  await tester.enterText(field(t('klavidor.field.email')), accountEmail);
   await tester.pump();
-  await tapButton(tester, t('kemlock.continue'));
+  await tapButton(tester, t('klavidor.continue'));
 }
 
 void main() {
   setUpAll(makeAccountOwner);
 
   group('an account that uses a Secret Key', () {
-    Future<FakeKemlockAccountServer> signInAsksForTheKey(WidgetTester tester, {int usedKey = 1}) async {
+    Future<FakeKlavidorAccountServer> signInAsksForTheKey(WidgetTester tester, {int usedKey = 1}) async {
       // What the server says about the account doesn't decide it: this phone used a key for it before
-      final server = FakeKemlockAccountServer(userId: accountUserId);
+      final server = FakeKlavidorAccountServer(userId: accountUserId);
       await server.registerOpaque(_password, accountOwner);
       await _open(tester, server, usedKey: usedKey);
       await _connect(tester);
-      await tester.enterText(field(t('kemlock.field.password')), _password);
+      await tester.enterText(field(t('klavidor.field.password')), _password);
       await tester.pump();
-      await tapButton(tester, t('kemlock.signIn'));
+      await tapButton(tester, t('klavidor.signIn'));
       return server;
     }
 
     testWidgets('asks for it after the password, typed or scanned, and sends nothing derived from the password yet', (tester) async {
       final server = await signInAsksForTheKey(tester);
 
-      expect(find.text(t('kemlock.signin.secretKeyRequired')), findsOneWidget);
+      expect(find.text(t('klavidor.signin.secretKeyRequired')), findsOneWidget);
       expect(find.byKey(const ValueKey('secret-key-scan')), findsOneWidget);
       expect(find.byKey(const ValueKey('secret-key-field')), findsOneWidget);
       expect(server.opaqueStarts, 0, reason: 'the sign-in stopped before OPAQUE');
@@ -90,13 +90,13 @@ void main() {
 
     testWidgets('a key that is not one says what is wrong, and the continue button waits for text', (tester) async {
       await signInAsksForTheKey(tester);
-      expect(button(tester, t('kemlock.signIn')).onPressed, isNull);
+      expect(button(tester, t('klavidor.signIn')).onPressed, isNull);
 
       await tester.enterText(find.byKey(const ValueKey('secret-key-field')), 'not a key');
       await tester.pump();
-      await tapButton(tester, t('kemlock.signIn'));
+      await tapButton(tester, t('klavidor.signIn'));
 
-      expect(find.text(t('kemlock.acct.secretKey.problem.format')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.secretKey.problem.format')), findsOneWidget);
     });
 
     testWidgets('a key of an older version than this phone used for the account is refused', (tester) async {
@@ -104,10 +104,10 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('secret-key-field')), KmSecretKey.generate().format());
       await tester.pump();
-      await tapButton(tester, t('kemlock.signIn'));
+      await tapButton(tester, t('klavidor.signIn'));
 
-      expect(find.text(t('kemlock.acct.secretKey.problem.version')), findsOneWidget);
-      expect(find.text(t('kemlock.signin.secretKeyRequired')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.secretKey.problem.version')), findsOneWidget);
+      expect(find.text(t('klavidor.signin.secretKeyRequired')), findsOneWidget);
     });
 
     testWidgets('a typo in the key is caught by its check', (tester) async {
@@ -118,27 +118,28 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('secret-key-field')), typo);
       await tester.pump();
-      await tapButton(tester, t('kemlock.signIn'));
+      await tapButton(tester, t('klavidor.signIn'));
 
-      expect(find.text(t('kemlock.acct.secretKey.problem.checksum')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.secretKey.problem.checksum')), findsOneWidget);
     });
   });
 
   group('making an account', () {
-    FakeKemlockAccountServer registering(AccountRoutes routes) => FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
+    FakeKlavidorAccountServer registering(AccountRoutes routes) =>
+        FakeKlavidorAccountServer(userId: accountUserId)..respond = routes.respond;
 
     Future<SyncSheetKit> openSignUp(WidgetTester tester, AccountRoutes routes) async {
       final kit = await _open(tester, registering(routes));
-      await tester.enterText(field(t('kemlock.field.server')), _address);
-      await tester.enterText(field(t('kemlock.field.email')), accountEmail);
+      await tester.enterText(field(t('klavidor.field.server')), _address);
+      await tester.enterText(field(t('klavidor.field.email')), accountEmail);
       await tester.pump();
-      await tapButton(tester, t('kemlock.acct.register.entry'));
+      await tapButton(tester, t('klavidor.acct.register.entry'));
       return kit;
     }
 
     const token = 'Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5';
     Finder invite() => find.byKey(const ValueKey('signup-invite'));
-    ButtonStyleButton create(WidgetTester tester) => button(tester, t('kemlock.acct.register.create'));
+    ButtonStyleButton create(WidgetTester tester) => button(tester, t('klavidor.acct.register.create'));
 
     Future<void> fill(WidgetTester tester, String invitation) async {
       await tester.enterText(invite(), invitation);
@@ -203,22 +204,22 @@ void main() {
     testWidgets('with no address typed, the invitation link gives the server', (tester) async {
       final routes = closed();
       await _open(tester, registering(routes));
-      await tester.enterText(field(t('kemlock.field.email')), accountEmail);
+      await tester.enterText(field(t('klavidor.field.email')), accountEmail);
       await tester.pump();
-      await tapButton(tester, t('kemlock.acct.register.entry'));
+      await tapButton(tester, t('klavidor.acct.register.entry'));
 
-      expect(find.text(t('kemlock.acct.register.bodyByLink')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.bodyByLink')), findsOneWidget);
       expect(routes.calls, isEmpty, reason: 'no server to ask yet');
       expect(create(tester).onPressed, isNull);
 
       await fill(tester, '$_address/invite?token=$token');
-      expect(find.text(t('kemlock.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget);
       expect(routes.count('GET /config'), 1);
       await register(tester, routes);
 
       expect(routes.bodies['POST /accounts/register/finish'], containsPair('inviteToken', token));
-      await tapButton(tester, t('kemlock.acct.register.toSignIn'));
-      expect(tester.widget<TextField>(field(t('kemlock.field.server'))).controller!.text, _address);
+      await tapButton(tester, t('klavidor.acct.register.toSignIn'));
+      expect(tester.widget<TextField>(field(t('klavidor.field.server'))).controller!.text, _address);
     });
 
     testWidgets('a link for the typed server sends its token alone', (tester) async {
@@ -237,10 +238,10 @@ void main() {
       await fill(tester, 'https://other.example.org/invite?token=$token');
 
       expect(
-        find.text(t('kemlock.acct.register.inviteOtherServer', {'link': 'other.example.org', 'server': 'kem.example.com'})),
+        find.text(t('klavidor.acct.register.inviteOtherServer', {'link': 'other.example.org', 'server': 'kem.example.com'})),
         findsOneWidget,
       );
-      expect(find.text(t('kemlock.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget, reason: 'the typed server stays');
+      expect(find.text(t('klavidor.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget, reason: 'the typed server stays');
       expect(create(tester).onPressed, isNull);
     });
 
@@ -248,7 +249,7 @@ void main() {
       await openSignUp(tester, closed());
       await fill(tester, '$_address/invite?token=');
 
-      expect(find.text(t('kemlock.acct.register.inviteBad')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.inviteBad')), findsOneWidget);
       expect(create(tester).onPressed, isNull);
     });
 
@@ -256,9 +257,9 @@ void main() {
       final routes = AccountRoutes()..on('GET /config', {'signupsAllowed': false});
       await openSignUp(tester, routes);
 
-      expect(find.text(t('kemlock.acct.register.closed')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.closed')), findsOneWidget);
       expect(find.byKey(const ValueKey('signup-invite')), findsOneWidget);
-      expect(button(tester, t('kemlock.acct.register.create')).onPressed, isNull);
+      expect(button(tester, t('klavidor.acct.register.create')).onPressed, isNull);
     });
 
     testWidgets('an open server takes no token, and the password is checked on the phone', (tester) async {
@@ -270,12 +271,12 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('signup-again')), 'short');
       await tester.pump();
       expect(find.byKey(const ValueKey('signup-problem')), findsOneWidget);
-      expect(button(tester, t('kemlock.acct.register.create')).onPressed, isNull);
+      expect(button(tester, t('klavidor.acct.register.create')).onPressed, isNull);
 
       await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
       await tester.pump();
-      expect(button(tester, t('kemlock.acct.register.create')).onPressed, isNotNull);
+      expect(button(tester, t('klavidor.acct.register.create')).onPressed, isNotNull);
     });
 
     testWidgets('nothing is sent until the last group of the new Secret Key was typed', (tester) async {
@@ -284,17 +285,17 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
       await tester.pump();
-      await tapButton(tester, t('kemlock.acct.register.create'));
+      await tapButton(tester, t('klavidor.acct.register.create'));
 
-      expect(find.text(t('kemlock.acct.secretKey.new.title')), findsOneWidget);
-      expect(find.text(t('kemlock.acct.secretKey.nobody')), findsOneWidget);
-      expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+      expect(find.text(t('klavidor.acct.secretKey.new.title')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.secretKey.nobody')), findsOneWidget);
+      expect(button(tester, t('klavidor.continue')).onPressed, isNull);
 
       final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
       expect(key, startsWith('KL2-'));
       await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-')[1]);
       await tester.pump();
-      expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+      expect(button(tester, t('klavidor.continue')).onPressed, isNull);
       expect(routes.count('POST /accounts/register/start'), 0);
     });
 
@@ -315,16 +316,16 @@ void main() {
       expect(routes.bodies['POST /accounts/register/finish'], containsPair('secretKeyVersion', 2));
       expect(jsonEncode(routes.bodies), isNot(contains(_password)));
       expect(jsonEncode(routes.bodies), isNot(contains(key)));
-      expect(find.text(t('kemlock.acct.register.confirmMail', {'email': accountEmail})), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.confirmMail', {'email': accountEmail})), findsOneWidget);
 
-      await tapButton(tester, t('kemlock.acct.register.resend'));
+      await tapButton(tester, t('klavidor.acct.register.resend'));
       expect(routes.bodies['POST /accounts/confirm-email/resend'], {'email': accountEmail});
 
       final asked = routes.count('GET /config');
-      await tapButton(tester, t('kemlock.acct.register.toSignIn'));
+      await tapButton(tester, t('klavidor.acct.register.toSignIn'));
       expect(routes.count('GET /config'), greaterThan(asked), reason: 'it goes on to the sign-in, not back to typing');
       expect(
-        tester.widget<TextField>(field(t('kemlock.field.email'))).controller!.text,
+        tester.widget<TextField>(field(t('klavidor.field.email'))).controller!.text,
         accountEmail,
         reason: 'the address is carried back',
       );
@@ -360,8 +361,8 @@ void main() {
       expect(await keptAside(), [key]);
 
       // Left and opened again, it shows the same key
-      await tapButton(tester, t('kemlock.back'));
-      await tapButton(tester, t('kemlock.acct.register.entry'));
+      await tapButton(tester, t('klavidor.back'));
+      await tapButton(tester, t('klavidor.acct.register.entry'));
       await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
       await tester.pump();
@@ -389,7 +390,7 @@ void main() {
 
         final pending = await VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session)).pending(Uri.parse(_address), accountEmail);
         expect([for (final left in pending) left.format()], kept ? [key] : isEmpty);
-        expect(find.text(t('kemlock.acct.register.signInInstead')), kept ? findsOneWidget : findsNothing);
+        expect(find.text(t('klavidor.acct.register.signInInstead')), kept ? findsOneWidget : findsNothing);
       });
     }
 
@@ -422,18 +423,18 @@ void main() {
       await tester.pump();
       await register(tester, routes, call: 'POST /auth/prelogin');
 
-      expect(find.text(t('kemlock.acct.register.problem.serverChanged')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.problem.serverChanged')), findsOneWidget);
       expect(routes.count('POST /accounts/register/start'), 0);
-      await tester.ensureVisible(find.byKey(const ValueKey('kemlock-setUpAgain')));
-      await tester.tap(find.byKey(const ValueKey('kemlock-setUpAgain')));
+      await tester.ensureVisible(find.byKey(const ValueKey('klavidor-setUpAgain')));
+      await tester.tap(find.byKey(const ValueKey('klavidor-setUpAgain')));
       await tester.pumpAndSettle();
       expect(await store.identityKey(server, const []), isNotNull, reason: 'the first button only asks');
 
       // The server it is now signs in the older way, which the fake registration answers
       routes.on('POST /auth/prelogin', {'opaqueEpoch': 1});
-      await tester.ensureVisible(find.byKey(const ValueKey('kemlock-setUpAgain-confirm')));
+      await tester.ensureVisible(find.byKey(const ValueKey('klavidor-setUpAgain-confirm')));
       await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('kemlock-setUpAgain-confirm')));
+        await tester.tap(find.byKey(const ValueKey('klavidor-setUpAgain-confirm')));
         for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') == 0; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 50));
         }
@@ -443,7 +444,7 @@ void main() {
 
       expect(await store.identityKey(server, const []), isNull);
       expect(routes.count('POST /accounts/register/finish'), 1);
-      expect(find.text(t('kemlock.acct.register.ready', {'email': accountEmail})), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.ready', {'email': accountEmail})), findsOneWidget);
     });
 
     testWidgets('an address that has an account says so', (tester) async {
@@ -464,7 +465,7 @@ void main() {
 
       await register(tester, routes, call: 'POST /accounts/register/start');
 
-      expect(find.text(t('kemlock.acct.register.problem.accountExists')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.register.problem.accountExists')), findsOneWidget);
     });
   });
 }

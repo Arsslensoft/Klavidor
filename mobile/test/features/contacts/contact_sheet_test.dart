@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/contacts/contact_sheet.dart';
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/contacts/contact_widgets.dart';
-import 'package:kemlock/features/keys/key_widgets.dart';
-import 'package:kemlock/models/contact.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/contacts/contact_sheet.dart';
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/contacts/contact_widgets.dart';
+import 'package:klavidor/features/keys/key_widgets.dart';
+import 'package:klavidor/models/contact.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

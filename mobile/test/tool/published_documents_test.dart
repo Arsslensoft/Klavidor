@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/project_links.dart';
+import 'package:klavidor/core/project_links.dart';
 
 /// What the repository publishes to people (the tests run from mobile/).
 String _repo(String path) => File('../$path').readAsStringSync();

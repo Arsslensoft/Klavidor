@@ -8,11 +8,11 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_engine.dart';
-import 'package:kemlock_core/features/reports/report_input_builder.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/features/reports/space_report.dart' show SpaceReport, groupSpaceReport;
-import 'package:kemlock_core/features/reports/space_report_access.dart';
+import 'package:klavidor_core/features/reports/report_engine.dart';
+import 'package:klavidor_core/features/reports/report_input_builder.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/space_report.dart' show SpaceReport, groupSpaceReport;
+import 'package:klavidor_core/features/reports/space_report_access.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';

@@ -46,7 +46,7 @@ abstract interface class OwnerBiometrics {
 
 /// [OwnerBiometrics] over the unlock channel, which both platforms answer `confirm` on.
 class ChannelOwnerBiometrics implements OwnerBiometrics {
-  const ChannelOwnerBiometrics([this.channel = const MethodChannel('com.kemlock.app/unlock')]);
+  const ChannelOwnerBiometrics([this.channel = const MethodChannel('com.klavidor.app/unlock')]);
 
   /// The channel it asks on; a test passes one of its own.
   final MethodChannel channel;

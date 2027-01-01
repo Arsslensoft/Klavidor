@@ -1,7 +1,7 @@
 // What the Trash page lists. Core's `TrashLists.entries` has eight kinds; lists of backup codes and contacts are in the Trash too,
 // since a merge of duplicates moves its copies there, so the page lists them beside the others.
-import 'package:kemlock_core/models/trash.dart';
-import 'package:kemlock_core/vault/trash.dart';
+import 'package:klavidor_core/models/trash.dart';
+import 'package:klavidor_core/vault/trash.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/vault_entry.dart';

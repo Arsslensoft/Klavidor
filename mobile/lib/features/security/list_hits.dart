@@ -10,9 +10,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_links.dart';
-import 'package:kemlock_core/features/reports/report_lists.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/report_links.dart';
+import 'package:klavidor_core/features/reports/report_lists.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 import '../../i18n/messages.dart';
 import '../../platform/reminders.dart';

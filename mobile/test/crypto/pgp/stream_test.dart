@@ -3,8 +3,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/openpgp/pgp_error.dart';
-import 'package:kemlock/crypto/keys/openpgp/stream.dart';
+import 'package:klavidor/crypto/keys/openpgp/pgp_error.dart';
+import 'package:klavidor/crypto/keys/openpgp/stream.dart';
 
 import 'fixtures.dart';
 

@@ -1,7 +1,7 @@
 // A switch's row is worked by a tap anywhere on it, not on the knob alone.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart' show PgpSwitchRow;
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart' show PgpSwitchRow;
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';

@@ -2,15 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock/features/security_keys/spike_page.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/security_keys/spike_page.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 
-const _channel = MethodChannel('com.kemlock.app/security_keys');
-const _events = EventChannel('com.kemlock.app/security_keys/events');
+const _channel = MethodChannel('com.klavidor.app/security_keys');
+const _events = EventChannel('com.klavidor.app/security_keys/events');
 
 Iterable<String> _paths(List<RouteBase> routes) sync* {
   for (final route in routes) {

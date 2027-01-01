@@ -1,9 +1,9 @@
 # Duplicate cleaner
 
-Kemlock finds the items a vault holds more than once and merges each group
+Klavidor finds the items a vault holds more than once and merges each group
 into one, after the person picks what the kept item holds. Matching runs on
 the phone from full 256-bit keyed hashes that never leave it, unless the
-person or a space's admins let Kemlock Server group them. Import's duplicate
+person or a space's admins let Klavidor Server group them. Import's duplicate
 step moves onto the same rules, so the two can't disagree.
 
 ## Why
@@ -19,7 +19,7 @@ Nothing finds these copies today. Import's own check differs from kind to
 kind: logins and notes match by id, codes by issuer and secret, backup
 codes by service name.
 
-The owner settled how to find copies on 21 November 2026, in the Kemlock
+The owner settled how to find copies on 21 November 2026, in the Klavidor
 Server design's "Duplicate cleaner" section and its Decisions table
 (https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y):
 
@@ -40,16 +40,16 @@ thousands of items.
     combination of its normalised values. The tag kinds are `cred`,
     `account`, `secret`, `passkey`, `card`, `note`, `key`, `codes` and
     `identity`, all from `crypto.md` "Duplicate tags" and "Normalisation" in
-    `../kemlock-server` (commit 38634d8).
+    `../klavidor-server` (commit 38634d8).
   - No tag covers a password alone, and an item has at most 32 tags.
   - The key and the input are `crypto.md`'s:
-    `HKDF(owner key, info = "kemlock dedup v1" ‖ owner (17) ‖
+    `HKDF(owner key, info = "klavidor dedup v1" ‖ owner (17) ‖
     u32be(key version))`, and HMAC-SHA-256 over the RFC 8785 (JCS) array
     `[name, …values]`.
   - Tags are kept in the vault's sealed store. They are rebuilt when
     missing and deleted when their key changes.
   - The server's CC0 dedup vectors, copied into `mobile/test/fixtures/server/`,
-    hold the app to `kemlock-crypto`'s bytes. The app writes no cases file of
+    hold the app to `klavidor-crypto`'s bytes. The app writes no cases file of
     its own.
 - **A Duplicates screen**, opened from the vault health card:
   - groups with the reason each matched: the same sign-in, the same account
@@ -86,7 +86,7 @@ thousands of items.
   recorded importer cases don't change: none of them checks a file against
   a vault.
 - **Server matching**, as an opt-in. It waits for
-  docs/plans/add-kemlock-server-sync.md.
+  docs/plans/add-klavidor-server-sync.md.
   - A person can turn it on for their vault after a screen that says what
     the server would learn.
   - A space's admins can turn it on for their space, and every member is
@@ -116,7 +116,7 @@ Out of scope:
 
 Decided by the owner on 2026-11-21: every recommendation below, as the tasks assume.
 
-1. **What does a vault with no Kemlock Server account derive its dedup key
+1. **What does a vault with no Klavidor Server account derive its dedup key
    from?**
    - A, *recommended*: a random 32-byte dedup root sealed in the vault. It
      runs the same code path as server tags, so the server's vectors test
@@ -167,7 +167,7 @@ The current code that shapes this:
 - Undo today is a toast that restores only into the vault the item came
   from, stamped as just changed (`_restoreAccount`).
 - add-browser-extension plans to move models, crypto and site matching
-  into a pure Dart `kemlock_core`, so new rule and tag code has no Flutter
+  into a pure Dart `klavidor_core`, so new rule and tag code has no Flutter
   in it.
 
 1. **A dedup root** (owner decision 1).
@@ -178,7 +178,7 @@ The current code that shapes this:
      bytes are `0x02 ‖` the legacy-id UUID of its space id, from
      `crypto.md` "Legacy ids", so a space later moved to the server keeps
      the same owner bytes.
-   - At the first Kemlock Server sign-in, the user key replaces the root
+   - At the first Klavidor Server sign-in, the user key replaces the root
      and the account id replaces the stand-in UUID: the version goes up by
      one, the tags are made again, and the root is deleted.
    - Server spaces use their space key, from
@@ -186,7 +186,7 @@ The current code that shapes this:
      space key").
 2. **Key and input encoding**, exactly `crypto.md` "Duplicate tags":
    - **The key:** `HKDF-SHA256(ikm = owner key, salt = absent,
-     info = "kemlock dedup v1" ‖ owner (17) ‖ u32be(key version), L = 32)`.
+     info = "klavidor dedup v1" ‖ owner (17) ‖ u32be(key version), L = 32)`.
      The owner is fixed-length, so nothing runs into the version.
    - **A tag:** HMAC-SHA256 of the JCS array `[name, …values]`, all strings,
      without whitespace. The owner and version are in the key, not the
@@ -276,7 +276,7 @@ The current code that shapes this:
      outlive the tombstones sync has shared.
    - It works only in the vault the merge was made in.
    - Records older than 30 days are pruned at unlock.
-   - With Kemlock Server, the server's trash also holds the removed items,
+   - With Klavidor Server, the server's trash also holds the removed items,
      but the local record is what Undo reads.
 8. **One rule module.** `mobile/lib/features/duplicates/duplicate_rules.dart`
    is pure Dart.
@@ -296,7 +296,7 @@ The current code that shapes this:
      way, or two versions would keep deleting what the other keeps and
      ping-pong. A copy it lets through (one secret under two issuers) is
      shown by the cleaner, and merged only when the person says so.
-9. **Server matching** hooks into the Kemlock Server backend's item
+9. **Server matching** hooks into the Klavidor Server backend's item
    writes.
    - A tag provider returns `cred` tags only, for logins. No other tag
      kind ever leaves the device: `account`, `secret`, `passkey`, `card`,
@@ -420,7 +420,7 @@ The current code that shapes this:
 ### Server matching
 
 - **Off until turned on.** It's only offered for an owner synced with
-  Kemlock Server. A first sign-in uploads nothing, and a WebDAV vault
+  Klavidor Server. A first sign-in uploads nothing, and a WebDAV vault
   sees no switch.
 - **The explainer comes first.** Cancelling it uploads nothing.
 - **Space admins decide.**
@@ -568,7 +568,7 @@ is `vault`, with `import` for tasks group 1.
   - a dismissed group stays hidden until a third match joins;
   - after a WebDAV sync, an undo reaches the other phone.
 
-### 7. Server matching (waits for docs/plans/add-kemlock-server-sync.md, and docs/plans/add-server-spaces.md for spaces)
+### 7. Server matching (waits for docs/plans/add-klavidor-server-sync.md, and docs/plans/add-server-spaces.md for spaces)
 
 - [x] 7.1 Add the tag provider to item writes: `tags` and `tagVersion` on
   `PUT /kem/v1/items/{id}` and `items:batch`, with `cred` tags only. The
@@ -585,12 +585,12 @@ is `vault`, with `import` for tasks group 1.
   `DELETE /kem/v1/duplicates/tags`. Verify with widget and fake-server
   tests: cancel uploads nothing; a member can't change the space switch;
   turning off deletes the tags and on-device matching still works.
-  (`kemlock_matching_section.dart` in the Kemlock sheet,
-  `kemlock_matching.dart` for the calls, the space list and the notice.
+  (`klavidor_matching_section.dart` in the Klavidor sheet,
+  `klavidor_matching.dart` for the calls, the space list and the notice.
   The account has no server spaces in the app yet, so
-  `kemlockDedupSpacesProvider` is empty until add-server-spaces fills it; the
+  `klavidorDedupSpacesProvider` is empty until add-server-spaces fills it; the
   space switch and the notice are built on it and tested with an override.
-  Tests are in `kemlock_matching_test.dart`, run after merging.)
+  Tests are in `klavidor_matching_test.dart`, run after merging.)
 - [x] 7.3 Backfill after each sync with `PUT …/tags` and `If-Match`,
   skipping stale revisions. Read `GET /kem/v1/duplicates` as hints checked
   on the device. Share dismissals through `POST` and `DELETE
@@ -600,7 +600,7 @@ is `vault`, with `import` for tasks group 1.
   - a server group with different passwords isn't shown;
   - a dismissal hides the group on the other device.
   (`kmBackfill` in `km_dedup.dart` runs at the end of each sync run and reads
-  `GET /duplicates` into `kemlockHintsProvider`; `duplicate_server.dart` checks
+  `GET /duplicates` into `klavidorHintsProvider`; `duplicate_server.dart` checks
   the hints against the items and reads a group the server leaves out as
   answered. `DuplicatesController.dismiss` shares a same-sign-in dismissal and
   `restore` takes it back. Tests are in `km_dedup_test.dart` and
@@ -627,7 +627,7 @@ is `vault`, with `import` for tasks group 1.
 
 ## Agreed with the server
 
-`crypto.md` "Duplicate tags" and "Normalisation" (kemlock-server commit
+`crypto.md` "Duplicate tags" and "Normalisation" (klavidor-server commit
 38634d8) fix the key, the JCS input, the tag names, `identity` included, and
 how every value is normalised. The code follows them: the simple lowercase
 mapping, base32 secrets, the `identity` input, each tag's value order, note
@@ -639,7 +639,7 @@ text and backup codes. Still open on the server's side:
   `mobile/test/fixtures/server/` and run it in `dedup_cases_test.dart`;
 - the `tags` and `tagVersion` fields and the `/kem/v1/duplicates` routes,
   for `cred` tags only. They are built on the server (`build/vertical-slice`,
-  `crates/kemlock-api-kem/src/routes/duplicates.rs`); where its code differs from
+  `crates/klavidor-api-kem/src/routes/duplicates.rs`); where its code differs from
   what this plan first said, the code wins, and the app follows it:
   - **The fields.** `tags` (base64url, 32 bytes each, at most 64 an item) and
     `tagVersion` sit inside the item object of `PUT /kem/v1/items/{id}` and
@@ -690,9 +690,9 @@ text and backup codes. Still open on the server's side:
   device-only cleaner ships without them, and logins then use their hosts.
 - **docs/plans/add-account-crypto.md:** the user key that replaces the
   dedup root, and the key versions a rotation bumps.
-- **docs/plans/add-kemlock-server-sync.md:** item writes, sync and backfill
+- **docs/plans/add-klavidor-server-sync.md:** item writes, sync and backfill
   for server matching (tasks group 7). Its routes, and the `tags` and
-  `tagVersion` fields, are agreed with `../kemlock-server`.
+  `tagVersion` fields, are agreed with `../klavidor-server`.
 - **docs/plans/move-off-vaultwarden-sync.md:** if this plan has landed, items
   moved into `kem1` are tagged on the device by task 3.2, as any change is,
   and their `cred` tags go with the move's batches through task 7.1 when
@@ -706,5 +706,5 @@ text and backup codes. Still open on the server's side:
 - **Earlier work this rests on:** add-passwords (logins, previous passwords,
   `loginDomains`), add-code-imports (whose code rule this replaces),
   replace-vault-key-pair (re-sealing new values), and add-browser-extension
-  (the planned `kemlock_core` the rule and tag code must stay movable
+  (the planned `klavidor_core` the rule and tag code must stay movable
   into).

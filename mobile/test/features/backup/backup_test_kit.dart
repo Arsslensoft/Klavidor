@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/two_factor_directory.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/platform/links.dart';
+import 'package:klavidor/features/backup/two_factor_directory.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/platform/links.dart';
 
 import '../../fakes/fake_clipboard.dart';
 import '../../helpers/app_harness.dart';

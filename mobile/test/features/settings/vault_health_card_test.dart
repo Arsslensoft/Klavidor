@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/settings/vault_health_card.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/settings/vault_health_card.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

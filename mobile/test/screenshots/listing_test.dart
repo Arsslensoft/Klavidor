@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/theme_choice.dart';
-import 'package:kemlock/core/build_kind.dart';
-import 'package:kemlock/features/accounts/accounts_page.dart';
-import 'package:kemlock/features/accounts/add_account_sheet.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/app/theme_choice.dart';
+import 'package:klavidor/core/build_kind.dart';
+import 'package:klavidor/features/accounts/accounts_page.dart';
+import 'package:klavidor/features/accounts/add_account_sheet.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 
 import '../fakes/fake_scanner.dart';
 import '../helpers/app_harness.dart';

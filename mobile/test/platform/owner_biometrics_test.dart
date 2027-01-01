@@ -1,10 +1,10 @@
 // The owner check's strong prompt over a fake channel: what the Dart side sends and how it reads the answers and the errors.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/owner_biometrics.dart';
-import 'package:kemlock/platform/unlock_keys_interface.dart';
+import 'package:klavidor/platform/owner_biometrics.dart';
+import 'package:klavidor/platform/unlock_keys_interface.dart';
 
-const _channel = MethodChannel('com.kemlock.app/unlock');
+const _channel = MethodChannel('com.klavidor.app/unlock');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

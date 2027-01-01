@@ -17,9 +17,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/account/bundle.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
-import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
-import '../sync/kemlock/km_cache.dart' show KmLostVersion;
-import '../sync/kemlock_signed_changes.dart';
+import '../sync/klavidor/km_api.dart' show KmError, KmProblem;
+import '../sync/klavidor/km_cache.dart' show KmLostVersion;
+import '../sync/klavidor_signed_changes.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_check.dart';
@@ -1118,7 +1118,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             widget.requireSignedOnly != null &&
             _confirmed &&
             (me?.role == SpaceRole.owner || me?.role == SpaceRole.admin))
-          KemlockSignedChanges(
+          KlavidorSignedChanges(
             key: const ValueKey('space-signed-only'),
             space: true,
             enabled: _homeUp,

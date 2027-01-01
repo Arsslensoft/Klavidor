@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/convert/key_reading.dart';
+export 'package:klavidor_core/features/convert/key_reading.dart';

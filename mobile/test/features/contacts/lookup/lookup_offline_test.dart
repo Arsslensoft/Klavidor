@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/contacts/lookup/lookup_http.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/contacts/lookup/lookup_http.dart';
+import 'package:klavidor/platform/network.dart';
 
 /// The lookup's client and name resolver behind offline mode's gate (openspec: add-key-lookup, decision 5): the
 /// gate covers HTTP clients, and the resolver passes the same gate itself.

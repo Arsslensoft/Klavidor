@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/keys/keys.dart' show maxKeyInputLength;
-import 'package:kemlock/features/contacts/lookup/lookup_http.dart';
-import 'package:kemlock/features/contacts/lookup/wkd.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/crypto/keys/keys.dart' show maxKeyInputLength;
+import 'package:klavidor/features/contacts/lookup/lookup_http.dart';
+import 'package:klavidor/features/contacts/lookup/wkd.dart';
+import 'package:klavidor/platform/network.dart';
 
 import 'lookup_kit.dart';
 

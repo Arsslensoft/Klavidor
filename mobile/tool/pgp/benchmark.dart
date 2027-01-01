@@ -16,11 +16,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/keys/keys.dart' as keys;
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/modes.dart';
-import 'package:kemlock/crypto/keys/openpgp/s2k.dart';
-import 'package:kemlock/crypto/keys/pgp.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as keys;
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/modes.dart';
+import 'package:klavidor/crypto/keys/openpgp/s2k.dart';
+import 'package:klavidor/crypto/keys/pgp.dart';
 
 String _mb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
 
@@ -59,7 +59,7 @@ Future<void> main(List<String> args) async {
 
     final ed = readArmorBlock(File('test/fixtures/keys/gnupg/ed25519.secret.asc').readAsBytesSync());
     final edPublic = File('test/fixtures/keys/gnupg/ed25519.public.gpg').readAsBytesSync();
-    final rsa4096 = readArmorBlock(File('test/fixtures/keys/kemlock/pgp-rsa4096.unprotected.asc').readAsBytesSync());
+    final rsa4096 = readArmorBlock(File('test/fixtures/keys/klavidor/pgp-rsa4096.unprotected.asc').readAsBytesSync());
     final rsaPublic = (await readPgpPublicKey(rsa4096)).transferableKey;
 
     final encrypted = '${directory.path}/input.bin.gpg';
@@ -95,7 +95,11 @@ Future<void> main(List<String> args) async {
     }, bytes: 2 * size);
 
     // One RSA 4096 private operation, which decrypting a message to such a key takes
-    final small = (await encrypt(data: PgpData.bytes(Uint8List.fromList(utf8.encode('to an RSA 4096 key'))), recipients: [rsaPublic], text: true))!;
+    final small = (await encrypt(
+      data: PgpData.bytes(Uint8List.fromList(utf8.encode('to an RSA 4096 key'))),
+      recipients: [rsaPublic],
+      text: true,
+    ))!;
     await time('decrypt a short message to an RSA 4096 key', () => decrypt(data: PgpData.bytes(small), keys: [PgpSecretKey(rsa4096)]));
     await time('sign a short message with the RSA 4096 key', () async {
       await sign(data: PgpData.bytes(Uint8List(100)), signer: PgpSecretKey(rsa4096), form: PgpSignatureForm.detached);

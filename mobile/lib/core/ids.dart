@@ -1,1 +1,1 @@
-export 'package:kemlock_core/core/ids.dart';
+export 'package:klavidor_core/core/ids.dart';

@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/sync/space_picker.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/sync/space_picker.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

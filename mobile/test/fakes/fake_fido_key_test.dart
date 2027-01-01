@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/cbor.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/cbor.dart';
 import 'package:pointycastle/export.dart' as pc;
 
 import 'fake_fido_key.dart';

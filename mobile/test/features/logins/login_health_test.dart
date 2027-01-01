@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/generator/generator.dart';
-import 'package:kemlock/features/logins/login_health.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/website_rule.dart';
-import 'package:kemlock_core/features/reports/report_engine.dart';
-import 'package:kemlock_core/features/reports/report_input_builder.dart';
-import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:klavidor/features/generator/generator.dart';
+import 'package:klavidor/features/logins/login_health.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/website_rule.dart';
+import 'package:klavidor_core/features/reports/report_engine.dart';
+import 'package:klavidor_core/features/reports/report_input_builder.dart';
+import 'package:klavidor_core/models/health_ignore.dart';
 
 import '../../helpers/test_app.dart' show bundledSuffixes, testNow, testReportLists, testStrengthData;
 

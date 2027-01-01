@@ -7,13 +7,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/openpgp/writer.dart' show cardStubSerials;
-import 'package:kemlock/features/keys/card_keys.dart';
-import 'package:kemlock/features/security_keys/card_pin_forms.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/openpgp/writer.dart' show cardStubSerials;
+import 'package:klavidor/features/keys/card_keys.dart';
+import 'package:klavidor/features/security_keys/card_pin_forms.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_openpgp_card.dart';

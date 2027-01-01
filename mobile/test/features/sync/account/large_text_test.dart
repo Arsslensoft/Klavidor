@@ -3,15 +3,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/spaces/fingerprint_check.dart';
-import 'package:kemlock/features/spaces/fingerprint_view.dart';
-import 'package:kemlock/features/sync/account/account_passkeys.dart';
-import 'package:kemlock/features/sync/account/account_secret_key.dart';
-import 'package:kemlock/features/sync/account/kemlock_replace_offer.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock/km_account_changes.dart' show KmProfile;
-import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/spaces/fingerprint_check.dart';
+import 'package:klavidor/features/spaces/fingerprint_view.dart';
+import 'package:klavidor/features/sync/account/account_passkeys.dart';
+import 'package:klavidor/features/sync/account/account_secret_key.dart';
+import 'package:klavidor/features/sync/account/klavidor_replace_offer.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor/km_account_changes.dart' show KmProfile;
+import 'package:klavidor/features/sync/klavidor_host_factory.dart' show VaultKmValues;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/test_app.dart';
@@ -76,19 +76,19 @@ void main() {
     await openAccountPage(
       tester,
       AccountRoutes()..on('GET /config', configJson()),
-      (context) => showKemlockAfterSignIn(
+      (context) => showKlavidorAfterSignIn(
         context,
-        mustRead: List.filled(12, t('kemlock.passkeyNotice.newSecretKeyUnconfirmed')).join(' '),
+        mustRead: List.filled(12, t('klavidor.passkeyNotice.newSecretKeyUnconfirmed')).join(' '),
         replaceVaultKey: true,
         vaultOpen: () => kit.vault.stillOpen(kit.session),
       ),
       kit: kit,
     );
 
-    await _tap(tester, 'kemlock-notice-ok');
-    await _tap(tester, 'kemlock-replace-later');
+    await _tap(tester, 'klavidor-notice-ok');
+    await _tap(tester, 'klavidor-replace-later');
 
-    expect(find.byKey(const ValueKey('kemlock-replace-later')), findsNothing);
+    expect(find.byKey(const ValueKey('klavidor-replace-later')), findsNothing);
   });
 
   testWidgets('the buttons of a passkey being renamed wrap', (tester) async {
@@ -101,7 +101,7 @@ void main() {
           ],
         };
       });
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await _tap(tester, 'passkey-rename-pk-1');
 
@@ -114,7 +114,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(
+      () => const KlavidorSecretKeySheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, secretKeyVersion: 1),
       ),
       before: (kit) =>

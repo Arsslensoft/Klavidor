@@ -26,19 +26,19 @@ List<String> closedImporters(String root) {
 }
 
 void main() {
-  // Only packages/parts_store, the store build's kemlock_parts, may use them; the app reads
-  // what it needs through kemlock_parts' defaults and kemlock_ports' interfaces.
+  // Only packages/parts_store, the store build's klavidor_parts, may use them; the app reads
+  // what it needs through klavidor_parts' defaults and klavidor_ports' interfaces.
   test('nothing under lib/ imports the closed packages', () {
     expect(closedImporters('lib'), isEmpty);
   });
 
-  test('nor do the tests, which reach them only through kemlock_parts', () {
+  test('nor do the tests, which reach them only through klavidor_parts', () {
     expect(closedImporters('test'), isEmpty);
     expect(closedImporters('integration_test'), isEmpty);
   });
 
   test('nor the interfaces or the free build, so it builds without them', () {
-    for (final package in ['packages/kemlock_ports', 'packages/parts_free']) {
+    for (final package in ['packages/klavidor_ports', 'packages/parts_free']) {
       expect(closedImporters(package), isEmpty, reason: package);
     }
   });

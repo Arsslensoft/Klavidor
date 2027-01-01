@@ -242,7 +242,7 @@ class SettingsPage extends ConsumerWidget {
               onTap: () => unawaited(showReplaceKeySheet(context)),
             ),
             // The fingerprint of the account's public keys, for someone confirming it in a space
-            if (sync?.kemlock != null)
+            if (sync?.klavidor != null)
               GroupRow(
                 icon: const Icon(Icons.fingerprint_rounded),
                 primary: context.t('accountSecurity.title'),

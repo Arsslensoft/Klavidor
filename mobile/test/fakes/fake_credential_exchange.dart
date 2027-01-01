@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/export/credential_export.dart';
-import 'package:kemlock/platform/credential_exchange.dart';
+import 'package:klavidor/features/export/credential_export.dart';
+import 'package:klavidor/platform/credential_exchange.dart';
 
 /// Stands in for Android's list of apps that can export (the build's [CredentialTransfer]): what it
 /// answers, how often it was asked and for which credential types.

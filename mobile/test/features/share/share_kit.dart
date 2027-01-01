@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/app_shell.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/app/app_shell.dart';
+import 'package:klavidor/platform/shared_items.dart';
 
 import '../../fakes/fake_shared_items.dart';
 import '../pgp/pgp_kit.dart';

@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/otp.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/accounts/otp.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../../fakes/fake_oath_key.dart';
 import '../hex.dart';

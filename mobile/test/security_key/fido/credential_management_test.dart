@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/fido/client_pin.dart';
-import 'package:kemlock/security_key/fido/credential_management.dart';
-import 'package:kemlock/security_key/fido/ctap.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/fido/client_pin.dart';
+import 'package:klavidor/security_key/fido/credential_management.dart';
+import 'package:klavidor/security_key/fido/ctap.dart';
 
 import '../../fakes/fake_fido_key.dart';
 import 'rig.dart';

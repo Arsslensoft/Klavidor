@@ -37,7 +37,7 @@ import '../spaces/read_only_notice.dart';
 import '../spaces/space_choices.dart';
 import '../sync/attachment_downloads.dart';
 import '../sync/attachment_names.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../vault/owner_check.dart';
 import '../vault/shown_filter.dart';

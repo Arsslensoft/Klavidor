@@ -1,5 +1,5 @@
 /// The Trash, opened from the Vault tab: every item the person deleted in the last 30 days, with its kind, the day it was deleted
-/// and the day it goes for good (kemlock-core's `docs/trash.md`). A row opens a sheet that restores the item or deletes it for
+/// and the day it goes for good (klavidor-core's `docs/trash.md`). A row opens a sheet that restores the item or deletes it for
 /// good; Empty Trash deletes all of them. Restoring asks nothing; deleting for good, and emptying, ask first, as deleting always did.
 ///
 /// The page lists names and dates only: nothing secret about an item is shown from the Trash.
@@ -10,7 +10,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:kemlock_core/models/item_history.dart' show versionsOf;
+import 'package:klavidor_core/models/item_history.dart' show versionsOf;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';

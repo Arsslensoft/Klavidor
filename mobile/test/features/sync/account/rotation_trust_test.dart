@@ -3,14 +3,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/account/rotation_trust.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/platform/device_keys.dart';
+import 'package:klavidor/features/sync/account/rotation_trust.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
+import 'package:klavidor/platform/device_keys.dart';
 
 import '../../../fakes/fake_device_keys.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
-import '../kemlock/km_phone_kit.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
+import '../klavidor/km_phone_kit.dart';
 
 const _accountId = '00000000-0000-4000-8000-000000000001';
 const _old = 'trust2.main.$_accountId';
@@ -27,7 +27,7 @@ void main() {
   /// A record of a run that made [_made] for version 2, on a phone whose account is at [at].
   Future<void> noted({Object spare = const [_old], int at = 2}) async {
     await values.save(
-      keyKemlockAccount,
+      keyKlavidorAccount,
       KmAccount(
         accountId: _accountId,
         keyVersion: at,

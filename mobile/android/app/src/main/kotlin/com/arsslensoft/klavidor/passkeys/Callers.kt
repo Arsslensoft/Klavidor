@@ -217,7 +217,7 @@ class AssetLinks(
         private const val KEEP_MS = 5 * 60 * 1000L
         private const val MAX_HOSTS = 64
         private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable ->
-            Thread(runnable, "kemlock-asset-links").apply { isDaemon = true }
+            Thread(runnable, "klavidor-asset-links").apply { isDaemon = true }
         }
 
         val RELATIONS = setOf("delegate_permission/common.get_login_creds")
@@ -312,7 +312,7 @@ object HttpsAssetLinks : AssetLinksSource by HttpsAssetLinksSource()
 
 /**
  * The Public Suffix List (publicsuffix.org, MPL 2.0), parsed with the same algorithm as
- * `kemlock_core/lib/core/public_suffix_list.dart`: ordinary suffixes (`com`, `co.uk`),
+ * `klavidor_core/lib/core/public_suffix_list.dart`: ordinary suffixes (`com`, `co.uk`),
  * wildcards (`*.ck`) and exceptions (`!www.ck`), so single-label TLDs and public suffixes
  * are refused as WebAuthn relying party ids even if a trusted browser fails to enforce PSL checks.
  */

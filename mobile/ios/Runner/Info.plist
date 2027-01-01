@@ -28,7 +28,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.kemlock.app.setup</string>
+			<string>com.klavidor.app.setup</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>otpauth</string>

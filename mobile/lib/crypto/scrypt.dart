@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/scrypt.dart';
+export 'package:klavidor_core/crypto/scrypt.dart';

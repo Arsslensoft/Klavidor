@@ -5,35 +5,35 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/spaces/km_server_spaces.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
-import 'package:kemlock/features/sync/kemlock/km_backend.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_scheduler.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/spaces/km_server_spaces.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart' show JoinOffer;
+import 'package:klavidor/features/sync/klavidor/km_backend.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/removal_guard.dart' show RemovalChoice;
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_scheduler.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../../vault/fast_kdf.dart';
 
 /// The Klavidor account the phone signs in as: its settings name it, and the scheduler hands it on to the space source.
-const rigTarget = KemlockTarget(
+const rigTarget = KlavidorTarget(
   accountId: '00000000-0000-4000-8000-000000000001',
   email: 'sam@example.com',
-  servers: [KemlockServer(url: 'https://kem.example.com')],
+  servers: [KlavidorServer(url: 'https://kem.example.com')],
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
 
 /// The server spaces of the phone, through the real source over the fake server, which counts what it was asked and can be
 /// told to answer as the list does when a space is not confirmed.
-class RigSpaces implements KemlockSpacesBackend {
+class RigSpaces implements KlavidorSpacesBackend {
   RigSpaces(this.source);
 
   KmServerSpaces source;
@@ -57,7 +57,7 @@ class RigSpaces implements KemlockSpacesBackend {
   var lists = 0;
 
   @override
-  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async {
+  Future<Map<String, String?>> confirmedSpaces(KlavidorTarget target) async {
     lists++;
     if (listFailure case final failure?) {
       throw failure;
@@ -68,7 +68,7 @@ class RigSpaces implements KemlockSpacesBackend {
 
   @override
   Future<KmSyncResult> syncSpace(
-    KemlockTarget target,
+    KlavidorTarget target,
     String space,
     Lists local,
     ScopeState state, {
@@ -84,7 +84,7 @@ class RigSpaces implements KemlockSpacesBackend {
   }
 
   @override
-  Future<JoinOffer?> joinOffer(KemlockTarget target, String space, {required int now}) {
+  Future<JoinOffer?> joinOffer(KlavidorTarget target, String space, {required int now}) {
     offers.add(space);
     return source.joinOffer(space, now: now);
   }

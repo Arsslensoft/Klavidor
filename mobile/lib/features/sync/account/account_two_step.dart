@@ -18,10 +18,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_fresh_proof.dart';
-import '../kemlock/km_two_step_api.dart';
-import '../kemlock/km_webauthn_create.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_fresh_proof.dart';
+import '../klavidor/km_two_step_api.dart';
+import '../klavidor/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
 import 'account_support.dart';
 import 'browser_passkey_creator.dart';
@@ -36,14 +36,14 @@ enum _Step { list, totp, email, proof, recovery, addKey }
 /// proof then too, and the master password proved again is the one there is.
 enum _Proof { totpOff, emailOff, keyRemove, recovery, recoveryPassword }
 
-class KemlockTwoStepSheet extends ConsumerStatefulWidget {
-  const KemlockTwoStepSheet({super.key});
+class KlavidorTwoStepSheet extends ConsumerStatefulWidget {
+  const KlavidorTwoStepSheet({super.key});
 
   @override
-  ConsumerState<KemlockTwoStepSheet> createState() => _KemlockTwoStepSheetState();
+  ConsumerState<KlavidorTwoStepSheet> createState() => _KlavidorTwoStepSheetState();
 }
 
-class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with AccountRun<KemlockTwoStepSheet> {
+class _KlavidorTwoStepSheetState extends ConsumerState<KlavidorTwoStepSheet> with AccountRun<KlavidorTwoStepSheet> {
   var _step = _Step.list;
   KmTwoStep? _list;
   List<KmSecurityKey> _keys = const [];
@@ -75,7 +75,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     for (final controller in [_input, _address, _proof, _password, _keyName]) {
       controller.addListener(() => setState(() {}));
     }
-    final email = kemlockTargetOf(ref)?.email;
+    final email = klavidorTargetOf(ref)?.email;
     if (email != null) _address.text = email;
     unawaited(_load());
   }
@@ -195,7 +195,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     _forgetPassword();
     if (done == true && mounted) {
       setState(() => _totp = null);
-      _turnedOn('kemlock.acct.twoStep.totpOn');
+      _turnedOn('klavidor.acct.twoStep.totpOn');
     }
   }
 
@@ -205,7 +205,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     final first = !(_list?.anyOn ?? true);
     if (first && recovery) {
       _ask(_Proof.recovery);
-      _savingRecovery = mailed ? 'kemlock.acct.twoStep.recoverySaveMailed' : 'kemlock.acct.twoStep.recoverySave';
+      _savingRecovery = mailed ? 'klavidor.acct.twoStep.recoverySaveMailed' : 'klavidor.acct.twoStep.recoverySave';
     } else {
       _go(_Step.list);
     }
@@ -231,7 +231,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     _forgetPassword();
     if (done == true && mounted) {
       setState(() => _codeMailed = false);
-      _turnedOn('kemlock.acct.twoStep.emailOn');
+      _turnedOn('klavidor.acct.twoStep.emailOn');
     }
   }
 
@@ -287,7 +287,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       setState(() => _code = done);
     } else {
       _go(_Step.list);
-      setState(() => notice = context.t('kemlock.acct.twoStep.turnedOff'));
+      setState(() => notice = context.t('klavidor.acct.twoStep.turnedOff'));
       unawaited(_load());
     }
   }
@@ -306,10 +306,10 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   // ─── A new security key, made on the server's connector page ───────────
 
   Future<void> _addKey() async {
-    final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
+    final name = _keyName.text.trim().isEmpty ? context.t('klavidor.acct.twoStep.keyDefault') : _keyName.text.trim();
     final typed = _typed;
     final creator = RecordingPasskeyCreator(
-      ref.read(kemlockPasskeyCreatorProvider),
+      ref.read(klavidorPasskeyCreatorProvider),
       held: ref.read(vaultControllerProvider.notifier).passkeyIds,
     );
     final made = await run((connection, account) async {
@@ -332,7 +332,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       return;
     }
     // The page shows the recovery code for a mailed code, never for a touch of the key: with no mail there is nothing to lead to
-    _turnedOn('kemlock.acct.twoStep.keyAdded', recovery: _list?.emailOffered ?? true, mailed: true);
+    _turnedOn('klavidor.acct.twoStep.keyAdded', recovery: _list?.emailOffered ?? true, mailed: true);
   }
 
   // ─── Views ──────────────────────────────────────────────────────────
@@ -351,14 +351,14 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.verified_user_outlined),
-        title: context.t('kemlock.acct.twoStep.title'),
+        title: context.t('klavidor.acct.twoStep.title'),
         actions: actions,
         children: [?alert, ...children, if (busy) const LinearProgressIndicator()],
       ),
     );
   }
 
-  Widget _back() => TextButton(onPressed: busy ? null : () => _go(_Step.list), child: Text(context.t('kemlock.back')));
+  Widget _back() => TextButton(onPressed: busy ? null : () => _go(_Step.list), child: Text(context.t('klavidor.back')));
 
   Widget _row(BuildContext context, {required String title, required String status, required List<Widget> actions}) {
     final p = context.palette;
@@ -384,7 +384,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   List<Widget> _listView(BuildContext context) {
     final list = _list;
-    if (list == null) return [SheetText(context.t('kemlock.acct.twoStep.body'))];
+    if (list == null) return [SheetText(context.t('klavidor.acct.twoStep.body'))];
     final p = context.palette;
     final totp = list.enabled('totp');
     final email = list.enabled('email');
@@ -394,59 +394,59 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         if (!method.managed && method.enabled) method.method,
     ];
     return [
-      SheetText(context.t('kemlock.acct.twoStep.body')),
+      SheetText(context.t('klavidor.acct.twoStep.body')),
       if (_nothingToProve)
         AppAlert(
           key: const ValueKey('twostep-add-passkey-first'),
           severity: AlertSeverity.info,
-          child: Text(context.t('kemlock.acct.twoStep.addPasskeyFirst')),
+          child: Text(context.t('klavidor.acct.twoStep.addPasskeyFirst')),
         ),
       _row(
         context,
-        title: context.t('kemlock.step.totp'),
-        status: context.t(totp ? 'kemlock.acct.twoStep.statusOn' : 'kemlock.acct.twoStep.statusOff'),
+        title: context.t('klavidor.step.totp'),
+        status: context.t(totp ? 'klavidor.acct.twoStep.statusOn' : 'klavidor.acct.twoStep.statusOff'),
         actions: [
           if (totp)
             TextButton(
               key: const ValueKey('twostep-totp-off'),
               style: TextButton.styleFrom(foregroundColor: p.error),
               onPressed: busy ? null : () => _ask(_Proof.totpOff),
-              child: Text(context.t('kemlock.acct.twoStep.turnOff')),
+              child: Text(context.t('klavidor.acct.twoStep.turnOff')),
             )
           else
             OutlinedButton(
               key: const ValueKey('twostep-totp-on'),
               onPressed: busy || _nothingToProve ? null : _totpBegin,
-              child: Text(context.t('kemlock.acct.twoStep.turnOn')),
+              child: Text(context.t('klavidor.acct.twoStep.turnOn')),
             ),
         ],
       ),
       _row(
         context,
-        title: context.t('kemlock.step.email'),
-        status: email ? (list.email ?? context.t('kemlock.acct.twoStep.statusOn')) : context.t('kemlock.acct.twoStep.statusOff'),
+        title: context.t('klavidor.step.email'),
+        status: email ? (list.email ?? context.t('klavidor.acct.twoStep.statusOn')) : context.t('klavidor.acct.twoStep.statusOff'),
         actions: [
           if (email)
             TextButton(
               key: const ValueKey('twostep-email-off'),
               style: TextButton.styleFrom(foregroundColor: p.error),
               onPressed: busy ? null : () => _ask(_Proof.emailOff),
-              child: Text(context.t('kemlock.acct.twoStep.turnOff')),
+              child: Text(context.t('klavidor.acct.twoStep.turnOff')),
             )
           else if (list.emailOffered)
             OutlinedButton(
               key: const ValueKey('twostep-email-on'),
               onPressed: busy || _nothingToProve ? null : () => _go(_Step.email),
-              child: Text(context.t('kemlock.acct.twoStep.turnOn')),
+              child: Text(context.t('klavidor.acct.twoStep.turnOn')),
             )
           else
-            Text(context.t('kemlock.acct.twoStep.emailNotOffered'), style: AppType.caption.copyWith(color: p.textSecondary)),
+            Text(context.t('klavidor.acct.twoStep.emailNotOffered'), style: AppType.caption.copyWith(color: p.textSecondary)),
         ],
       ),
       _row(
         context,
-        title: context.t('kemlock.step.securityKey'),
-        status: context.t(keys ? 'kemlock.acct.twoStep.statusOn' : 'kemlock.acct.twoStep.statusOff'),
+        title: context.t('klavidor.step.securityKey'),
+        status: context.t(keys ? 'klavidor.acct.twoStep.statusOn' : 'klavidor.acct.twoStep.statusOff'),
         actions: const [],
       ),
       for (final key in _keys)
@@ -459,7 +459,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
               key: ValueKey('twostep-key-remove-${key.slot}'),
               style: TextButton.styleFrom(foregroundColor: p.error),
               onPressed: busy ? null : () => _ask(_Proof.keyRemove, slot: key.slot),
-              child: Text(context.t('kemlock.acct.twoStep.removeKey')),
+              child: Text(context.t('klavidor.acct.twoStep.removeKey')),
             ),
           ],
         ),
@@ -469,24 +469,24 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           child: OutlinedButton(
             key: const ValueKey('twostep-key-add'),
             onPressed: busy || _nothingToProve ? null : () => _go(_Step.addKey),
-            child: Text(context.t('kemlock.acct.twoStep.addKey')),
+            child: Text(context.t('klavidor.acct.twoStep.addKey')),
           ),
         ),
       if (leftovers.isNotEmpty)
         AppAlert(
           severity: AlertSeverity.info,
-          child: Text(context.t('kemlock.acct.twoStep.unsupported', {'methods': leftovers.join(', ')})),
+          child: Text(context.t('klavidor.acct.twoStep.unsupported', {'methods': leftovers.join(', ')})),
         ),
       const Divider(),
       _row(
         context,
-        title: context.t('kemlock.acct.twoStep.recovery'),
-        status: context.t(list.recoveryCodes ? 'kemlock.acct.twoStep.recoveryHave' : 'kemlock.acct.twoStep.recoveryNone'),
+        title: context.t('klavidor.acct.twoStep.recovery'),
+        status: context.t(list.recoveryCodes ? 'klavidor.acct.twoStep.recoveryHave' : 'klavidor.acct.twoStep.recoveryNone'),
         actions: [
           OutlinedButton(
             key: const ValueKey('twostep-recovery'),
             onPressed: busy ? null : _showRecovery,
-            child: Text(context.t(list.recoveryCodes ? 'kemlock.acct.twoStep.recoveryShow' : 'kemlock.acct.twoStep.recoveryMake')),
+            child: Text(context.t(list.recoveryCodes ? 'klavidor.acct.twoStep.recoveryShow' : 'klavidor.acct.twoStep.recoveryMake')),
           ),
         ],
       ),
@@ -497,7 +497,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     final totp = _totp;
     return (
       [
-        SheetText(context.t('kemlock.acct.twoStep.totpBody')),
+        SheetText(context.t('klavidor.acct.twoStep.totpBody')),
         if (totp != null) ...[
           Center(
             child: Container(
@@ -508,11 +508,11 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
                 size: 176,
                 padding: EdgeInsets.zero,
                 backgroundColor: const Color(0xFFFFFFFF),
-                semanticsLabel: context.t('kemlock.acct.twoStep.totpQr'),
+                semanticsLabel: context.t('klavidor.acct.twoStep.totpQr'),
               ),
             ),
           ),
-          SheetText(context.t('kemlock.acct.twoStep.totpSecret')),
+          SheetText(context.t('klavidor.acct.twoStep.totpSecret')),
           SecretSelection(
             child: SelectableText(
               groupSecret(totp.secret),
@@ -524,7 +524,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         accountField(
           context,
           controller: _input,
-          label: context.t('kemlock.step.code'),
+          label: context.t('klavidor.step.code'),
           enabled: !busy,
           keyboard: TextInputType.number,
           autofill: const [AutofillHints.oneTimeCode],
@@ -537,7 +537,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         FilledButton(
           key: const ValueKey('twostep-totp-confirm'),
           onPressed: busy || _input.text.trim().isEmpty || !_proofGiven ? null : _totpConfirm,
-          child: Text(context.t('kemlock.acct.twoStep.confirm')),
+          child: Text(context.t('klavidor.acct.twoStep.confirm')),
         ),
       ],
     );
@@ -546,21 +546,21 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   (List<Widget>, List<Widget>) _emailView(BuildContext context) {
     return (
       [
-        SheetText(context.t('kemlock.acct.twoStep.emailBody')),
+        SheetText(context.t('klavidor.acct.twoStep.emailBody')),
         accountField(
           context,
           controller: _address,
-          label: context.t('kemlock.acct.twoStep.emailAddress'),
+          label: context.t('klavidor.acct.twoStep.emailAddress'),
           enabled: !busy && !_codeMailed,
           keyboard: TextInputType.emailAddress,
           fieldKey: const ValueKey('twostep-address'),
         ),
         if (_codeMailed) ...[
-          SheetText(context.t('kemlock.acct.twoStep.emailSent', {'email': _address.text.trim()})),
+          SheetText(context.t('klavidor.acct.twoStep.emailSent', {'email': _address.text.trim()})),
           accountField(
             context,
             controller: _input,
-            label: context.t('kemlock.step.code'),
+            label: context.t('klavidor.step.code'),
             enabled: !busy,
             keyboard: TextInputType.number,
             autofill: const [AutofillHints.oneTimeCode],
@@ -575,13 +575,13 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           FilledButton(
             key: const ValueKey('twostep-email-send'),
             onPressed: busy || !_address.text.contains('@') ? null : _emailBegin,
-            child: Text(context.t('kemlock.step.send')),
+            child: Text(context.t('klavidor.step.send')),
           )
         else
           FilledButton(
             key: const ValueKey('twostep-email-confirm'),
             onPressed: busy || _input.text.trim().isEmpty || !_proofGiven ? null : _emailConfirm,
-            child: Text(context.t('kemlock.acct.twoStep.confirm')),
+            child: Text(context.t('klavidor.acct.twoStep.confirm')),
           ),
       ],
     );
@@ -590,23 +590,23 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   (List<Widget>, List<Widget>) _addKeyView(BuildContext context) {
     return (
       [
-        SheetText(context.t('kemlock.acct.twoStep.addKeyBody')),
+        SheetText(context.t('klavidor.acct.twoStep.addKeyBody')),
         accountField(
           context,
           controller: _keyName,
-          label: context.t('kemlock.acct.twoStep.keyName'),
-          helper: context.t('kemlock.acct.twoStep.keyDefault'),
+          label: context.t('klavidor.acct.twoStep.keyName'),
+          helper: context.t('klavidor.acct.twoStep.keyDefault'),
           enabled: !busy,
           fieldKey: const ValueKey('twostep-key-name'),
         ),
         if (_proofOwed) _freshProof(canSend: _list?.emailOffered ?? true),
-        if (busy) SheetText(context.t('kemlock.acct.twoStep.keyWaiting')),
+        if (busy) SheetText(context.t('klavidor.acct.twoStep.keyWaiting')),
       ],
       [
         if (busy)
           TextButton(
             key: const ValueKey('twostep-key-cancel'),
-            onPressed: () => unawaited(ref.read(kemlockPasskeyCreatorProvider).cancel()),
+            onPressed: () => unawaited(ref.read(klavidorPasskeyCreatorProvider).cancel()),
             child: Text(context.t('changePw.cancel')),
           )
         else
@@ -614,7 +614,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         FilledButton(
           key: const ValueKey('twostep-key-make'),
           onPressed: busy || !_proofGiven ? null : _addKey,
-          child: Text(context.t('kemlock.acct.twoStep.addKeyMake')),
+          child: Text(context.t('klavidor.acct.twoStep.addKeyMake')),
         ),
       ],
     );
@@ -625,28 +625,28 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     return (
       [
         if (_asking == _Proof.recoveryPassword) ...[
-          SheetText(context.t('kemlock.acct.twoStep.recoveryPasswordBody')),
+          SheetText(context.t('klavidor.acct.twoStep.recoveryPasswordBody')),
           accountField(
             context,
             controller: _proof,
-            label: context.t('kemlock.acct.password.current'),
+            label: context.t('klavidor.acct.password.current'),
             enabled: !busy,
             obscure: true,
             autofill: const [AutofillHints.password],
             fieldKey: const ValueKey('twostep-password'),
           ),
         ] else if (byPasskey) ...[
-          SheetText(context.t('kemlock.acct.proof.passkeyBody'), key: const ValueKey('account-proof-passkey')),
+          SheetText(context.t('klavidor.acct.proof.passkeyBody'), key: const ValueKey('account-proof-passkey')),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               key: const ValueKey('account-proof-use-code'),
               onPressed: busy ? null : () => setState(() => _usePasskeyProof = false),
-              child: Text(context.t('kemlock.acct.proof.useCode')),
+              child: Text(context.t('klavidor.acct.proof.useCode')),
             ),
           ),
         ] else ...[
-          SheetText(context.t(_savingRecovery ?? 'kemlock.acct.twoStep.proofBody')),
+          SheetText(context.t(_savingRecovery ?? 'klavidor.acct.twoStep.proofBody')),
           ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
           if (_proofCanUsePasskey)
             Align(
@@ -654,7 +654,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
               child: TextButton(
                 key: const ValueKey('account-proof-use-passkey'),
                 onPressed: busy ? null : () => setState(() => _usePasskeyProof = true),
-                child: Text(context.t('kemlock.acct.proof.usePasskey')),
+                child: Text(context.t('klavidor.acct.proof.usePasskey')),
               ),
             ),
         ],
@@ -664,7 +664,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         FilledButton(
           key: const ValueKey('twostep-prove'),
           onPressed: busy || (!byPasskey && _proof.text.trim().isEmpty) ? null : _prove,
-          child: Text(context.t('kemlock.continue')),
+          child: Text(context.t('klavidor.continue')),
         ),
       ],
     );
@@ -675,9 +675,9 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     return (
       [
         if (code == null || code.isEmpty)
-          AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.recoverySpent')))
+          AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.twoStep.recoverySpent')))
         else ...[
-          SheetText(context.t('kemlock.acct.twoStep.recoveryBody')),
+          SheetText(context.t('klavidor.acct.twoStep.recoveryBody')),
           SecretSelection(
             child: SelectableText(
               code,
@@ -686,7 +686,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
               contextMenuBuilder: secretTextMenu,
             ),
           ),
-          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.twoStep.recoveryWarning'))),
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.twoStep.recoveryWarning'))),
         ],
       ],
       [
@@ -695,7 +695,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             _go(_Step.list);
             setState(() => _code = null);
           },
-          child: Text(context.t('kemlock.acct.twoStep.recoveryDone')),
+          child: Text(context.t('klavidor.acct.twoStep.recoveryDone')),
         ),
       ],
     );

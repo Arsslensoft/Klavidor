@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/held_content_view.dart';
-import 'package:kemlock/features/spaces/server_space_sheet.dart';
-import 'package:kemlock/features/spaces/server_spaces.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart' show KmHeldWhy, KmLostVersion;
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/features/spaces/held_content_view.dart';
+import 'package:klavidor/features/spaces/server_space_sheet.dart';
+import 'package:klavidor/features/spaces/server_spaces.dart';
+import 'package:klavidor/features/sync/klavidor/km_cache.dart' show KmHeldWhy, KmLostVersion;
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

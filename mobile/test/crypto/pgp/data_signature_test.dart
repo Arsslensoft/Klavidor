@@ -6,18 +6,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keccak.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/data_signature.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/message.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/s2k.dart';
-import 'package:kemlock/crypto/keys/openpgp/secret_key.dart';
-import 'package:kemlock/crypto/keys/openpgp/signatures.dart' hide hashSha512;
-import 'package:kemlock/crypto/keys/openpgp/stream.dart';
-import 'package:kemlock/crypto/keys/openpgp/usable_keys.dart';
-import 'package:kemlock/crypto/keys/pgp.dart';
+import 'package:klavidor/crypto/keccak.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/data_signature.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/message.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/s2k.dart';
+import 'package:klavidor/crypto/keys/openpgp/secret_key.dart';
+import 'package:klavidor/crypto/keys/openpgp/signatures.dart' hide hashSha512;
+import 'package:klavidor/crypto/keys/openpgp/stream.dart';
+import 'package:klavidor/crypto/keys/openpgp/usable_keys.dart';
+import 'package:klavidor/crypto/keys/pgp.dart';
 
 import 'decrypt_test.dart' show throwsProblem;
 import 'fixtures.dart';
@@ -52,7 +52,7 @@ void main() {
       ('message.txt.text.sig', () => Keys.edPublic, Keys.edFingerprint),
     ]) {
       test('$file is good, made when GnuPG says', () async {
-        final result = await _check(file, keys: [Keys.kemlockEd, key()]);
+        final result = await _check(file, keys: [Keys.klavidorEd, key()]);
         expect(result.verdict, SignatureVerdict.good);
         expect(result.signerFingerprint, fingerprint);
         expect((result.keyExpired, result.keyRevoked), (false, false));
@@ -253,8 +253,8 @@ void main() {
       for (final (secret, public, fingerprint) in [
         (Keys.ed, Keys.edPublic, Keys.edFingerprint),
         (Keys.rsa, Keys.rsaPublic, Keys.rsaFingerprint),
-        (Keys.kemlockEd, Keys.kemlockEd, null),
-        (Keys.kemlockRsa, Keys.kemlockRsa, null),
+        (Keys.klavidorEd, Keys.klavidorEd, null),
+        (Keys.klavidorRsa, Keys.klavidorRsa, null),
       ]) {
         for (final form in [PgpSignatureForm.detached, PgpSignatureForm.detachedArmored]) {
           final result = await made(PgpSecretKey(secret), public, form: form);
@@ -477,8 +477,8 @@ void main() {
     });
 
     test('Klavidor signs with a standard key: detached, inline and in the clear, version 6 and good', () async {
-      final secret = key('kemlock/pgp-pq-standard.unprotected.asc');
-      final public = key('kemlock/pgp-pq-standard.public.asc');
+      final secret = key('klavidor/pgp-pq-standard.unprotected.asc');
+      final public = key('klavidor/pgp-pq-standard.public.asc');
       final data = Uint8List.fromList(utf8.encode('Signed post-quantum.\n'));
       final signature = await sign(
         data: PgpData.bytes(data),
@@ -510,7 +510,7 @@ void main() {
     });
 
     test('signing with the GnuPG-format key gives the version 4 Ed25519 signature it gave before', () async {
-      final secret = key('kemlock/pgp-pq-gnupg.unprotected.asc');
+      final secret = key('klavidor/pgp-pq-gnupg.unprotected.asc');
       final data = Uint8List.fromList(utf8.encode('Signed with Ed25519.\n'));
       final signature = await sign(
         data: PgpData.bytes(data),
@@ -520,7 +520,7 @@ void main() {
       );
       final parsed = parseSignature(readPackets(signature).single.body);
       expect((parsed.version, parsed.publicKeyAlgorithm, parsed.hashAlgorithm), (4, 22, 10));
-      expect((await detached(signature, data, key('kemlock/pgp-pq-gnupg.public.asc'))).verdict, SignatureVerdict.good);
+      expect((await detached(signature, data, key('klavidor/pgp-pq-gnupg.public.asc'))).verdict, SignatureVerdict.good);
     });
   });
 }

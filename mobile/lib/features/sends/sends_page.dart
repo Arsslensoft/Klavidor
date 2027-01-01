@@ -24,7 +24,7 @@ import '../../platform/secret_clipboard.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../settings/offline_alert.dart';
-import '../sync/kemlock/km_api.dart';
+import '../sync/klavidor/km_api.dart';
 import '../sync/sync_sheet_frame.dart';
 import '../sync/sync_store.dart';
 import 'new_send_sheet.dart';
@@ -97,7 +97,7 @@ class _SendsPageState extends ConsumerState<SendsPage> {
     final p = context.palette;
     final offline = ref.watch(offlineProvider);
     final service = ref.watch(sendsServiceProvider);
-    final away = ref.watch(kemlockAwayProvider);
+    final away = ref.watch(klavidorAwayProvider);
     final sends = _sends;
     final error = _error;
     final sessionEnded = error is KmError && error.problem == KmProblem.sessionEnded;

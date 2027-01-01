@@ -22,7 +22,7 @@ import 'dart:typed_data';
 
 import '../../crypto/account/encoding.dart';
 import '../../models/json.dart';
-import '../sync/kemlock/km_api.dart';
+import '../sync/klavidor/km_api.dart';
 
 /// Who invited the account to a space: their account id, and their email as the server gives it.
 typedef SpaceInviter = ({String account, String email});

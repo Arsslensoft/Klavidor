@@ -1,6 +1,6 @@
 // What a new PGP key accepts as its address.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/keys/generate_key_sheet.dart';
+import 'package:klavidor/features/keys/generate_key_sheet.dart';
 
 void main() {
   test('takes an address and refuses what is none', () {

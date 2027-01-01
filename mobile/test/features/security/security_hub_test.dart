@@ -3,21 +3,21 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/features/security/report_settings.dart';
-import 'package:kemlock/features/security/security_actions.dart' show restoreFinding;
-import 'package:kemlock/features/security/security_local.dart';
-import 'package:kemlock/features/security/security_page.dart';
-import 'package:kemlock/features/security/security_report.dart'
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/features/security/report_settings.dart';
+import 'package:klavidor/features/security/security_actions.dart' show restoreFinding;
+import 'package:klavidor/features/security/security_local.dart';
+import 'package:klavidor/features/security/security_page.dart';
+import 'package:klavidor/features/security/security_report.dart'
     show PwnedAnswers, PwnedSession, pwnedCountsProvider, pwnedSessionProvider, securityReportProvider;
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/website_rule.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
-import 'package:kemlock_core/features/reports/leak_check_confirmation.dart' show LeakCheckChoice;
-import 'package:kemlock_core/features/reports/report_types.dart' show Finding, FindingKind;
-import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/website_rule.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart' show keyOffline;
+import 'package:klavidor_core/features/reports/leak_check_confirmation.dart' show LeakCheckChoice;
+import 'package:klavidor_core/features/reports/report_types.dart' show Finding, FindingKind;
+import 'package:klavidor_core/models/health_ignore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;

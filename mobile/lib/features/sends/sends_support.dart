@@ -8,9 +8,9 @@ import '../../core/clock_text.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart' show showAppDialog;
 import '../notes/note_files.dart' show fileSizeText;
-import '../sync/kemlock/km_api.dart';
-import '../sync/kemlock/km_failover.dart';
-import '../sync/kemlock/km_sends_api.dart';
+import '../sync/klavidor/km_api.dart';
+import '../sync/klavidor/km_failover.dart';
+import '../sync/klavidor/km_sends_api.dart';
 import 'sends_recipient.dart';
 import 'sends_service.dart';
 
@@ -51,7 +51,7 @@ String sendsErrorText(BuildContext context, Object error) {
           maxSize == null ? context.t('sends.error.server') : context.t('sends.error.tooLarge', {'size': fileSizeText(context, maxSize)}),
         SendsProblem.storage => context.t('sends.error.storage'),
         SendsProblem.notFound => context.t('sends.error.notFound'),
-        SendsProblem.rateLimited => context.t('kemlock.problem.rateLimited'),
+        SendsProblem.rateLimited => context.t('klavidor.problem.rateLimited'),
         SendsProblem.wrongPassword => context.t('sends.received.wrongPassword'),
         SendsProblem.sendLimit => context.t('sends.error.sendLimit'),
         SendsProblem.serverStorage => context.t('sends.error.serverStorage'),
@@ -66,7 +66,7 @@ String sendsErrorText(BuildContext context, Object error) {
     case KmError(problem: KmProblem.network):
       return context.t('sends.error.network');
     case KmError(problem: KmProblem.rateLimited):
-      return context.t('kemlock.problem.rateLimited');
+      return context.t('klavidor.problem.rateLimited');
     default:
       return context.t('sends.error.server');
   }

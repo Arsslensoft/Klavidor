@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/credential_exchange.dart';
+import 'package:klavidor/features/import/credential_exchange.dart';
 
 import '../fakes/fake_credential_exchange.dart';
 import '../helpers/app_harness.dart';

@@ -1,5 +1,5 @@
 /// The Dart side of the Android plugin: one method channel, and the codes its errors carry. The
-/// port that parts_store implements over it, `CredentialTransfer` in `kemlock_ports`, turns those
+/// port that parts_store implements over it, `CredentialTransfer` in `klavidor_ports`, turns those
 /// codes into its own problems.
 library;
 
@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 /// The channel the plugin's Kotlin class answers on.
-const credentialTransferChannel = MethodChannel('com.kemlock.app/credential_transfer');
+const credentialTransferChannel = MethodChannel('com.klavidor.app/credential_transfer');
 
 /// The `code` of the [PlatformException] that [CredentialTransferPlugin.importCredentials] throws.
 /// The person closing the list is not an error: that returns null.

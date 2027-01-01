@@ -13,8 +13,8 @@ import 'dart:io';
 
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
 
 Future<void> main(List<String> args) async {
   final runs = args.isEmpty ? 10 : int.parse(args.first);
@@ -47,7 +47,7 @@ Future<void> main(List<String> args) async {
       made[type] = await makeKey(PgpKeyRequest(name: 'Bench', email: 'bench@example.org', type: type));
     });
   }
-  final dir = Directory.systemTemp.createTempSync('kemlock-bench');
+  final dir = Directory.systemTemp.createTempSync('klavidor-bench');
   try {
     final input = '${dir.path}/input.bin';
     final data = Uint8List(50 * 1024 * 1024);

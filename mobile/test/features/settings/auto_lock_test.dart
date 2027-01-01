@@ -4,14 +4,14 @@ import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock/features/mail/mail_apps.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/features/mail/mail_handler.dart';
-import 'package:kemlock/features/mail/mail_service.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/platform/mail_requests.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/features/mail/mail_apps.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/features/mail/mail_handler.dart';
+import 'package:klavidor/features/mail/mail_service.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/platform/mail_requests.dart';
 
 import '../../fakes/fake_mail_requests.dart';
 import '../mail/mail_kit.dart';

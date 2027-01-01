@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
-import 'package:kemlock/features/lock/setup_screen.dart';
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/platform/push.dart';
+import 'package:klavidor/features/lock/setup_screen.dart';
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/platform/push.dart';
 
 import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_device_keys.dart';

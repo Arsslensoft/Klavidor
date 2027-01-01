@@ -3,7 +3,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 import 'camera.dart';
 import 'qr_decoder.dart';

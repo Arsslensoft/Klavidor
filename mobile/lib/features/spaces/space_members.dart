@@ -24,7 +24,7 @@ import 'dart:typed_data';
 import '../../crypto/account/bundle.dart';
 import '../../crypto/account/encoding.dart';
 import '../../crypto/bytes.dart' show constantTimeEquals;
-import '../sync/kemlock/km_api.dart';
+import '../sync/klavidor/km_api.dart';
 import 'space_chain.dart' show ChainCrypto, RealChainCrypto;
 import 'space_state.dart';
 

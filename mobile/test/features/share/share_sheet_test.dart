@@ -7,10 +7,10 @@ import 'dart:io';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/sign_sheet.dart';
-import 'package:kemlock/features/share/share_sheet.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/sign_sheet.dart';
+import 'package:klavidor/features/share/share_sheet.dart';
+import 'package:klavidor/platform/shared_items.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/screenshots.dart' show loadAppFonts;

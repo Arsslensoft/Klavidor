@@ -187,7 +187,7 @@ class UnifiedPushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
     }
 
     private companion object {
-        const val CHANNEL = "com.kemlock.app/unified_push"
+        const val CHANNEL = "com.klavidor.app/unified_push"
         const val NO_CONTEXT = "noContext"
         const val NO_ACTIVITY = "noActivity"
         const val BUSY = "busy"

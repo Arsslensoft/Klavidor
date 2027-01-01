@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
 
 /// A file under `test/fixtures/keys`, made by the tools `NOTES.md` names.
 /// The fixtures are never regenerated.

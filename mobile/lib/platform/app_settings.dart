@@ -13,7 +13,7 @@ abstract interface class AppSettings {
 class PlatformAppSettings implements AppSettings {
   const PlatformAppSettings();
 
-  static const _channel = MethodChannel('kemlock/app_settings');
+  static const _channel = MethodChannel('klavidor/app_settings');
 
   @override
   Future<bool> open() async {

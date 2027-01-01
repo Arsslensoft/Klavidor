@@ -88,16 +88,16 @@ const svg = (viewBox, body, defs = '', label = 'Klavidor') =>
 const files = {};
 
 // The icon: the rounded tile and the K.
-files['kemlock-icon.svg'] = svg('0 0 100 100', `<rect width="100" height="100" rx="30" fill="${TILE}"/>` + glyph(WHITE));
+files['klavidor-icon.svg'] = svg('0 0 100 100', `<rect width="100" height="100" rx="30" fill="${TILE}"/>` + glyph(WHITE));
 // The 16 and 32 favicon: no keyhole.
-files['kemlock-favicon.svg'] = svg(
+files['klavidor-favicon.svg'] = svg(
   '0 0 100 100',
   `<rect width="100" height="100" rx="30" fill="${TILE}"/>` + glyph(WHITE, { keyhole: false }),
 );
 // iOS and maskable icons: the tile fills the square, the platform rounds it.
-files['kemlock-icon-square.svg'] = svg('0 0 100 100', `<rect width="100" height="100" fill="${TILE}"/>` + glyph(WHITE));
+files['klavidor-icon-square.svg'] = svg('0 0 100 100', `<rect width="100" height="100" fill="${TILE}"/>` + glyph(WHITE));
 // Android's round launcher icon, for launchers without adaptive icons.
-files['kemlock-icon-round.svg'] = svg(
+files['klavidor-icon-round.svg'] = svg(
   '0 0 100 100',
   `<circle cx="50" cy="50" r="50" fill="${TILE}"/>` +
     `<g transform="translate(50 50) scale(0.9) translate(-50 -50)">${glyph(WHITE)}</g>`,
@@ -107,14 +107,14 @@ files['kemlock-icon-round.svg'] = svg(
 // 66 dp safe zone; the keyhole is cut, so the background shows through it.
 const AD = 0.84;
 const adaptiveGlyph = (fill) => `<g transform="translate(54 54) scale(${AD}) translate(-50 -50)">${glyph(fill)}</g>`;
-files['kemlock-icon-foreground.svg'] = svg('0 0 108 108', adaptiveGlyph(WHITE));
-files['kemlock-icon-background.svg'] = svg('0 0 108 108', `<rect width="108" height="108" fill="${TILE}"/>`);
+files['klavidor-icon-foreground.svg'] = svg('0 0 108 108', adaptiveGlyph(WHITE));
+files['klavidor-icon-background.svg'] = svg('0 0 108 108', `<rect width="108" height="108" fill="${TILE}"/>`);
 // Android 13 themed icons: one colour, the system tints it from the alpha.
-files['kemlock-icon-monochrome.svg'] = svg('0 0 108 108', adaptiveGlyph('#000'));
+files['klavidor-icon-monochrome.svg'] = svg('0 0 108 108', adaptiveGlyph('#000'));
 
 // The K alone, for in-app use on a themed ground (keyhole cut).
-files['kemlock-mark-dark.svg'] = svg('20 16 60 68', glyph(ACCENT));
-files['kemlock-mark-light.svg'] = svg('20 16 60 68', glyph(ACCENT_INK));
+files['klavidor-mark-dark.svg'] = svg('20 16 60 68', glyph(ACCENT));
+files['klavidor-mark-light.svg'] = svg('20 16 60 68', glyph(ACCENT_INK));
 
 // ---- The wordmark: the K, then "lavidor" in Geist SemiBold as outlines.
 

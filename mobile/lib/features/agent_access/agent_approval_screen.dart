@@ -13,7 +13,7 @@ library;
 
 import 'dart:async';
 
-import 'package:kemlock_core/crypto/account/agent1.dart';
+import 'package:klavidor_core/crypto/account/agent1.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';

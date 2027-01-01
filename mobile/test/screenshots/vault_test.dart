@@ -2,20 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/card_keys.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/autofill.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/card_keys.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/autofill.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_autofill.dart';
@@ -53,7 +53,7 @@ void main() {
     final key = await tester.runAsync(() => crypto.readPrivateKey(File('test/fixtures/keys/openssh/ed25519').readAsBytesSync()));
     // The "Ada, post-quantum" row of Main.dc.html (add-post-quantum-pgp)
     final postQuantum = await tester.runAsync(
-      () => crypto.readPrivateKey(File('test/fixtures/keys/kemlock/pgp-pq-standard.unprotected.asc').readAsStringSync()),
+      () => crypto.readPrivateKey(File('test/fixtures/keys/klavidor/pgp-pq-standard.unprotected.asc').readAsStringSync()),
     );
     await tester.runAsync(() async {
       await controller.addKey(vaultKeyOf(key!, id: 'k1', name: 'laptop', origin: KeyOrigin.generated));
@@ -97,7 +97,7 @@ void main() {
           ],
         ),
       );
-      await controller.addNote(const SecureNote(id: 'n2', title: 'Wi-Fi at home', text: 'kemlock-guest / correct horse', addedAt: 0));
+      await controller.addNote(const SecureNote(id: 'n2', title: 'Wi-Fi at home', text: 'klavidor-guest / correct horse', addedAt: 0));
       await controller.addPasskeys(const [
         Passkey(
           id: 'p1',

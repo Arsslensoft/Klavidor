@@ -10,8 +10,8 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
-import '../sync/kemlock/km_custom_fields.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_custom_fields.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../vault/owner_check.dart';
 import 'custom_fields_provider.dart';
 

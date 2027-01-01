@@ -1,7 +1,7 @@
 // What the vault takes of a sync's merge and of a removal, when both write its lists.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../features/sync/sync_screen_kit.dart';
 

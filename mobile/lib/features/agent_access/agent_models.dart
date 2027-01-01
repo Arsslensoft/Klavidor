@@ -5,9 +5,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:kemlock_core/crypto/account/agent1.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/bytes.dart' show constantTimeEquals;
+import 'package:klavidor_core/crypto/account/agent1.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/bytes.dart' show constantTimeEquals;
 
 /// Maximum runner phone-contact lease duration (7 days, §3.3).
 const agentLeaseMaxDuration = Duration(days: 7);

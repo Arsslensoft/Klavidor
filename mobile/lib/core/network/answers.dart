@@ -1,1 +1,1 @@
-export 'package:kemlock_core/core/network/answers.dart';
+export 'package:klavidor_core/core/network/answers.dart';

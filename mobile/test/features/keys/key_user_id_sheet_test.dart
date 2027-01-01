@@ -1,11 +1,11 @@
 // The user ID sheet (openspec: add-pgp-key-editing, design decision 10).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_sheet.dart';
-import 'package:kemlock/features/keys/key_user_id_sheet.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_sheet.dart';
+import 'package:klavidor/features/keys/key_user_id_sheet.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

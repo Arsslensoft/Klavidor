@@ -7,16 +7,16 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart';
-import 'package:kemlock/features/spaces/space_head_store.dart' show SpaceAnchors;
-import 'package:kemlock/features/spaces/space_scope.dart' show serverItemUuid;
-import 'package:kemlock/features/spaces/space_types.dart' show SpaceRole;
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart';
+import 'package:klavidor/features/spaces/space_head_store.dart' show SpaceAnchors;
+import 'package:klavidor/features/spaces/space_scope.dart' show serverItemUuid;
+import 'package:klavidor/features/spaces/space_types.dart' show SpaceRole;
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import 'space_bridge_kit.dart';
 import 'space_scheduler_kit.dart';
@@ -61,7 +61,7 @@ void main() {
     final plain = familySpace(family.target.key);
     final phone = await openRig(
       settings: SyncSettings(
-        kemlock: rigTarget,
+        klavidor: rigTarget,
         spaces: [if (state == null) plain else plain.withOnServer(SpaceOnServer(state: state, uuid: familyUuid, at: 1))],
       ),
       source: source,
@@ -349,7 +349,7 @@ void main() {
 
       expect(phone.spaces.runs, isEmpty);
       expect(phone.space(familyId).onServer, isNull);
-      expect(phone.status[kemlockSpacesScope]?.problem, SyncProblem.network);
+      expect(phone.status[klavidorSpacesScope]?.problem, SyncProblem.network);
       expect((await family.file()).accounts.map((account) => account.id), contains('acc-joiner'));
     }, timeout: timeout);
 
@@ -376,7 +376,7 @@ void main() {
       final entries = familyEntries();
       final bridged = familySpace(family.target.key).withOnServer(SpaceOnServer(state: SpaceCopy.bridged, uuid: familyUuid, at: 1));
       final phone = await openRig(
-        settings: SyncSettings(kemlock: rigTarget, spaces: [bridged]),
+        settings: SyncSettings(klavidor: rigTarget, spaces: [bridged]),
         source: sourceOn(family.server, sam, comparedStore(family.server)),
         webDav: family.webDav,
         lists: Lists(accounts: entries.accounts, logins: entries.logins),

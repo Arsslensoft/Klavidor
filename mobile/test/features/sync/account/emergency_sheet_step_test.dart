@@ -1,9 +1,9 @@
 // The Emergency Sheet shown when a Secret Key is made: the person goes on only once they typed the key's last group, and is
 // told when the sheet was neither printed nor saved.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/sync/account/emergency_sheet_step.dart';
-import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/sync/account/emergency_sheet_step.dart';
+import 'package:klavidor/features/sync/klavidor/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
 import '../../../fakes/fake_printer.dart';
@@ -37,11 +37,11 @@ void main() {
 
     expect(await goesOn(last.substring(1)), isFalse);
     expect(await goesOn(key), isFalse);
-    expect(find.text(t('kemlock.acct.secretKey.new.notKept')), findsNothing);
+    expect(find.text(t('klavidor.acct.secretKey.new.notKept')), findsNothing);
     for (final typed in [last, ' ${last.toLowerCase()} ', last.replaceAll('0', 'o').replaceAll('1', 'l')]) {
       expect(await goesOn(typed), isTrue, reason: typed);
     }
-    expect(find.text(t('kemlock.acct.secretKey.new.notKept')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.new.notKept')), findsOneWidget);
   });
 
   testWidgets('a print the person cancelled keeps nothing', (tester) async {
@@ -74,8 +74,8 @@ void main() {
     await tester.pump();
 
     expect(printer.jobs, hasLength(1));
-    expect(find.text(t('kemlock.acct.secretKey.noPrinter')), findsNothing);
-    expect(find.text(t('kemlock.acct.secretKey.new.notKept')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.noPrinter')), findsNothing);
+    expect(find.text(t('klavidor.acct.secretKey.new.notKept')), findsOneWidget);
   });
 
   test('a screen reader is given the key a character at a time', () {

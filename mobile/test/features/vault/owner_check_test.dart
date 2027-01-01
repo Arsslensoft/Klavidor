@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/vault/owner_check.dart';
-import 'package:kemlock/platform/owner_biometrics.dart';
-import 'package:kemlock/platform/unlock_keys_interface.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/vault/owner_check.dart';
+import 'package:klavidor/platform/owner_biometrics.dart';
+import 'package:klavidor/platform/unlock_keys_interface.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_owner_biometrics.dart';

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/shell_page.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/app/two_pane.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/app/shell_page.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/app/two_pane.dart';
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_scanner.dart';

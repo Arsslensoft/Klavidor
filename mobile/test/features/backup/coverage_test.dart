@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/coverage.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/backup/coverage.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 OtpAccount acct(String id, String issuer, {String label = 'me@example.com', bool? noBackupCodes}) =>
     OtpAccount(id: id, issuer: issuer, label: label, secret: 'S', noBackupCodes: noBackupCodes, addedAt: 1);

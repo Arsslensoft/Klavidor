@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security_keys/key_passkeys_sheet.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/security_keys/key_passkeys_sheet.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_fido_key.dart';

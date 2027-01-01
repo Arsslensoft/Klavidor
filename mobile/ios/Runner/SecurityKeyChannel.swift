@@ -231,7 +231,7 @@ final class SmartCardSlots {
   }
 }
 
-/// The phone's side of `lib/platform/security_keys.dart`: `com.kemlock.app/security_keys` and its
+/// The phone's side of `lib/platform/security_keys.dart`: `com.klavidor.app/security_keys` and its
 /// events. It finds keys and carries bytes, and knows nothing of what the bytes mean: APDU
 /// chaining, CTAP and CBOR are Dart, in `lib/security_key/`. A key is reached over NFC, as an
 /// ISO 7816 tag under the system's reader sheet, or plugged into USB-C, as a smartcard.
@@ -244,9 +244,9 @@ final class SmartCardSlots {
 final class SecurityKeyChannel: NSObject, FlutterStreamHandler, NFCTagReaderSessionDelegate {
   static func register(with registrar: FlutterPluginRegistrar) {
     let handler = SecurityKeyChannel()
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/security_keys", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/security_keys", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in handler.handle(call, result: result) }
-    let events = FlutterEventChannel(name: "com.kemlock.app/security_keys/events", binaryMessenger: registrar.messenger())
+    let events = FlutterEventChannel(name: "com.klavidor.app/security_keys/events", binaryMessenger: registrar.messenger())
     events.setStreamHandler(handler)
   }
 

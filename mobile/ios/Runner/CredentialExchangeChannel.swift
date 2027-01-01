@@ -164,7 +164,7 @@ enum CredentialExchangeJSON {
   }
 }
 
-/// The phone's side of `lib/platform/credential_exchange.dart`, `com.kemlock.app/credential_exchange`
+/// The phone's side of `lib/platform/credential_exchange.dart`, `com.klavidor.app/credential_exchange`
 /// (openspec: plan add-credential-exchange, decision 7). Another app's export starts there, on
 /// iOS 26 and later: the system launches Klavidor with an `NSUserActivity` whose `userInfo` holds a
 /// token. The channel keeps the token, as SetupLinks keeps a link, until Dart asks for it or the
@@ -180,7 +180,7 @@ final class CredentialExchangeChannel {
   private var asked = false
 
   func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/credential_exchange", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/credential_exchange", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self else { return result(FlutterMethodNotImplemented) }
       switch call.method {

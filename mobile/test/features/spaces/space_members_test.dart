@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/sig1.dart';
-import 'package:kemlock/features/spaces/space_actions.dart';
-import 'package:kemlock/features/spaces/space_members.dart';
-import 'package:kemlock/features/spaces/space_overview.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/sig1.dart';
+import 'package:klavidor/features/spaces/space_actions.dart';
+import 'package:klavidor/features/spaces/space_members.dart';
+import 'package:klavidor/features/spaces/space_overview.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
 
 import 'chain_kit.dart';
 import 'fake_space_server.dart';

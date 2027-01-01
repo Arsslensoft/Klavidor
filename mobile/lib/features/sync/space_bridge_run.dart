@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sync/space_bridge_run.dart';
+export 'package:klavidor_core/features/sync/space_bridge_run.dart';

@@ -1,6 +1,6 @@
 // What "Saved to …" names: the provider's file name, and the suggested one where it only gives a number.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/platform/files.dart';
 
 void main() {
   test('a document the provider names by a number alone is called as suggested', () {

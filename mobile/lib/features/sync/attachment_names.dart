@@ -11,8 +11,8 @@ import '../../crypto/bytes.dart';
 import '../../models/secure_note.dart';
 import '../../models/vault_file.dart';
 import '../../vault/attachment_store_interface.dart';
-import 'kemlock/km_files.dart' show kmAttachmentKey, kmReadScopedFile;
-import 'kemlock_host_factory.dart' show VaultKmFiles;
+import 'klavidor/km_files.dart' show kmAttachmentKey, kmReadScopedFile;
+import 'klavidor_host_factory.dart' show VaultKmFiles;
 
 /// The name [file] of an item in [spaceId] is read under, after taking over a copy stored under its id (`kmReadScopedFile`).
 /// Nothing is stored under the name when this phone doesn't have the file.

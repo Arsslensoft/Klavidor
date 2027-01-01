@@ -150,8 +150,8 @@ are in `mobile/test/fixtures`, and the Dart tests open them.
 - **Names stay as they were.** The app was called BackMyCodes until November 2026, and the old name
   stays wherever a file or stored key carries it (`"app": "BackMyCodes"`, the `backmycodes_` storage
   keys, `backmycodes-sync.json`, the `BMCKIT1-` and `bmc-space:` prefixes). Don't rename those.
-  It was then called Kemlock until December 2026: the `kemlock` names in formats (such as the
-  `kemlock/v1/` labels and `kemlock-sk://`), stored keys, app ids and code stay too.
+  The `kemlock` names in formats (such as the `kemlock/v1/` labels and `kemlock-sk://`), stored keys
+  and app ids stay until the conversion that replaces them: `frozen_names_test.dart` lists them.
 - A new format gets known-answer vectors of its own, written when it is written, and they are never
   regenerated either.
 

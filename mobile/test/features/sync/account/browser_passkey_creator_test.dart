@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
-import 'package:kemlock/features/sync/kemlock/km_sso.dart';
-import 'package:kemlock/features/sync/kemlock/km_webauthn_create.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/features/sync/account/browser_passkey_creator.dart';
+import 'package:klavidor/features/sync/klavidor/km_sso.dart';
+import 'package:klavidor/features/sync/klavidor/km_webauthn_create.dart';
 
 import 'account_kit.dart';
 
@@ -20,7 +20,7 @@ class _FailingBrowser implements KmBrowserAuth {
   Future<void> cancel() async {}
 }
 
-final _server = Uri.parse('https://kemlock.example/');
+final _server = Uri.parse('https://klavidor.example/');
 const _options = <String, Object?>{'challenge': 'Y2g'};
 
 /// A page that seals its answer to another key than the request's: what an app that read the callback could at best make up.
@@ -69,7 +69,7 @@ void main() {
     expect(made, isNotNull);
     expect(made!.credential['rawId'], isA<String>());
     final page = browser.opened.single;
-    expect(page.origin, 'https://kemlock.example');
+    expect(page.origin, 'https://klavidor.example');
     expect(page.path, '/kem/v1/webauthn');
     final params = Uri.splitQueryString(page.fragment);
     expect(params['state'], browser.lastState);
@@ -189,7 +189,7 @@ void main() {
     final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
 
     await expectLater(
-      _creator(browser).create(_options, Uri.parse('http://kemlock.example/'), prf: true, seal2: false),
+      _creator(browser).create(_options, Uri.parse('http://klavidor.example/'), prf: true, seal2: false),
       throwsA(isA<Object>()),
     );
     expect(browser.opened, isEmpty);

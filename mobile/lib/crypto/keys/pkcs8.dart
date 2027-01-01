@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/pkcs8.dart';
+export 'package:klavidor_core/crypto/keys/pkcs8.dart';

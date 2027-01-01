@@ -1,17 +1,17 @@
-# Kemlock Sends
+# Klavidor Sends
 
-This plan lets the app share a secret through a link. A Kemlock Server account holder makes a
+This plan lets the app share a secret through a link. A Klavidor Server account holder makes a
 Send from the phone: a text, or a file. They choose when it is deleted, whether it expires
 earlier, how many times it may be opened, and an optional password. The app shows the link and
 copies or shares it. The owner sees a list of their Sends and can edit or delete any of them. Anyone
 with a link can open it in the app, with or without an account. The key is only ever in the link's
 fragment, which no request carries.
 
-Every byte is the server's contract: `docs/crypto.md` "Sends" in `../kemlock-server`, branch
+Every byte is the server's contract: `docs/crypto.md` "Sends" in `../klavidor-server`, branch
 `build/vertical-slice` at e75e333. The section was added in 4d05056 and has the meta key that
 derives from the owner's item-wrap key. The routes are
-`crates/kemlock-api-kem/src/routes/sends.rs`, at 2608dee. Task 1.2 read both again at 4f763da, and
-the README of `mobile/test/fixtures/kemlock` records what it found. This plan cites both by
+`crates/klavidor-api-kem/src/routes/sends.rs`, at 2608dee. Task 1.2 read both again at 4f763da, and
+the README of `mobile/test/fixtures/klavidor` records what it found. This plan cites both by
 section and adds only the app's side.
 
 ## Why
@@ -25,20 +25,20 @@ The server and the web vault have Sends. The app has none.
   links (`web/src/features/send/sendCrypto.ts`, `sendLink`). At e75e333 its router had no page that
   opened one: `web/src/app/router.tsx` has `/send` under the vault's layout and no public
   `/#/send/<accessId>/<key>` route, and `createSendAccessApi` in `web/src/api/sends.ts` was called
-  by nothing, so no Kemlock client opened a Send link. By 4f763da `web/src/app/Root.tsx` shows
+  by nothing, so no Klavidor client opened a Send link. By 4f763da `web/src/app/Root.tsx` shows
   `SendAccess` for such a hash.
-- **The design wants Sends free.** "Kemlock Server: design and architecture"
+- **The design wants Sends free.** "Klavidor Server: design and architecture"
   (https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y) lists Send in its screen review as "Text or
   file, view limit, password, hidden email, 1 to 30 days, key after the #". It is marked
   "Feasible" and "Free for every account".
 
-People who keep a vault in Kemlock share passwords and recovery codes by message today, where the
+People who keep a vault in Klavidor share passwords and recovery codes by message today, where the
 secret stays readable for good. A Send gives the secret an end date and an open limit. The server
 can't read it.
 
 ## What changes
 
-- **Making a Send** from the open vault, once Kemlock Server sync is signed in:
+- **Making a Send** from the open vault, once Klavidor Server sync is signed in:
   - A text, or one file up to 50 MiB.
   - A name the recipient sees, and private notes only the owner sees.
   - A deletion date 1 to 30 days ahead, 7 by default, and an optional earlier expiry.
@@ -56,7 +56,7 @@ can't read it.
   switch. Delete removes the Send and its file. A Send's key, its file and its open count never
   change (`UpdateSendRequest` in `sends.rs`).
 - **Opening a Send, as a recipient.** A link reaches the app in one of two ways:
-  - shared to Kemlock from another app's share sheet;
+  - shared to Klavidor from another app's share sheet;
   - pasted into "Open a Send" on the Sends page.
 
   The app reads the link, asks for the password if the Send has one, then shows the text or offers
@@ -95,20 +95,20 @@ Each question lists its options and a recommendation. The tasks assume the
 recommendation, as each one says.
 
 1. **Can recipients open Sends in the app, or only in the browser?**
-   - (a) In the app, for anyone with Kemlock and an unlocked vault, no account needed. A link
+   - (a) In the app, for anyone with Klavidor and an unlocked vault, no account needed. A link
      arrives through the share sheet or the paste field. A link the app can't open (a key of the
      wrong length) goes to the browser through `LinkOpener`.
    - (b) Only in the browser. The app hands every Send link to `LinkOpener`.
    - (c) (a), plus claiming `https` links through App Links and Universal Links for one host fixed
-     at build time, if Kemlock ever runs a hosted server.
+     at build time, if Klavidor ever runs a hosted server.
    - *Recommendation: (a).* At e75e333 the web vault had no page that opened a link, so under (b) a
      link the app made would have opened nowhere until the server built one; it has one now, at
      4f763da. In the app, the received text
      stays in the secret clipboard and the secret selection, and a file goes through the app's own
      save, with no copy left in the cache. (c) has no host to name today. The tasks assume (a).
 2. **Do Sends need a gate?** No.
-   - **Decided by the owner on 2026-11-23: Kemlock is free and open source, and nothing is gated.**
-     Making, listing and editing need a Kemlock Server sign-in and nothing else. Opening is free for
+   - **Decided by the owner on 2026-11-23: Klavidor is free and open source, and nothing is gated.**
+     Making, listing and editing need a Klavidor Server sign-in and nothing else. Opening is free for
      everyone, with no account. The server design marks Send "Free for every account", and the sync
      plan's decision 1 gates nothing either.
 3. **Can a Send be made from an item?**
@@ -142,7 +142,7 @@ recommendation, as each one says.
   - A file is one `KMA1` file under the payload key, `12 + plain + 16 × max(1, ⌈plain / 65536⌉)`
     bytes long.
   - The password proof is `Argon2id(NFC password, proof salt, m = 19456, t = 2, p = 1, L = 32)`.
-- **What the server checks** (`sends.rs`, `kemlock-domain/src/sends.rs`):
+- **What the server checks** (`sends.rs`, `klavidor-domain/src/sends.rs`):
   - The id is a version 4 UUID, and a taken id is a 409. The kind is `text` or `file`.
   - `meta` is at least 28 bytes and at most 16 KiB, and `payload` at most 256 KiB. `sealedKey` is
     64 bytes and the proof is 32 bytes.
@@ -152,7 +152,7 @@ recommendation, as each one says.
     forgiven. The expiry may not come after it. An open limit is at least 1.
   - A space policy may refuse making a Send ("Remove Send"), or refuse hiding the email ("Always
     show the sender's email"). Either is a 403 `send-policy`.
-- **What a recipient gets** (`kemlock-app/src/sends/access.rs`):
+- **What a recipient gets** (`klavidor-app/src/sends/access.rs`):
   - The public routes take no account. `POST /send-access/{accessId}` answers `AccessDto`: kind,
     sealed payload, `fileSize`, dates, and the sender's email unless hidden. It sends
     `Cache-Control: private, no-store`.
@@ -165,13 +165,13 @@ recommendation, as each one says.
   - A Send that is off, expired, deleted, used up or still waiting for its file is a plain 404.
 - **The app already has:**
   - the item-wrap key (`AccountKeys.itemWrapKey`, `crypto/account/keys.dart`) and the key version
-    (`KmAccount.keyVersion`, `features/sync/kemlock/km_account.dart`);
+    (`KmAccount.keyVersion`, `features/sync/klavidor/km_account.dart`);
   - HKDF with an absent salt (`crypto/hkdf.dart`), AES-256-GCM (`crypto/aes_gcm.dart`), and
     `label`, `lp`, `u32be` and strict base64url (`crypto/account/encoding.dart`);
   - Argon2id behind its seam with NFC (`deriveMasterKey`, `crypto/account/argon2id.dart`), which
     takes a 16-byte salt and any settings, so it makes the proof as it is;
   - `KMA1` (`crypto/attachment_format.dart`), whose `kma1Length` is the server's length rule;
-  - the Kemlock client: `KmApi` (`features/sync/kemlock/km_api.dart`) has design 16's limits (no
+  - the Klavidor client: `KmApi` (`features/sync/klavidor/km_api.dart`) has design 16's limits (no
     redirects, read caps, timeouts, DPoP when a token is passed and none with `proof: false`);
   - `KmHost.withAccount` (`km_host.dart`), which runs an action with a connection and the open
     account outside a sync and wipes the account's keys after;
@@ -189,9 +189,9 @@ recommendation, as each one says.
 ### 1. Where the code lives
 
 - `mobile/lib/crypto/account/send.dart`: the keys, seals, wrap, proof and strict JSON readers of
-  `crypto.md` "Sends". It is pure Dart beside `kem1.dart`, so it moves into `kemlock_core` with the
+  `crypto.md` "Sends". It is pure Dart beside `kem1.dart`, so it moves into `klavidor_core` with the
   rest of `lib/crypto` (`add-account-crypto` design 1).
-- `mobile/lib/features/sync/kemlock/km_sends_api.dart`: the owner's and public routes over
+- `mobile/lib/features/sync/klavidor/km_sends_api.dart`: the owner's and public routes over
   `KmApi`, in `km_auth_api.dart`'s style. No Flutter.
 - `mobile/lib/features/sends/`: `send_link.dart` (reading and building links, no Flutter),
   `sends_service.dart` (making, listing, editing, opening, no Flutter), and the sheets:
@@ -200,8 +200,8 @@ recommendation, as each one says.
 - `mobile/lib/platform/send_links.dart`: `PendingSendLink`, in `setup_links.dart`'s shape: a link
   that arrived waits there while the vault is locked.
 
-*Weighed:* putting everything under `features/sync/kemlock/`. Opening a Send has nothing to do with
-sync or an account, and a recipient without Kemlock Server sync would then depend on the sync
+*Weighed:* putting everything under `features/sync/klavidor/`. Opening a Send has nothing to do with
+sync or an account, and a recipient without Klavidor Server sync would then depend on the sync
 folder.
 
 ### 2. The format in Dart
@@ -211,7 +211,7 @@ folder.
 - `sendPayloadKey(K)`, `sendProofSalt(K, sendId)` and `sendMetaKey(itemWrap, sendId, keyVersion)`
   use `hkdfSha256` with an empty salt, which `keys.dart` notes is the absent salt.
 - `sealSendPart` and `openSendPart` take the label, id, kind and key, with the aad
-  `label(text) ‖ id ‖ lp(kind)`. The label is raw ASCII, as `kemlock-crypto/src/send.rs` `aad`
+  `label(text) ‖ id ‖ lp(kind)`. The label is raw ASCII, as `klavidor-crypto/src/send.rs` `aad`
   writes it, with no length before it.
 - `wrapLinkKey` and `unwrapLinkKey` work on the 64-byte `sealedKey`. `sealedKeyVersion` reads its
   first four bytes, so the meta key derives before `K` is opened. `crypto.md` asks for this so the
@@ -344,9 +344,9 @@ is what makes a stolen database useless without the link.
 ### 7. Opening a Send, with no account
 
 The public routes take no account and no token (`sends.rs`: "The public routes take no account").
-So opening needs neither a Kemlock Server account nor sync. It needs Kemlock installed, and a vault
+So opening needs neither a Klavidor Server account nor sync. It needs Klavidor installed, and a vault
 open, because links are taken by the open vault's shell as set-up links and shared items are
-(`app/app_shell.dart`). Someone without Kemlock opens the link in a browser, once the web vault has
+(`app/app_shell.dart`). Someone without Klavidor opens the link in a browser, once the web vault has
 a recipient page.
 
 `SendsService.open(link)`:
@@ -407,7 +407,7 @@ outside the shell that holds them today.
 ### 9. How a link reaches the app
 
 - **Share sheet, Android.** Chrome and Messages share a link as `text/plain`, which the existing
-  `SEND` filter takes (`ShareIntent.kt`). Kemlock gets a `SharedText`.
+  `SEND` filter takes (`ShareIntent.kt`). Klavidor gets a `SharedText`.
 - **Share sheet, iOS.** The extension takes plain text, or anything that conforms to `public.data`
   (`ios/Share/Info.plist`). A shared item that isn't plain text goes to `loadFileRepresentation`
   (`ShareViewController.swift`, `write`). Safari shares a page as `public.url`, so a link from Safari
@@ -431,12 +431,12 @@ outside the shell that holds them today.
   - A link that arrives says the same, with "Open in browser", which goes through `LinkOpener`'s
     offline prompt.
 - **Failover.** Sends live on the home server only. While the phone is on a replica
-  (`kemlockAwayProvider`), making, listing and editing are refused through `KmHost.requireHome`,
+  (`klavidorAwayProvider`), making, listing and editing are refused through `KmHost.requireHome`,
   and the page says "Your home server is offline since 09:12. Sends are kept there". Opening a link
   is unaffected: it goes to the link's own host.
 - **Session ended.** If the server ended the session, the page shows sync's message and its "Sign in
   again" (`KmProblem.sessionEnded`).
-- **No sync.** Without Kemlock Server sync, the page says "Sends need Kemlock Server sync" with a
+- **No sync.** Without Klavidor Server sync, the page says "Sends need Klavidor Server sync" with a
   button to Settings › Sync. "Open a Send" still works.
 
 ### 11. The clipboard and the screen
@@ -467,7 +467,7 @@ The sync plan's design 16 applies, through `KmApi`:
 - **The server's shapes change.** Task 1.2 read them again from the server's code at 4f763da, and
   the sync plan's contract test (its task 13.2) covers these routes once the OpenAPI JSON is copied.
 - **`send.json` was late.** `crypto.md` and `test-vectors/README.md` listed it, but it wasn't in the
-  tree at e75e333. Group 2 was tested against `kemlock-crypto/src/send.rs` read by hand and the web
+  tree at e75e333. Group 2 was tested against `klavidor-crypto/src/send.rs` read by hand and the web
   vault's round trip, and closes with task 2.4's vectors, which the server has published.
 - **Argon2id at 19 MiB in pure Dart is slow on old phones.** It runs in an isolate with a spinner.
   The account crypto plan's task 7.1 measures 64 MiB; the owner notes the 19 MiB time beside it.
@@ -486,10 +486,10 @@ Sends in place, readable from the web vault.
 
 ### Making a Send
 
-- **A text Send needs a Kemlock Server sign-in on the home server.**
+- **A text Send needs a Klavidor Server sign-in on the home server.**
   - *Signed in:* New Send makes it, and the link sheet shows a link of the form
     `https://<server>/#/send/<22 characters>/<43 characters>`.
-  - *No sync:* the page says Sends need Kemlock Server sync, and New Send isn't offered.
+  - *No sync:* the page says Sends need Klavidor Server sync, and New Send isn't offered.
   - *On a replica:* refused, with the home's "offline since".
 - **The server gets only ciphertext.** No request carries `K`, the payload key, the password or the
   text.
@@ -530,13 +530,13 @@ Sends in place, readable from the web vault.
 ### Opening a Send
 
 - **No account is needed.**
-  - *A phone with no Kemlock Server sync:* a shared link opens the text.
+  - *A phone with no Klavidor Server sync:* a shared link opens the text.
   - *The request:* carries no `Authorization` and no `DPoP` header.
 - **A web vault link opens like an app link.**
   - *`https://vault.example.com/#/send/<id>/<key>` from the web vault's Copy:* opens in the app.
   - *A link inside a message's text:* found and opened.
-  - *A server under a path, `https://example.com/kemlock/#/send/…`:* the request goes to
-    `https://example.com/kemlock/kem/v1/send-access/<id>`.
+  - *A server under a path, `https://example.com/klavidor/#/send/…`:* the request goes to
+    `https://example.com/klavidor/kem/v1/send-access/<id>`.
 - **A password is asked only when the server says so.**
   - *Right password:* the text shows.
   - *Wrong password:* "Wrong password", asked again.
@@ -597,10 +597,10 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
 
 - [x] 1.1 ~~Add the `send` scope to `CLAUDE.md`'s list.~~ Not needed: the commits use `share`, `sync`, `crypto`, `ios`, `android`, `i18n` and `docs`, and no scope is added.
 - [x] 1.2 Read the Send routes, their bodies, answers and problem slugs again from the server's
-  `build/vertical-slice`. Record them in `mobile/test/fixtures/kemlock/README.md` and settle each
+  `build/vertical-slice`. Record them in `mobile/test/fixtures/klavidor/README.md` and settle each
   point under "Agreed with the server" that the server has answered. Verify that nothing is left
   marked to confirm in the README or in this plan.
-  Done: read at 4f763da (`sends.rs`, `kemlock-app/src/sends`, `kemlock-domain/src/sends.rs`,
+  Done: read at 4f763da (`sends.rs`, `klavidor-app/src/sends`, `klavidor-domain/src/sends.rs`,
   `problem.rs`, `crypto.md`) and recorded in the README with every slug. The byte format matches
   `crypto.md` and `fixtures/server/send.json` is the server's file. Found and fixed: the upload's
   answer was read with 16 KiB, too little for a long meta (26bc5a12); the list failed on a
@@ -609,7 +609,7 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
   checks, and lacked `sends` in `features`. All seven points under "Agreed with the server" are
   settled. Not modelled in the fake: the file Send quota (`storage-*`), the 411, and a limit lowered
   between make and upload.
-- [x] 1.3 Extend `test/features/sync/kemlock/fake_kemlock_server.dart` with the Send routes:
+- [x] 1.3 Extend `test/features/sync/klavidor/fake_klavidor_server.dart` with the Send routes:
   - the owner's routes, with DPoP;
   - the public routes, with none;
   - the open count (a text on access, a file on download), the password check with 10 wrong tries a
@@ -652,7 +652,7 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
 
 ### 4. The client
 
-- [x] 4.1 Write `features/sync/kemlock/km_sends_api.dart`:
+- [x] 4.1 Write `features/sync/klavidor/km_sends_api.dart`:
   - the owner's routes over `KmApi.call`, with DPoP;
   - the public routes with `proof: false`;
   - `SendsProblem` for `send-password-required`, `send-wrong-password`, `send-policy` (with its
@@ -724,7 +724,7 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
   open vault, and a second Save makes no second request.
 - [x] 7.4 Make the iOS Share extension take an `https` `public.url` attachment as text, in
   `ShareViewController.swift`, in a `feat(ios)` commit. Verify with an XCTest of the type choice in
-  CI's macOS job, and on an iPhone: a link shared from Safari and from Messages opens in Kemlock.
+  CI's macOS job, and on an iPhone: a link shared from Safari and from Messages opens in Klavidor.
 
 ### 8. Files
 
@@ -758,38 +758,38 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
 
 ### 11. End to end and the README
 
-- [ ] 11.1 Add `test/kemlock_server/sends_test.dart`, run only when `KEMLOCK_URL` is set, as
+- [ ] 11.1 Add `test/klavidor_server/sends_test.dart`, run only when `KLAVIDOR_URL` is set, as
   `sync_test.dart` is. It makes a text Send with a password and an open limit of 1, opens it from a
   second client with no session, and finds it closed after. It also makes a 3 MB file Send, opens
   it and checks its bytes. Verify by one run against the server's development build, made by the
-  main session after merging, and record it here. (Code done; verify by a run: `mobile/test/kemlock_server/sends_test.dart` signs in with the master password of `server_kit.dart`, makes a text Send with a password and one open, finds the password asked for and a wrong one refused, opens it from a client with no session, finds it closed after (`notFound`) and listed as used up, and makes a 3 MB file Send, opens it and compares the downloaded bytes. It deletes what it makes. The server must be https. Not run here, so the result is for the main session to record under this task.)
+  main session after merging, and record it here. (Code done; verify by a run: `mobile/test/klavidor_server/sends_test.dart` signs in with the master password of `server_kit.dart`, makes a text Send with a password and one open, finds the password asked for and a wrong one refused, opens it from a client with no session, finds it closed after (`notFound`) and listed as used up, and makes a 3 MB file Send, opens it and compares the downloaded bytes. It deletes what it makes. The server must be https. Not run here, so the result is for the main session to record under this task.)
 - [ ] 11.2 On an iPhone and an Android phone, check these, and record what passed here:
-  - sharing a link to Kemlock from Messages, Safari and Chrome;
+  - sharing a link to Klavidor from Messages, Safari and Chrome;
   - pasting a web vault link;
   - saving a received file to Files;
   - the clipboard clearing after Copy link.
 
   Where no phone is at hand, leave a "Not done:" note saying what was checked instead.
-- [x] 11.3 Describe Sends in the README's Kemlock Server section: what the server sees, where the
+- [x] 11.3 Describe Sends in the README's Klavidor Server section: what the server sees, where the
   key goes, the proof, and that nothing is stored on the phone. Verify that it names
   `crypto.md` "Sends".
 
 ## Agreed with the server
 
 The server session's answers, read from its code at 4f763da of `build/vertical-slice` in task 1.2
-and recorded in `mobile/test/fixtures/kemlock/README.md`. Each point is settled:
+and recorded in `mobile/test/fixtures/klavidor/README.md`. Each point is settled:
 
 - **`test-vectors/send.json`.** Published. `mobile/test/fixtures/server/send.json` is the same file
   (task 2.4).
 - **The meta comment.** `CreateSendRequest.meta` in `sends.rs` now says the meta key is HKDF of the
   owner's item-wrap child key, the Send id and the key version, never the link key.
 - **The recipient page.** The web vault has it: `web/src/app/Root.tsx` shows `SendAccess` for a
-  `#/send/<accessId>/<key>` hash. Someone without Kemlock can open a Send.
+  `#/send/<accessId>/<key>` hash. Someone without Klavidor can open a Send.
 - **Telling clients about Sends.** `/kem/v1/config` lists `sends` in `features`. It doesn't give
   `max_file_size`, so the sheet learns the limit from the 413 `file-too-large` and its `maxSize`.
   The app doesn't gate New Send on the feature: a server without the routes answers 404.
 - **Key length.** The server never sees a key, so it can't promise anything about its length.
-  `crypto.md` gives a Kemlock Send a 32-byte key (43 characters), and the client refuses any other. A row
+  `crypto.md` gives a Klavidor Send a 32-byte key (43 characters), and the client refuses any other. A row
   of `GET /kem/v1/sends` with a `sealedKey` that isn't 64 bytes is left out of the list.
 - **The 429 answer.** It carries `retryAfter` and `Retry-After`: 1 second after the tenth try, then
   doubling.
@@ -801,7 +801,7 @@ and recorded in `mobile/test/fixtures/kemlock/README.md`. Each point is settled:
 
 - `docs/plans/add-account-crypto.md` provides the item-wrap key, HKDF, the encoding, the Argon2id
   seam and the server-vector script. Group 2 needs its groups 1, 2 and 7.
-- `docs/plans/add-kemlock-server-sync.md` provides `KmApi` and its limits, `KmHost.withAccount`
+- `docs/plans/add-klavidor-server-sync.md` provides `KmApi` and its limits, `KmHost.withAccount`
   and `requireHome`, the gated client factory, the fake server, the session's messages, and
   its decision 1 (no gate). Groups 4 to 6 need its groups 3, 5 and 10.
 - `docs/plans/add-server-spaces.md` adds the space policies whose refusals the New Send sheet shows.
@@ -812,5 +812,5 @@ and recorded in `mobile/test/fixtures/kemlock/README.md`. Each point is settled:
   - `harden-unlock-and-clipboard`: the secret clipboard and the owner check;
   - `add-pgp-messages`: the pattern of a temporary job folder swept at start;
   - `add-cloud-drive-sync`: sync on every backend, which includes Sends.
-- The server: `docs/crypto.md` "Sends" and `crates/kemlock-api-kem/src/routes/sends.rs` on
+- The server: `docs/crypto.md` "Sends" and `crates/klavidor-api-kem/src/routes/sends.rs` on
   `build/vertical-slice`, and `test-vectors/send.json`.

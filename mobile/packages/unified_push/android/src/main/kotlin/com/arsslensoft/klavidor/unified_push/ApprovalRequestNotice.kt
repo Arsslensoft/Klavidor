@@ -31,7 +31,7 @@ object ApprovalRequestNotice {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val texts = inTheAppsLanguage(context)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = texts.getString(R.string.kemlock_approval_channel)
+            val name = texts.getString(R.string.klavidor_approval_channel)
             // As the app's plugin makes it: the first to make a channel sets it for good
             val channel = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) }
             manager.createNotificationChannel(channel)
@@ -42,10 +42,10 @@ object ApprovalRequestNotice {
         }
         // The app's own notification icon, which this library can only find by name
         val icon = context.resources.getIdentifier("ic_stat_key", "drawable", context.packageName)
-        val body = texts.getString(R.string.kemlock_approval_body)
+        val body = texts.getString(R.string.klavidor_approval_body)
         builder
             .setSmallIcon(if (icon != 0) icon else context.applicationInfo.icon)
-            .setContentTitle(texts.getString(R.string.kemlock_approval_title))
+            .setContentTitle(texts.getString(R.string.klavidor_approval_title))
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setVisibility(Notification.VISIBILITY_PRIVATE)

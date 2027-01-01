@@ -4,16 +4,16 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/features/sync/account/account_passkeys.dart';
-import 'package:kemlock/features/sync/account/kemlock_marks.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/features/sync/account/account_passkeys.dart';
+import 'package:klavidor/features/sync/account/klavidor_marks.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor/km_platform_passkey.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart' show VaultKmValues;
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, Text, ValueKey;
 
 import '../../../fakes/fake_security_keys.dart';
@@ -40,12 +40,12 @@ void main() {
       {'id': 'pk-1', 'name': 'Pixel', 'prf': true, 'createdAt': '2026-11-01T08:00:00Z', 'lastUsedAt': '2026-11-20T08:00:00Z'},
       {'id': 'pk-2', 'name': 'Laptop', 'prf': false, 'createdAt': '2026-11-02T08:00:00Z'},
     ]);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     expect(find.text('Pixel'), findsOneWidget);
     expect(find.text('Laptop'), findsOneWidget);
-    expect(find.text(t('kemlock.acct.passkeys.prf')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.passkeys.used', {'when': t('kemlock.devices.never')})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.passkeys.prf')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.passkeys.used', {'when': t('klavidor.devices.never')})), findsOneWidget);
     expect(find.byKey(const ValueKey('passkey-add')), findsOneWidget);
   });
 
@@ -53,7 +53,7 @@ void main() {
     final routes = _routes([
       {'id': 'pk-1', 'name': 'Pixel', 'prf': false},
     ])..on('PATCH /account/passkeys/pk-1', <String, Object?>{});
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await tester.tap(find.byKey(const ValueKey('passkey-rename-pk-1')));
     await tester.pumpAndSettle();
@@ -97,7 +97,7 @@ void main() {
   testWidgets('removing a passkey asks for the master password first, proves it, deletes by id and reads the list again', (tester) async {
     final routes = removeRoutes();
     final finalization = await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await askToRemove(tester);
     expect(routes.count('DELETE /account/passkeys/pk-1'), 0, reason: 'the proof comes first');
@@ -115,14 +115,14 @@ void main() {
       },
     });
     expect(find.text('Pixel'), findsNothing);
-    expect(find.text(t('kemlock.acct.passkeys.none')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.passkeys.none')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
     expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'the password is not kept');
   });
 
   testWidgets('beside a second step that is on, removing asks for a code and never offers the password', (tester) async {
     final routes = removeRoutes(twoStep: true);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await askToRemove(tester);
     expect(find.byKey(const ValueKey('account-proof-password')), findsNothing);
@@ -152,7 +152,7 @@ void main() {
           headers: {'content-type': 'application/problem+json'},
         ),
       );
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await askToRemove(tester);
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '000000');
@@ -162,7 +162,7 @@ void main() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.acct.problem.proofWrong')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.problem.proofWrong')), findsOneWidget);
     expect(find.text('Pixel'), findsOneWidget);
   });
 
@@ -170,7 +170,7 @@ void main() {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
     expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'no password to prove with');
@@ -187,14 +187,14 @@ void main() {
       'proof': {'webauthn': passkeys.expectedCredential},
     });
     expect(find.text('Pixel'), findsNothing);
-    expect(find.text(t('kemlock.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
   });
 
   testWidgets('a passkey-only account can switch to a code when removing a passkey, and never sends a blank proof', (tester) async {
     final routes = removeRoutes()
       ..on('GET /account/profile', profileJson({'hasPassword': false}))
       ..on('POST /account/two-factor/proof', <String, Object?>{});
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet());
 
     await askToRemove(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('account-proof-use-code')));
@@ -220,7 +220,7 @@ void main() {
   testWidgets('a passkey-only account on a phone with no passkeys of its own, as on iOS, starts with a code', (tester) async {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     final passkeys = FakePlatformPasskeys(supported: false);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
 
@@ -234,7 +234,7 @@ void main() {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys(cancelled: true);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+    await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
     final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
@@ -251,7 +251,7 @@ void main() {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+    final kit = await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), passkeys: passkeys);
     final holds = kit.container.read(autoLockHoldsProvider);
     bool? held;
     passkeys.onGet = () => held = holds.isHeld;
@@ -277,7 +277,7 @@ void main() {
       answerPasskeyProofOptions(routes);
       if (!named) routes.on('GET /.well-known/assetlinks.json', <Object?>[]);
       final passkeys = FakePlatformPasskeys(error: code == null ? null : KmPlatformPasskeyError(code));
-      final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+      final kit = await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), passkeys: passkeys);
       // An NFC sheet the person closes: enough to see that the key was asked for, and that closing it is a cancel
       kit.phone
         ..phone = FakeSecurityKeys.iphone
@@ -333,7 +333,7 @@ void main() {
       final kit = await openAccountWidget(
         tester,
         routes,
-        () => const KemlockPasskeysSheet(),
+        () => const KlavidorPasskeysSheet(),
         overrides: [browser.asOverride],
         before: (kit) =>
             VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session))
@@ -344,7 +344,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('passkey-new-name')), 'Work phone');
       await tester.pump();
-      expect(button(tester, t('kemlock.acct.passkeys.make')).onPressed, isNull, reason: 'a proof is always asked');
+      expect(button(tester, t('klavidor.acct.passkeys.make')).onPressed, isNull, reason: 'a proof is always asked');
       await _enterPassword(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
@@ -376,7 +376,7 @@ void main() {
       expect(logins.first, lessThan(options));
       expect(logins.last, greaterThan(options));
       expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'the password is not kept');
-      expect(find.text(t('kemlock.acct.passkeys.added', {'name': 'Work phone'})), findsOneWidget);
+      expect(find.text(t('klavidor.acct.passkeys.added', {'name': 'Work phone'})), findsOneWidget);
       // Noted, so an older copy of this passkey's key, served later, is refused
       final rawId = (body['credential']! as Map<String, Object?>)['rawId']! as String;
       expect(await VaultKmMarks(VaultKmValues(kit.vaultStore, kit.session)).sawPrfWrap2(b64urlDecode(rawId)), isTrue);
@@ -384,7 +384,7 @@ void main() {
 
     Future<void> addWithoutProof(WidgetTester tester, AccountRoutes routes) async {
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
@@ -395,7 +395,7 @@ void main() {
     // As [addWithoutProof], on a server that keeps a Secret Key, where the sheet of a new one comes first
     Future<void> addUpToTheSheet(WidgetTester tester, AccountRoutes routes) async {
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
@@ -434,10 +434,10 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('emergency-sheet-done')));
       await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
       // The key is sealed for the server, which needs real time
-      await pumpUntilFound(tester, find.text(t('kemlock.acct.passkeys.keyNotSaved')));
+      await pumpUntilFound(tester, find.text(t('klavidor.acct.passkeys.keyNotSaved')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.passkeys.keyNotSaved')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.passkeys.keyNotSaved')), findsOneWidget);
       expect(routes.count('POST /account/passkeys'), 0);
     });
 
@@ -452,7 +452,7 @@ void main() {
         ..on('GET /account/keys', {'keyVersion': 1});
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
       await _enterPassword(tester);
@@ -460,14 +460,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.passkeys.noCopy')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.passkeys.noCopy')), findsOneWidget);
     });
 
     testWidgets('closing the sheet without an answer stores nothing', (tester) async {
       final routes = addRoutes();
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => null);
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -497,7 +497,7 @@ void main() {
           },
         },
       );
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -506,7 +506,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.webauthn.problem.connectorOld')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.webauthn.problem.connectorOld')), findsOneWidget);
       expect(routes.count('POST /account/passkeys'), 0);
     });
 
@@ -521,7 +521,7 @@ void main() {
           ),
         );
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -531,7 +531,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
+      expect(find.text(t('klavidor.acct.passkeys.notAdded', {'reason': t('klavidor.acct.problem.refused')})), findsOneWidget);
     });
 
     for (final (name, rp, held) in [
@@ -559,7 +559,7 @@ void main() {
         final kit = await openAccountWidget(
           tester,
           routes,
-          () => const KemlockPasskeysSheet(),
+          () => const KlavidorPasskeysSheet(),
           overrides: [browser.asOverride],
           before: (kit) async {
             if (!held) return;
@@ -586,18 +586,18 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(kit.vaultState.allPasskeys.where((passkey) => passkey.trashedAt != null), isEmpty);
-        expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
+        expect(find.text(t('klavidor.acct.passkeys.notAdded', {'reason': t('klavidor.acct.problem.refused')})), findsOneWidget);
       });
     }
 
     testWidgets('beside a second step that is on, a fresh code is asked first and sent with the credential', (tester) async {
       final routes = addRoutes(twoStep: true);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
-      expect(button(tester, t('kemlock.acct.passkeys.make')).onPressed, isNull);
+      expect(button(tester, t('klavidor.acct.passkeys.make')).onPressed, isNull);
 
       await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
       await tester.pump();
@@ -613,7 +613,7 @@ void main() {
       final routes = addRoutes();
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -622,7 +622,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.problem.wrongPassword')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.problem.wrongPassword')), findsOneWidget);
       expect(routes.count('POST /account/passkeys/options'), 0, reason: 'nothing was started on the server');
       expect(browser.opened, isEmpty, reason: 'the connector page was never opened');
       expect(routes.count('POST /account/passkeys'), 0);
@@ -639,7 +639,7 @@ void main() {
       answerPasskeyProofOptions(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
       final passkeys = FakePlatformPasskeys();
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride], passkeys: passkeys);
+      await openAccountWidget(tester, routes, () => const KlavidorPasskeysSheet(), overrides: [browser.asOverride], passkeys: passkeys);
 
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-add')));
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
@@ -667,7 +667,7 @@ void main() {
       final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(403, 'sign-in-again'));
       await addWithoutProof(tester, routes);
 
-      expect(find.textContaining(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+      expect(find.textContaining(t('klavidor.acct.problem.signInAgain')), findsOneWidget);
     });
 
     testWidgets('the same refusal in words only is told the same', (tester) async {
@@ -687,13 +687,13 @@ void main() {
         );
       await addWithoutProof(tester, routes);
 
-      expect(find.textContaining(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+      expect(find.textContaining(t('klavidor.acct.problem.signInAgain')), findsOneWidget);
     });
 
     testWidgets('an account with nothing to prove it with is told to add a passkey first, by slug or by words', (tester) async {
       final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(400, 'add-passkey-first'));
       await addWithoutProof(tester, routes);
-      expect(find.textContaining(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
+      expect(find.textContaining(t('klavidor.acct.problem.addPasskeyFirst')), findsOneWidget);
     });
 
     testWidgets('the words of that refusal, with no slug, are told the same', (tester) async {
@@ -712,7 +712,7 @@ void main() {
           ),
         );
       await addWithoutProof(tester, routes);
-      expect(find.textContaining(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
+      expect(find.textContaining(t('klavidor.acct.problem.addPasskeyFirst')), findsOneWidget);
     });
   });
 }

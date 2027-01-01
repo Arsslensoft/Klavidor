@@ -3,10 +3,10 @@ import 'dart:io' show Platform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/sync/kemlock/km_platform_passkey.dart';
+import '../features/sync/klavidor/km_platform_passkey.dart';
 import 'security_keys.dart' show SecurityKeyCancelled;
 
-/// The phone's own passkeys for Klavidor Server sign-in (add-kemlock-server-sync, task 7.2): Android 14 and
+/// The phone's own passkeys for Klavidor Server sign-in (add-klavidor-server-sync, task 7.2): Android 14 and
 /// later through Credential Manager (`android/.../platformpasskey/PlatformPasskeyChannel.kt`), in both builds,
 /// as it is part of the platform and needs no Play services. iOS has none: an app can use a platform passkey
 /// only for a relying party associated with it, which no self-hosted domain can be, so it is never offered
@@ -19,7 +19,7 @@ class ChannelPlatformPasskeys implements KmPlatformPasskeys {
 
   final bool _ios;
 
-  static const _channel = MethodChannel('com.kemlock.app/platform_passkeys');
+  static const _channel = MethodChannel('com.klavidor.app/platform_passkeys');
 
   @override
   Future<KmPlatformPasskeyInfo> info() async {

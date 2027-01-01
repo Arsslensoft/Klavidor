@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/pinned_http.dart';
+import 'package:klavidor/platform/pinned_http.dart';
 
 /// A server that closes a connection a moment after each answer, as Apache does with one that is idle for 5 seconds. In
 /// its own isolate, so that it goes on while the test's is busy.

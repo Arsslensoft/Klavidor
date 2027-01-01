@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/duplicate_view.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/duplicates/duplicate_view.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 // What the duplicates list calls a code and a backup-codes entry: what the Codes and Backup tabs call them
 void main() {

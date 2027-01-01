@@ -204,7 +204,7 @@ abstract interface class AutofillPlatform {
 class ChannelAutofillPlatform implements AutofillPlatform {
   const ChannelAutofillPlatform();
 
-  static const _channel = MethodChannel('com.kemlock.app/autofill');
+  static const _channel = MethodChannel('com.klavidor.app/autofill');
 
   @override
   Future<AutofillStatus> status() async {

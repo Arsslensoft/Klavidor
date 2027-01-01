@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/passkeys/passkey_sheet.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_policies_provider.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/space_picker.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/passkey.dart';
+import 'package:klavidor/features/passkeys/passkey_sheet.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_policies_provider.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/space_picker.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/passkey.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

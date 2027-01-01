@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/bytes.dart';
+export 'package:klavidor_core/crypto/bytes.dart';

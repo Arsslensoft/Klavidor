@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/vault/attachment_store.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/vault/attachment_store.dart';
 
 /// [AttachmentStore] in memory, encrypting with the real `KMA1` format, so
 /// tests see what the phone would store. [failWrites] makes writes fail as

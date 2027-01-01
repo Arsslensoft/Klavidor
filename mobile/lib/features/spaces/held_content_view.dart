@@ -4,19 +4,19 @@
 
 import 'dart:async';
 
-import 'package:kemlock_core/models/backup_service.dart' show BackupService;
-import 'package:kemlock_core/models/item_history.dart';
-import 'package:kemlock_core/models/otp_account.dart' show OtpAccount;
-import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
-import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
+import 'package:klavidor_core/models/backup_service.dart' show BackupService;
+import 'package:klavidor_core/models/item_history.dart';
+import 'package:klavidor_core/models/otp_account.dart' show OtpAccount;
+import 'package:klavidor_core/models/vault_entry.dart' show VaultEntry;
+import 'package:klavidor_core/vault/item_links.dart' show entriesOf;
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../history/item_history_section.dart' show fieldLabel;
 import '../lock/gate_widgets.dart';
-import '../sync/kemlock/km_cache.dart' show KmHeldWhy, KmLostVersion;
-import '../sync/kemlock/km_kinds.dart' show kmDocOf;
+import '../sync/klavidor/km_cache.dart' show KmHeldWhy, KmLostVersion;
+import '../sync/klavidor/km_kinds.dart' show kmDocOf;
 
 /// Why an item is held, in words; [space] for one of a shared space, whose signed list it is then.
 String heldWhyText(BuildContext context, KmHeldWhy why, {bool space = false}) =>

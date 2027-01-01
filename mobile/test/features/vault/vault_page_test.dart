@@ -1,14 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/openpgp/writer.dart' show generatePgpKey;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/key_widgets.dart' show KeyStandingTag;
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/openpgp/writer.dart' show generatePgpKey;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/key_widgets.dart' show KeyStandingTag;
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -46,9 +46,9 @@ void main() {
     tester,
   ) async {
     await withKeys(tester, {
-      'Ada, post-quantum': 'kemlock/pgp-pq-standard.unprotected.asc',
-      'Ada, for GnuPG': 'kemlock/pgp-pq-gnupg.unprotected.asc',
-      'Ada Lovelace': 'kemlock/pgp-ed25519.unprotected.asc',
+      'Ada, post-quantum': 'klavidor/pgp-pq-standard.unprotected.asc',
+      'Ada, for GnuPG': 'klavidor/pgp-pq-gnupg.unprotected.asc',
+      'Ada Lovelace': 'klavidor/pgp-ed25519.unprotected.asc',
     });
     expect(inRow('Ada, post-quantum', find.textContaining('ML-KEM-768 + X25519')), findsOneWidget);
     expect(inRow('Ada, post-quantum', find.byKey(const ValueKey('v6'))), findsOneWidget);
@@ -61,9 +61,9 @@ void main() {
 
   testWidgets('a search for "post-quantum" finds both post-quantum keys and not the Ed25519 one', (tester) async {
     await withKeys(tester, {
-      'Ada, post-quantum': 'kemlock/pgp-pq-standard.unprotected.asc',
-      'Ada, for GnuPG': 'kemlock/pgp-pq-gnupg.unprotected.asc',
-      'Ada Lovelace': 'kemlock/pgp-ed25519.unprotected.asc',
+      'Ada, post-quantum': 'klavidor/pgp-pq-standard.unprotected.asc',
+      'Ada, for GnuPG': 'klavidor/pgp-pq-gnupg.unprotected.asc',
+      'Ada Lovelace': 'klavidor/pgp-ed25519.unprotected.asc',
     });
     await tester.enterText(find.descendant(of: find.byType(SearchField), matching: find.byType(TextField)), 'post-quantum');
     await tester.pumpAndSettle();

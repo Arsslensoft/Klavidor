@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/spaces/space_invites.dart';
-import 'package:kemlock/features/spaces/space_listing.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/spaces/space_invites.dart';
+import 'package:klavidor/features/spaces/space_listing.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
 
 import 'chain_kit.dart';
 

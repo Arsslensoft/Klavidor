@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/secret_selection.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/secret_selection.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

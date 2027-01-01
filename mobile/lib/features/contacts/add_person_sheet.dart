@@ -14,7 +14,7 @@ import '../../vault/vault_controller.dart';
 import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
-import '../sync/kemlock/km_kinds.dart' show KmKind;
+import '../sync/klavidor/km_kinds.dart' show KmKind;
 import 'contact_person.dart';
 
 /// Opens the sheet that adds a person with no key. With [change], an item of another type is being changed into a contact: the new

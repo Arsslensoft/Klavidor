@@ -75,7 +75,7 @@ object PlatformPasskey {
  * offered only where it can work. No library and no Play services: the free build has it too.
  */
 class PlatformPasskeyChannel(private val activity: Activity, messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/platform_passkeys")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/platform_passkeys")
 
     init {
         channel.setMethodCallHandler { call, result ->

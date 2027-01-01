@@ -4,7 +4,7 @@ import UIKit
 import UserNotifications
 
 /// What a push message may ask for, and the token's text. A message carries only its type, `sync` or `approval`,
-/// as `PushNudge` in kemlock_ports reads it; anything else it carries is not read.
+/// as `PushNudge` in klavidor_ports reads it; anything else it carries is not read.
 enum PushPayload {
   static let types: Set<String> = ["sync", "approval"]
 
@@ -20,8 +20,8 @@ enum PushPayload {
   }
 }
 
-/// The phone's side of `lib/platform/push.dart`, `com.kemlock.app/push`: this phone's APNs token, and the nudges
-/// that arrive with it (add-kemlock-server-sync, design 13). `token` asks for permission to show alerts, then
+/// The phone's side of `lib/platform/push.dart`, `com.klavidor.app/push`: this phone's APNs token, and the nudges
+/// that arrive with it (add-klavidor-server-sync, design 13). `token` asks for permission to show alerts, then
 /// registers with APNs and answers with the token; a refusal, or a failed registration, answers nil. `stop` ends the
 /// registration, so that APNs refuses what a server still sends to the token. The app
 /// delegate hands over the token and each remote notification; `nudge` goes to Dart with the type and nothing
@@ -30,7 +30,7 @@ final class PushChannel {
   static let shared = PushChannel()
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    shared.attach(FlutterMethodChannel(name: "com.kemlock.app/push", binaryMessenger: registrar.messenger()))
+    shared.attach(FlutterMethodChannel(name: "com.klavidor.app/push", binaryMessenger: registrar.messenger()))
   }
 
   private let authorize: (@escaping (Bool) -> Void) -> Void

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/storage/preferences_backend.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/storage/preferences_backend.dart';
 
 void main() {
   late MemoryPreferences phone;

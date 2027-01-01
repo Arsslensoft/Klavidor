@@ -159,7 +159,7 @@ final remindersProvider = Provider<Reminders>(
 );
 
 /// The notification a sign-in request raises while the vault is locked or the app is behind
-/// (add-kemlock-server-sync, design 13). Its text is fixed and names no device and no account. Tapping it opens
+/// (add-klavidor-server-sync, design 13). Its text is fixed and names no device and no account. Tapping it opens
 /// Klavidor, which shows its lock screen as any launch does and the request after the unlock; while the vault is
 /// open, [taps] says it was tapped, so the requests are read again.
 abstract interface class ApprovalNotice {
@@ -243,8 +243,8 @@ class PluginApprovalNotice implements ApprovalNotice {
 final approvalNoticeProvider = Provider<ApprovalNotice>((ref) {
   String t(String key) => ref.read(messagesProvider).t(key);
   return PluginApprovalNotice(
-    channelName: () => t('kemlock.approval.notice.channel'),
-    title: () => t('kemlock.approval.notice.title'),
-    body: () => t('kemlock.approval.notice.body'),
+    channelName: () => t('klavidor.approval.notice.channel'),
+    title: () => t('klavidor.approval.notice.title'),
+    body: () => t('klavidor.approval.notice.body'),
   );
 });

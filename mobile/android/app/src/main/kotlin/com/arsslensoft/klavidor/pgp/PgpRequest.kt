@@ -11,7 +11,7 @@ import java.security.SecureRandom
 import java.util.Date
 
 /**
- * A mail app's request as the channel `com.kemlock.app/mail` carries it, and Dart's answer back
+ * A mail app's request as the channel `com.klavidor.app/mail` carries it, and Dart's answer back
  * as the API's result Intent (openspec: add-pgp-mail-provider, decision 9). The map side is free
  * of Android's types, for the JVM tests; [PgpIntents] is the Android side.
  */

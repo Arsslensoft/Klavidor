@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/export/qr_export_sheet.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
-import 'package:kemlock/features/import/qr_import_sheet.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
-import 'package:kemlock/vault/vault_export.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/export/qr_export_sheet.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
+import 'package:klavidor/features/import/qr_import_sheet.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
+import 'package:klavidor/vault/vault_export.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';

@@ -163,7 +163,7 @@ enum UnlockKeychain {
   }
 }
 
-/// The phone's side of `lib/platform/unlock_keys.dart`, `com.kemlock.app/unlock`. `seal` checks
+/// The phone's side of `lib/platform/unlock_keys.dart`, `com.klavidor.app/unlock`. `seal` checks
 /// Face ID or Touch ID with an `LAContext` before writing, so turning biometric unlock on proves
 /// the person can pass; `open` hands the context to the Keychain read, which shows the prompt.
 /// Biometrics only: the device passcode never passes.
@@ -173,13 +173,13 @@ enum UnlockKeychain {
 /// doesn't), and setting the date doesn't move it.
 final class UnlockKeyChannel {
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/unlock", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/unlock", binaryMessenger: registrar.messenger())
     let handler = UnlockKeyChannel()
     channel.setMethodCallHandler { call, result in handler.handle(call, result: result) }
   }
 
   /// Keychain reads wait for the prompt, so they run here, off the main thread, one at a time.
-  private let queue = DispatchQueue(label: "com.kemlock.app.unlock")
+  private let queue = DispatchQueue(label: "com.klavidor.app.unlock")
 
   /// Whether the phone has Face ID or Touch ID set up, with a passcode.
   static func status() -> Bool { AutofillKey.biometricsAvailable() }

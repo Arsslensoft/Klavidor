@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart';
-import 'package:kemlock_core/models/item_link.dart';
+import 'package:klavidor_core/features/import/formats/keepass/keepass_import.dart';
+import 'package:klavidor_core/models/item_link.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';

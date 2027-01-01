@@ -4,14 +4,14 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/time.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/features/recovery/kit_printout.dart';
-import 'package:kemlock/features/recovery/recovery_kit_sheet.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/features/recovery/recovery_unlock_sheet.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/time.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/features/recovery/kit_printout.dart';
+import 'package:klavidor/features/recovery/recovery_kit_sheet.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/recovery/recovery_unlock_sheet.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 

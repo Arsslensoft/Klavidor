@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/convert/build.dart';
+export 'package:klavidor_core/features/convert/build.dart';

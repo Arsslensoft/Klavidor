@@ -16,9 +16,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/change_password_requests.dart';
-import 'package:kemlock_core/features/reports/space_report_access.dart' show canManageCollection, isSpaceAdmin;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
+import 'package:klavidor_core/features/reports/change_password_requests.dart';
+import 'package:klavidor_core/features/reports/space_report_access.dart' show canManageCollection, isSpaceAdmin;
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
 
 import '../../models/login.dart';
 import '../../platform/network.dart' show offlineProvider;
@@ -29,7 +29,7 @@ import '../spaces/space_policies_provider.dart';
 import '../spaces/space_reports_source.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../spaces/space_state.dart';
-import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
+import '../sync/klavidor/km_api.dart' show KmError, KmProblem;
 import 'space_reports.dart';
 
 /// The verified chain of the space [login] belongs to, with its collections, or null when this phone holds none of it.

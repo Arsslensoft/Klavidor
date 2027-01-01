@@ -7,7 +7,7 @@ import '../../../i18n/messages.dart';
 import '../../../models/otp_account.dart';
 import '../../../ui/ui.dart';
 import '../../fields/custom_fields_editor.dart';
-import '../../sync/kemlock/km_kinds.dart' show KmKind;
+import '../../sync/klavidor/km_kinds.dart' show KmKind;
 import '../otp.dart';
 import '../service_tile.dart';
 import '../websites_editor.dart';

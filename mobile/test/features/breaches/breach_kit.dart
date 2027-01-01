@@ -6,13 +6,13 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/breaches/breach_list.dart';
-import 'package:kemlock/features/breaches/breach_providers.dart';
-import 'package:kemlock/features/settings/app_version.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/router.dart';
+import 'package:klavidor/features/breaches/breach_list.dart';
+import 'package:klavidor/features/breaches/breach_providers.dart';
+import 'package:klavidor/features/settings/app_version.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';

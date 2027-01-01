@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/safe_codes/safe_code_otp.dart';
+export 'package:klavidor_core/features/safe_codes/safe_code_otp.dart';

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/ml_kem.dart';
+export 'package:klavidor_core/crypto/ml_kem.dart';

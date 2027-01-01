@@ -4,15 +4,15 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/account/argon2id.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/sync/account/account_two_step.dart';
-import 'package:kemlock/platform/secret_selection.dart';
+import 'package:klavidor/crypto/account/argon2id.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/sync/account/account_two_step.dart';
+import 'package:klavidor/platform/secret_selection.dart';
 import 'package:material_ui/material_ui.dart' show ButtonStyleButton, SelectableText, TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../helpers/test_app.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -41,7 +41,7 @@ void main() {
         {'method': 'email', 'enabled': false},
       ],
     );
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     expect(find.byKey(const ValueKey('twostep-totp-off')), findsOneWidget);
     expect(find.byKey(const ValueKey('twostep-email-on')), findsOneWidget);
@@ -52,22 +52,22 @@ void main() {
     tester,
   ) async {
     final routes = _routes()
-      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
       ..on('POST /account/two-factor/totp/confirm', <String, Object?>{});
     final finalization = await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text('JBSW Y3DP EHPK 3PXP'), findsOneWidget);
-    expect(button(tester, t('kemlock.acct.twoStep.confirm')).onPressed, isNull);
+    expect(button(tester, t('klavidor.acct.twoStep.confirm')).onPressed, isNull);
 
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '123456');
     await tester.pump();
-    expect(button(tester, t('kemlock.acct.twoStep.confirm')).onPressed, isNull, reason: 'a proof is always asked');
+    expect(button(tester, t('klavidor.acct.twoStep.confirm')).onPressed, isNull, reason: 'a proof is always asked');
     await _enterPassword(tester);
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
     expect(routes.bodies['POST /account/two-factor/totp/confirm'], {
       'code': '123456',
@@ -75,10 +75,10 @@ void main() {
         'password': {'loginState': 'LS', 'finalization': finalization},
       },
     });
-    expect(find.text(t('kemlock.acct.twoStep.totpOn')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.totpOn')), findsOneWidget);
 
     // The recovery code is shown now, not left for the person to find
-    expect(find.text(t('kemlock.acct.twoStep.recoverySave')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.recoverySave')), findsOneWidget);
     routes.on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
     await tester.pump();
@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '654321'});
     expect(find.text('ABCD-EFGH'), findsOneWidget);
-    await tapButton(tester, t('kemlock.acct.twoStep.recoveryDone'));
+    await tapButton(tester, t('klavidor.acct.twoStep.recoveryDone'));
     expect(find.byKey(const ValueKey('twostep-recovery')), findsOneWidget);
   });
 
@@ -97,9 +97,9 @@ void main() {
               {'method': 'email', 'enabled': true},
             ],
           )
-          ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+          ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
           ..on('POST /account/two-factor/totp/confirm', <String, Object?>{});
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '123456');
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
     await tester.pump();
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
     expect(routes.bodies['POST /account/two-factor/totp/confirm'], {'code': '123456', 'proof': '654321'});
     expect(routes.count('POST /auth/opaque/start'), 0);
@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('a wrong code while turning the authenticator on is not called a wrong email or password', (tester) async {
     final routes = _routes()
-      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
       ..on(
         'POST /account/two-factor/totp/confirm',
         http.Response(
@@ -125,21 +125,21 @@ void main() {
         ),
       );
     await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '000000');
     await _enterPassword(tester);
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
-    expect(find.text(t('kemlock.acct.problem.notAccepted')), findsOneWidget);
-    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+    expect(find.text(t('klavidor.acct.problem.notAccepted')), findsOneWidget);
+    expect(find.text(t('klavidor.signin.wrongPassword')), findsNothing);
   });
 
   testWidgets('a server that answers code-wrong has the code called wrong', (tester) async {
     final routes = _routes()
-      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
       ..on(
         'POST /account/two-factor/totp/confirm',
         http.Response(
@@ -149,21 +149,21 @@ void main() {
         ),
       );
     await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '000000');
     await _enterPassword(tester);
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
-    expect(find.text(t('kemlock.acct.problem.codeWrong')), findsOneWidget);
-    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+    expect(find.text(t('klavidor.acct.problem.codeWrong')), findsOneWidget);
+    expect(find.text(t('klavidor.signin.wrongPassword')), findsNothing);
   });
 
   testWidgets('a proof the server refuses is said in plain words', (tester) async {
     final routes = _routes()
-      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
       ..on(
         'POST /account/two-factor/totp/confirm',
         http.Response(
@@ -178,15 +178,15 @@ void main() {
         ),
       );
     await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '123456');
     await _enterPassword(tester);
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
-    expect(find.text(t('kemlock.acct.problem.proofExpired')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.problem.proofExpired')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-proof-password')), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byKey(const ValueKey('account-proof-password'))).controller?.text,
@@ -200,7 +200,7 @@ void main() {
       ..on('POST /account/two-factor/email', <String, Object?>{})
       ..on('POST /account/two-factor/email/confirm', <String, Object?>{});
     final finalization = await answerPasswordProof(routes);
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-email-on')));
     await tester.pumpAndSettle();
@@ -208,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('twostep-code')), '482913');
     await _enterPassword(tester);
-    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+    await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
     expect(routes.bodies['POST /account/two-factor/email/confirm'], {
       'address': accountEmail,
@@ -217,7 +217,7 @@ void main() {
         'password': {'loginState': 'LS', 'finalization': finalization},
       },
     });
-    expect(find.text(t('kemlock.acct.twoStep.emailOn')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.emailOn')), findsOneWidget);
   });
 
   group('an account with nothing to prove it with', () {
@@ -230,10 +230,10 @@ void main() {
       });
 
     testWidgets('is told to add a passkey first, and cannot add a step or a key', (tester) async {
-      await openAccountWidget(tester, noProof(), () => const KemlockTwoStepSheet());
+      await openAccountWidget(tester, noProof(), () => const KlavidorTwoStepSheet());
 
       expect(find.byKey(const ValueKey('twostep-add-passkey-first')), findsOneWidget);
-      expect(find.text(t('kemlock.acct.twoStep.addPasskeyFirst')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.twoStep.addPasskeyFirst')), findsOneWidget);
       for (final key in ['twostep-totp-on', 'twostep-email-on', 'twostep-key-add']) {
         final button = find.byKey(ValueKey(key));
         await tester.ensureVisible(button);
@@ -242,7 +242,7 @@ void main() {
     });
 
     testWidgets('with a passkey it can prove with, the actions are offered', (tester) async {
-      await openAccountWidget(tester, noProof(passkeys: 1), () => const KemlockTwoStepSheet());
+      await openAccountWidget(tester, noProof(passkeys: 1), () => const KlavidorTwoStepSheet());
 
       expect(find.byKey(const ValueKey('twostep-add-passkey-first')), findsNothing);
       final button = find.byKey(const ValueKey('twostep-totp-on'));
@@ -252,11 +252,11 @@ void main() {
 
     testWidgets('a passkey-only account sees proof fields when turning on TOTP and sends a passkey proof', (tester) async {
       final routes = noProof(passkeys: 1)
-        ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+        ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
         ..on('POST /account/two-factor/totp/confirm', <String, Object?>{});
       answerPasskeyProofOptions(routes);
       final passkeys = FakePlatformPasskeys();
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), passkeys: passkeys);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), passkeys: passkeys);
 
       await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
       await tester.pumpAndSettle();
@@ -265,21 +265,21 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('twostep-code')), '123456');
       await tester.pump();
-      await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+      await tapButton(tester, t('klavidor.acct.twoStep.confirm'));
 
       expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
       expect(routes.bodies['POST /account/two-factor/totp/confirm'], {
         'code': '123456',
         'proof': {'webauthn': passkeys.expectedCredential},
       });
-      expect(find.text(t('kemlock.acct.twoStep.totpOn')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.twoStep.totpOn')), findsOneWidget);
     });
 
     testWidgets('a passkey-only account is offered a mailed code for the recovery code, never the master password', (tester) async {
       final routes = noProof(passkeys: 1)
         ..on('POST /account/two-factor/proof', <String, Object?>{})
         ..on('POST /account/two-factor/recovery-code', {'code': 'WXYZ-1234'});
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
       await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
       await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
@@ -295,14 +295,18 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
       await tester.pump();
-      await tapButton(tester, t('kemlock.continue'));
+      await tapButton(tester, t('klavidor.continue'));
 
       expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '654321'});
       expect(find.byKey(const ValueKey('twostep-recovery-code')), findsOneWidget);
     });
 
     testWidgets('an account with a password is never held back by the hint', (tester) async {
-      await openAccountWidget(tester, _routes()..on('GET /account/passkeys', {'passkeys': <Object?>[]}), () => const KemlockTwoStepSheet());
+      await openAccountWidget(
+        tester,
+        _routes()..on('GET /account/passkeys', {'passkeys': <Object?>[]}),
+        () => const KlavidorTwoStepSheet(),
+      );
 
       expect(find.byKey(const ValueKey('twostep-add-passkey-first')), findsNothing);
     });
@@ -315,9 +319,9 @@ void main() {
         {'method': 'yubikey', 'enabled': true},
       ],
     );
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
-    expect(find.text(t('kemlock.acct.twoStep.unsupported', {'methods': 'duo, yubikey'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.unsupported', {'methods': 'duo, yubikey'})), findsOneWidget);
     expect(find.byKey(const ValueKey('twostep-duo-on')), findsNothing);
   });
 
@@ -327,7 +331,7 @@ void main() {
         {'method': 'totp', 'enabled': true},
       ],
     )..on('DELETE /account/two-factor/totp', <String, Object?>{});
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-off')));
     await tester.pumpAndSettle();
@@ -335,7 +339,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
     await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('klavidor.continue'));
 
     expect(routes.bodies['DELETE /account/two-factor/totp'], {'proof': '654321'});
   });
@@ -355,7 +359,7 @@ void main() {
           ..on('DELETE /account/two-factor/totp', <String, Object?>{});
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), passkeys: passkeys);
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), passkeys: passkeys);
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-off')));
     await tester.pumpAndSettle();
@@ -363,13 +367,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('account-proof-passkey')), findsOneWidget);
 
-    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('klavidor.continue'));
 
     expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
     expect(routes.bodies['DELETE /account/two-factor/totp'], {
       'proof': {'webauthn': passkeys.expectedCredential},
     });
-    expect(find.text(t('kemlock.acct.twoStep.turnedOff')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.turnedOff')), findsOneWidget);
   });
 
   group('adding a security key on the server\'s page', () {
@@ -405,19 +409,19 @@ void main() {
       final routes = keyRoutes();
       final finalization = await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson('key-1')});
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), overrides: [browser.asOverride]);
 
       await openKeyForm(tester);
       await tester.enterText(find.byKey(const ValueKey('twostep-key-name')), 'Desk key');
       await tester.pump();
-      expect(button(tester, t('kemlock.acct.twoStep.addKeyMake')).onPressed, isNull, reason: 'a proof is always asked');
+      expect(button(tester, t('klavidor.acct.twoStep.addKeyMake')).onPressed, isNull, reason: 'a proof is always asked');
       await _enterPassword(tester);
       await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
       await tester.pumpAndSettle();
 
       // It is the account's only second step: the recovery code comes next, for a code that is mailed
-      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsOneWidget);
-      expect(find.text(t('kemlock.acct.twoStep.recoverySaveMailed')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.twoStep.keyAdded')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.twoStep.recoverySaveMailed')), findsOneWidget);
       expect(find.byKey(const ValueKey('account-proof-send')), findsOneWidget);
 
       final params = Uri.splitQueryString(browser.opened.single.fragment);
@@ -440,14 +444,14 @@ void main() {
       expect(logins, hasLength(2));
       expect(logins.first, lessThan(options));
       expect(logins.last, greaterThan(options));
-      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.twoStep.keyAdded')), findsOneWidget);
     });
 
     testWidgets('a dismissed prompt confirms nothing', (tester) async {
       final routes = keyRoutes();
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => null);
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), overrides: [browser.asOverride]);
 
       await openKeyForm(tester);
       await _enterPassword(tester);
@@ -460,21 +464,21 @@ void main() {
         1,
         reason: 'the password was checked first; no proof is made for a prompt that was dismissed',
       );
-      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsNothing);
+      expect(find.text(t('klavidor.acct.twoStep.keyAdded')), findsNothing);
     });
 
     testWidgets('a wrong password is found before the key is asked for', (tester) async {
       final routes = keyRoutes();
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson('key-1')});
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), overrides: [browser.asOverride]);
 
       await openKeyForm(tester);
       await _enterPassword(tester, 'not the password');
       await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.problem.wrongPassword')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.problem.wrongPassword')), findsOneWidget);
       expect(browser.opened, isEmpty);
       expect(routes.count('POST /account/two-factor/webauthn'), 0);
     });
@@ -483,24 +487,24 @@ void main() {
       final routes = keyRoutes();
       await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'error': 'unavailable'});
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), overrides: [browser.asOverride]);
 
       await openKeyForm(tester);
       await _enterPassword(tester);
       await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
       await tester.pumpAndSettle();
 
-      expect(find.text(t('kemlock.acct.webauthn.problem.unavailable')), findsOneWidget);
+      expect(find.text(t('klavidor.acct.webauthn.problem.unavailable')), findsOneWidget);
       expect(routes.count('POST /account/two-factor/webauthn/confirm'), 0);
     });
 
     testWidgets('with a step already on, the make button waits for the code and sends it', (tester) async {
       final routes = keyRoutes(twoStepOn: true);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson('key-2')});
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+      await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet(), overrides: [browser.asOverride]);
 
       await openKeyForm(tester);
-      expect(button(tester, t('kemlock.acct.twoStep.addKeyMake')).onPressed, isNull);
+      expect(button(tester, t('klavidor.acct.twoStep.addKeyMake')).onPressed, isNull);
       await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
@@ -523,18 +527,18 @@ void main() {
       })
       ..on('POST /auth/opaque/start', {'response': b64urlEncode(FakeKmOpaque.response(record)), 'loginState': 'LS'})
       ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
     await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
     await tester.pumpAndSettle();
-    expect(find.text(t('kemlock.acct.twoStep.recoveryPasswordBody')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.recoveryPasswordBody')), findsOneWidget);
     expect(routes.count('POST /account/two-factor/recovery-code'), 0, reason: 'the server is not asked without a proof');
-    expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+    expect(button(tester, t('klavidor.continue')).onPressed, isNull);
 
     await tester.enterText(find.byKey(const ValueKey('twostep-password')), 'the password');
     await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('klavidor.continue'));
 
     expect(routes.bodies['POST /account/two-factor/recovery-code'], {
       'proof': {
@@ -551,7 +555,7 @@ void main() {
       ],
       recovery: true,
     )..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
     await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
@@ -560,7 +564,7 @@ void main() {
     expect(find.byKey(const ValueKey('twostep-password')), findsNothing);
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
     await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('klavidor.continue'));
     expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '123456'});
   });
 
@@ -572,9 +576,9 @@ void main() {
             ],
             recovery: true,
           )
-          ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+          ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Klavidor:me?secret=JBSWY3DPEHPK3PXP'})
           ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
     await tester.pumpAndSettle();
@@ -582,13 +586,13 @@ void main() {
     expect(find.ancestor(of: secret, matching: find.byType(SecretSelection)), findsOneWidget);
     expect(tester.widget<SelectableText>(secret).contextMenuBuilder, secretTextMenu);
 
-    await tapButton(tester, t('kemlock.back'));
+    await tapButton(tester, t('klavidor.back'));
     await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
     await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
     await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await tapButton(tester, t('klavidor.continue'));
 
     final recovery = find.byKey(const ValueKey('twostep-recovery-code'));
     expect(find.ancestor(of: recovery, matching: find.byType(SecretSelection)), findsOneWidget);

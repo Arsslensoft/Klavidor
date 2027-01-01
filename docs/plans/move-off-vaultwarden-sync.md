@@ -1,16 +1,16 @@
 # Move from Vaultwarden
 
-At its first sign-in to Kemlock Server's own API, a phone moves the vault's own entries from an old
+At its first sign-in to Klavidor Server's own API, a phone moves the vault's own entries from an old
 Vaultwarden home or a WebDAV file into `kem1` items, and loses none of them on the way. The move is
 one-way and read-only on the old store: it never writes to, trashes or deletes anything there, and it
 leaves the old store as it is.
 
 ## Why
 
-Kemlock Server serves only its own Kemlock API (`/kem/v1`), which carries every Kemlock kind as a
+Klavidor Server serves only its own Klavidor API (`/kem/v1`), which carries every Klavidor kind as a
 `kem1` item, logins and accounts on a security key included. A vault whose entries were kept in a Vaultwarden home, or in a WebDAV file,
-still has to reach it without losing any of them. When someone first signs in to the Kemlock API
-(`docs/plans/add-kemlock-server-sync.md`), the phone moves the vault's own entries from the old store
+still has to reach it without losing any of them. When someone first signs in to the Klavidor API
+(`docs/plans/add-klavidor-server-sync.md`), the phone moves the vault's own entries from the old store
 itself, and the old store is only read.
 
 The phone does the move alone: there is no server-side move, no copy of the old home to keep in sync,
@@ -18,7 +18,7 @@ and no closing of the old home.
 
 ## What changes
 
-- **A move at the first Kemlock API sign-in.** The phone reads the old store once. For a
+- **A move at the first Klavidor API sign-in.** The phone reads the old store once. For a
   Vaultwarden home it signs in to the old account (the master password and a second step typed in,
   or the personal API key), reads `/api/sync`, opens each item with Bitwarden's key schedule and
   downloads the attachments. It then writes each of the vault's own entries as a `kem1` item through
@@ -44,18 +44,18 @@ and no closing of the old home.
   - Before anything is written, a screen says what moves and what stays.
   - While the move runs, progress is shown by step; afterwards, the result is shown with counts.
   - A vault whose entries were kept in a Vaultwarden home sees a line in Settings › Sync saying that
-    signing in to a Kemlock Server moves them from it. WebDAV sync stays off until then.
+    signing in to a Klavidor Server moves them from it. WebDAV sync stays off until then.
 - **Staying on WebDAV.** WebDAV sync keeps writing what `mobile/test/fixtures/sync` and
   `vault-items` pin. The existing fixture tests prove it, run unchanged.
 
 Out of scope:
 
-- The Kemlock API client, sign-in, tokens, the sync cursor and the device list
-  (`docs/plans/add-kemlock-server-sync.md`).
+- The Klavidor API client, sign-in, tokens, the sync cursor and the device list
+  (`docs/plans/add-klavidor-server-sync.md`).
 - The `kem1` item and manifest crypto (`docs/plans/add-account-crypto.md`). This plan calls both.
 - Moving WebDAV spaces and `bmc-space:` invites to server spaces (`docs/plans/add-server-spaces.md`).
 - Writing to, closing or deleting anything in the old store, and any way back to it.
-- The `SyncSettings` invariant, owned by `docs/plans/add-kemlock-server-sync.md` (its task 2.1),
+- The `SyncSettings` invariant, owned by `docs/plans/add-klavidor-server-sync.md` (its task 2.1),
   which this plan uses.
 - Gating: none. The move adds no gate of its own, and sync is free.
 
@@ -69,7 +69,7 @@ The tasks assume the recommended answer of each. Another answer changes only the
 1. **What happens to a WebDAV file after the move?**
    - (a) Stop writing it, as the server design says. Other phones on that file keep working but
      stop seeing this phone's changes until they move too.
-   - (b) Keep syncing it beside the Kemlock API until the person turns it off. This costs little
+   - (b) Keep syncing it beside the Klavidor API until the person turns it off. This costs little
      (Design 7's mechanism), but the vault then lives in two places.
 
    Recommended: (a). Task 5.3 assumes it.
@@ -79,7 +79,7 @@ The tasks assume the recommended answer of each. Another answer changes only the
 What shapes the approach:
 
 - **One store syncs the vault's own entries.** `SyncSettings` holds `personal` (WebDAV) or the
-  Kemlock Server target, never both (`lib/features/sync/sync.dart`); spaces sync through WebDAV
+  Klavidor Server target, never both (`lib/features/sync/sync.dart`); spaces sync through WebDAV
   beside either. A `vaultwarden` member left by an older build names the home a move reads; no
   scope syncs it.
 - **The Vaultwarden read is hardened, and only reads.**
@@ -90,7 +90,7 @@ What shapes the approach:
   - The home never held logins or accounts on a security key: they stay on the phone.
   - A plain home held back kinds the person hadn't agreed to have written in the clear
     (`plainKinds`), and entries too long for an item's notes.
-  - Linked logins are the person's own: Kemlock owned only their code and its `Kemlock` field
+  - Linked logins are the person's own: Klavidor owned only their code and its `Kemlock` field
     (`EntryClaim.own == false`).
 - **Signing in to the old account** (`vw_sign_in.dart`) takes the master password and a second step
   typed in (an authenticator code or an email code), or the account's personal API key. A YubiKey
@@ -103,12 +103,12 @@ What shapes the approach:
   - Each read already downloads what the phone lacks (`vw_downloads.dart` for a home,
     `attachment_sync.dart` step 5 for WebDAV).
 - **Ids.** New entries get v4 UUIDs (`core/ids.dart`). Vaults from 0.1.0 carry ids such as `acc-1`
-  (`test/fixtures/legacy-v0.1.0.json`), and others carry 16-hex ids. On the Kemlock API every item
+  (`test/fixtures/legacy-v0.1.0.json`), and others carry 16-hex ids. On the Klavidor API every item
   id is a UUID: `crypto.md` "Legacy ids" maps any other id under its owner, through
   `add-account-crypto`'s `legacy_ids.dart`. The entry's JSON keeps its own id, and the merge pairs
   copies by it.
 - **Planned move of code.** The add-browser-extension change (tasks 2.3 and 2.4) moves
-  `lib/models`, the sync merge and the Vaultwarden reader into `packages/kemlock_core`. The move's
+  `lib/models`, the sync merge and the Vaultwarden reader into `packages/klavidor_core`. The move's
   logic is written without Flutter, so it moves with them.
 
 Goals: no entry or file is lost on any path (killed, refused, offline, two phones at once, an item
@@ -126,10 +126,10 @@ phone's vault, and moving several vaults in one step; each vault moves at its ow
      downloads already tested.
    - Weighed: translating each `bw` item straight to `kem1`. Rejected: it skips the merge with this
      phone's unsynced edits, and needs a second decoder held to the same fixtures.
-2. **Every own entry moves, of every kind the Kemlock API carries.**
+2. **Every own entry moves, of every kind the Klavidor API carries.**
    - The source set is the vault's own lists after the last sync, not the home's items. Logins,
      accounts on a security key, plain-held entries (`paused`) and too-long entries all move.
-   - The kind list is the Kemlock Server sync plan's, so a kind added later moves with no code
+   - The kind list is the Klavidor Server sync plan's, so a kind added later moves with no code
      here.
    - Batches hold at most 500 items, in kind order: accounts, backup codes, keys, accounts on a
      key, notes, passkeys, contacts, cards, identities, logins. A login's `accountId` then never
@@ -165,7 +165,7 @@ phone's vault, and moving several vaults in one step; each vault moves at its ow
      phone uploaded it.
    - The sent hashes are kept in the progress record, so a check after a restart needs no
      recomputation. A local edit made after the copy is not a mismatch: it goes up at the first
-     Kemlock API sync.
+     Klavidor API sync.
 5. **Progress lives in one sealed record, `backmycodes_kemlock_move`.**
    - It is sealed with `saveEncryptedValue` like the sync settings, and deleted with its vault by
      suffix (`VaultRegistry.removeVaultData`):
@@ -180,7 +180,7 @@ phone's vault, and moving several vaults in one step; each vault moves at its ow
      idempotent, so a resume restarts the recorded step.
    - After `done`, the record keeps `finishedAt` and the result, which the result screen reads.
    - While a move is unfinished, the scheduler runs no sync of the vault's own entries. Spaces keep
-     syncing, and edits on the phone wait for the first Kemlock API sync.
+     syncing, and edits on the phone wait for the first Klavidor API sync.
 6. **The old store is left as it is.**
    - After the check, the last step (`oldStore`) writes nothing to the old store. A Vaultwarden
      home is `homeLeft`: the `vaultwarden` target is dropped from the settings and its scope
@@ -188,18 +188,18 @@ phone's vault, and moving several vaults in one step; each vault moves at its ow
    - Nothing is trashed, closed or deleted in the home, and no item is unlinked from the person's
      logins. The person deletes the home on the server if they want it gone.
    - An item the phone can't read stays in the home, left out of the merge; it doesn't stop the move.
-7. **No copy stays in sync.** After a move, `SyncSettings.kemlock`
-   alone holds the vault's own entries, which is the Kemlock Server sync plan's `SyncSettings`
+7. **No copy stays in sync.** After a move, `SyncSettings.klavidor`
+   alone holds the vault's own entries, which is the Klavidor Server sync plan's `SyncSettings`
    invariant (its design 2 and task 2.1). This plan relies on it and adds nothing to it. An older
-   build keeps the Kemlock target among its unknown keys.
+   build keeps the Klavidor target among its unknown keys.
 8. **A WebDAV file is synced once, then left alone** (owner decision 1).
     - After the check, `SyncSettings.personal` is set to null and the folder is left as it is.
     - Phones that move later merge in by id, and nothing is lost.
-    - Weighed: keeping the WebDAV scope running beside the Kemlock API (cheap, but the vault then
+    - Weighed: keeping the WebDAV scope running beside the Klavidor API (cheap, but the vault then
       lives in two places).
 9. **A vault kept in a Vaultwarden home points to the move.**
     - A vault whose settings still hold a `vaultwarden` home shows a line in Settings › Sync:
-      signing in to a Kemlock Server moves the vault from Vaultwarden, nothing is written to
+      signing in to a Klavidor Server moves the vault from Vaultwarden, nothing is written to
       Vaultwarden, and WebDAV sync stays off until then.
     - The line needs no check of the old server: it shows for the stored home.
 
@@ -220,14 +220,14 @@ Risks and how the plan meets them:
   `legacy-v0.1.0.json`'s vault. Because the owner is part of the mapping, such an entry moved
   later from the vault into a space gets a new UUID: the server sees a delete and a create, and
   the phone pairs the two by the original id.
-- **The removal guard at the first Kemlock sync.** The Kemlock scope's `known` ids start as the
+- **The removal guard at the first Klavidor sync.** The Klavidor scope's `known` ids start as the
   checked set, so nothing counts as removed.
 
 Rollout and rollback:
 
-- Nothing changes until a person signs in to the Kemlock API, and declining keeps everything as it
+- Nothing changes until a person signs in to the Klavidor API, and declining keeps everything as it
   was. The old store is never written, so there is nothing to roll back there.
-- An older build ignores `backmycodes_kemlock_move` and the Kemlock target as unknown keys, and sees
+- An older build ignores `backmycodes_kemlock_move` and the Klavidor target as unknown keys, and sees
   sync off after a move. Its entries stay on the phone.
 
 Still open, and safe to settle later:
@@ -240,14 +240,14 @@ Still open, and safe to settle later:
 
 ### Starting the move
 
-- **The move is offered at the first Kemlock API sign-in.** This applies to a vault whose own
+- **The move is offered at the first Klavidor API sign-in.** This applies to a vault whose own
   entries were kept in a Vaultwarden home or sync with WebDAV, at its first successful sign-in to
-  the Kemlock API. The move screen shows before the Kemlock API's first sync, and nothing is
-  written to Kemlock Server before the person confirms. Nothing is ever written to the old store.
-  Declining leaves the Kemlock API off for the vault's own entries.
-  - A sealed home on vault.example.com, at the first Kemlock API sign-in: the move screen opens,
+  the Klavidor API. The move screen shows before the Klavidor API's first sync, and nothing is
+  written to Klavidor Server before the person confirms. Nothing is ever written to the old store.
+  Declining leaves the Klavidor API off for the vault's own entries.
+  - A sealed home on vault.example.com, at the first Klavidor API sign-in: the move screen opens,
     and the server holds no `kem1` item of the vault yet.
-  - The person taps Not now: nothing is written through the Kemlock API, and the old home isn't
+  - The person taps Not now: nothing is written through the Klavidor API, and the old home isn't
     touched.
   - A vault that synced nowhere signs in: there is no move screen, and the first sync uploads the
     vault as for any new vault.
@@ -256,7 +256,7 @@ Still open, and safe to settle later:
   code. The account's personal API key is the other way in. A YubiKey OTP step is not offered (the
   owner dropped Yubico OTP), and neither is Duo, so the sheet points to the API key.
   - An account with an authenticator app: the password, then the code, and the read goes on.
-  - An account whose second step is a YubiKey OTP: the sheet says Kemlock can't do that step and
+  - An account whose second step is a YubiKey OTP: the sheet says Klavidor can't do that step and
     offers the API key.
   - A wrong password: "Vaultwarden didn't accept that email and password", and nothing is copied.
 - **The move screen says what moves and what stays.** It shows:
@@ -279,7 +279,7 @@ Still open, and safe to settle later:
   - The read would remove more than a quarter of the entries: the move stops and asks the guard's
     question, as a sync does.
 - **Each entry becomes a `kem1` item.** A UUID id stays the item id; any other id is mapped to its
-  legacy-id UUID, and the entry keeps its own id inside. Every kind the Kemlock API carries moves,
+  legacy-id UUID, and the entry keeps its own id inside. Every kind the Klavidor API carries moves,
   including entries Vaultwarden never held: logins, accounts on a security key, cards, identities,
   and entries a plain home held back. Batches hold at most 500 items, in kind order. One manifest
   is signed after the last batch.
@@ -289,11 +289,11 @@ Still open, and safe to settle later:
   - 2 keys a plain home held back become `kem1` items, encrypted like any other.
 - **Every note's file moves as its `KMA1` bytes.** A file the phone lacks is first fetched by the
   read. The move doesn't reach the check while a named file is neither on the phone nor on the
-  Kemlock API.
-  - A file a plain home keeps as the plain file: the Kemlock API holds the phone's `KMA1` bytes.
+  Klavidor API.
+  - A file a plain home keeps as the plain file: the Klavidor API holds the phone's `KMA1` bytes.
   - A file nobody can supply: the move stops with "A file is missing", names the note, and changes
     nothing in the old store.
-- **The check reads the vault back from Kemlock Server.** The vault is read back from the start.
+- **The check reads the vault back from Klavidor Server.** The vault is read back from the start.
   Each item's id and entry hash, and each file's size and hash, must match what was sent. A
   difference or a missing item stops the move, and the next attempt resends what differs. The old
   store is never written, before the check or after it.
@@ -316,7 +316,7 @@ Still open, and safe to settle later:
   - Another phone on the same file keeps reading and writing it as before. This phone no longer
     sees its changes until it moves too.
 - **A vault kept in a Vaultwarden home is pointed to the move.** Settings › Sync says that
-  signing in to a Kemlock Server moves the vault from Vaultwarden, that nothing is written to
+  signing in to a Klavidor Server moves the vault from Vaultwarden, that nothing is written to
   Vaultwarden, and that WebDAV sync stays off until then.
   - A second phone with the same home moves too: its entries merge in by id, and nothing is
     duplicated.
@@ -352,7 +352,7 @@ Coding agents don't run builds, tests, CI or `pub get`. Each "Verify" names the 
 build-and-test pass after merging runs, or a check the main session or the owner makes after merging.
 The commit scope is `sync`, added to `CLAUDE.md` by the main session before building starts.
 
-- [x] 1.1 Once `../kemlock-server`'s OpenAPI spec exists, find or request what the move needs (item
+- [x] 1.1 Once `../klavidor-server`'s OpenAPI spec exists, find or request what the move needs (item
   ids are UUIDs, with older ids mapped on the phone by `crypto.md` "Legacy ids", so no string ids):
   - a create-if-absent op in `items:batch`, or `If-None-Match: *` on `PUT`;
   - a stored file's size and SHA-256.
@@ -367,15 +367,15 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
     `itemId` and `currentRevision`, the whole batch refused (all or none); an id that is
     another owner's is a 409 `already-exists`. A tombstone counts as existing, so a create over
     one is also a 409. The server has no `GET /items/{id}`, so the phone reads an item through
-    `GET /sync`. `KmApi.batch` and `FakeKemlockServer` already do all of this; nothing is built.
+    `GET /sync`. `KmApi.batch` and `FakeKlavidorServer` already do all of this; nothing is built.
   - **A file's size and SHA-256: not served.** `FileDto` is `{fileId, itemId, size, status}`,
     and there is no listing route; a file is reached by `GET /items/{id}/files/{fileId}` and
     nothing else. The size is the one announced at upload. Design 4's download fallback is
     therefore the only path: the phone downloads each moved file and compares its SHA-256 with
     the one it recorded, or, for a file another phone uploaded, opens it with its key. The fake
     server matches the real one and reports no hash, so nothing is built there either.
-- [x] 1.2 Agree with `docs/plans/add-kemlock-server-sync.md` on the Kemlock target's place in
-  `SyncSettings`. Verify by updating Design 7 to that name. (The name is `SyncSettings.kemlock`.
+- [x] 1.2 Agree with `docs/plans/add-klavidor-server-sync.md` on the Klavidor target's place in
+  `SyncSettings`. Verify by updating Design 7 to that name. (The name is `SyncSettings.klavidor`.
  )
 
 ### 2. The move's plan and progress
@@ -384,7 +384,7 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
   sealed with `saveEncryptedValue`, and is deleted with its vault by suffix. Verify with a unit
   test that it round-trips, keeps unknown keys, and is removed by `VaultRegistry.removeVaultData`,
   and that `test/vault/unknown_sealed_value_test.dart` lists the key.
-- [x] 2.2 Add the plan: every own entry of the kinds the Kemlock API carries, in batches of at most
+- [x] 2.2 Add the plan: every own entry of the kinds the Klavidor API carries, in batches of at most
   500 in kind order (cards and identities included), each with its item UUID (the entry's id or its
   legacy-id UUID) and `sha256(canonical(toJson()))`. Verify with unit tests:
   - 1,201 entries give 3 batches;
@@ -399,9 +399,9 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
   email code, or the personal API key; no YubiKey OTP), reads the home once with files, or runs the
   WebDAV personal run, and stops the move with that read's `SyncProblem`. Verify with
   `fake_vaultwarden.dart` and `fake_webdav.dart` that another device's new entry is in the plan, that
-  the Vaultwarden fake sees only reads, and that the guard's stop leaves the Kemlock API untouched.
+  the Vaultwarden fake sees only reads, and that the guard's stop leaves the Klavidor API untouched.
 - [x] 3.2 The copy step creates only absent items, compares and merges (Design 3), and records each
-  sent hash once the server confirms it. Verify with the Kemlock Server sync plan's fake API:
+  sent hash once the server confirms it. Verify with the Klavidor Server sync plan's fake API:
   - a batch sent twice leaves one item per id;
   - an equal existing item is skipped;
   - an older field is merged and written with `If-Match`.
@@ -429,9 +429,9 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
 
 - [x] 5.1 End the old store's settings after the move: drop the `vaultwarden` target and forget its
   scope (`homeLeft`), or set `personal` to null and forget its scope (`fileLeft`), through the
-  `SyncSettings` invariant that `docs/plans/add-kemlock-server-sync.md` task 2.1 adds. This plan
+  `SyncSettings` invariant that `docs/plans/add-klavidor-server-sync.md` task 2.1 adds. This plan
   doesn't change the invariant. Verify with `sync_store_test.dart` that a move leaves
-  `vaultwarden` and `personal` null beside the Kemlock target. (Checked in the new `km_move_end_test.dart`, which tests the function that
+  `vaultwarden` and `personal` null beside the Klavidor target. (Checked in the new `km_move_end_test.dart`, which tests the function that
   makes the settings, rather than in `sync_store_test.dart`.)
 - [x] 5.2 The line in Settings › Sync that points a vault kept in a Vaultwarden home to the move
   (Design 9). Verify with a widget test of the sync sheet and `test/i18n/messages_test.dart`.
@@ -459,20 +459,20 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
   (Checked by history against 821d0660, the commit that wrote this plan: none of the five tests has a commit since, and no
   file under `test/fixtures` was modified or deleted since it, apart from files of `fixtures/server` that were themselves
   added after it. The fixtures the five read, `legacy-v0.1.0.json`, `sync/sync.json`, `vault-items/sync-every-kind.json`,
-  `vault-items/sync-with-contacts.json`, `vaultwarden/formats.json`, `vaultwarden/vault-items.json` and `keys/kemlock/`, are
+  `vault-items/sync-with-contacts.json`, `vaultwarden/formats.json`, `vaultwarden/vault-items.json` and `keys/klavidor/`, are
   untouched. Two files were added under the paths they use, `vaultwarden/code-websites.json` and `keys/acvp/ml-kem-1024.json`,
   and none of the five names either or lists a directory. `git status` is clean under `test/fixtures`. Their passing is for
   the pass after merging.)
-- [x] 7.2 Move the vault of `legacy-v0.1.0.json` through the fake Kemlock API. Verify that every
+- [x] 7.2 Move the vault of `legacy-v0.1.0.json` through the fake Klavidor API. Verify that every
   entry id, such as `acc-1`, comes back through the check inside its entry, under its legacy-id UUID.
-- [ ] 7.3 Against a running Vaultwarden and a running Kemlock Server:
+- [ ] 7.3 Against a running Vaultwarden and a running Klavidor Server:
   - move a sealed home with files, and check the Vaultwarden account is unchanged afterwards;
   - move a plain home, and check the same.
 
-  Add the test beside `mobile/test/kemlock_server/`, run only with `VAULTWARDEN_URL` and
-  `KEMLOCK_URL` set. The main session runs it once after merging, and records the result here.
+  Add the test beside `mobile/test/klavidor_server/`, run only with `VAULTWARDEN_URL` and
+  `KLAVIDOR_URL` set. The main session runs it once after merging, and records the result here.
 
-  Not written: it needs a running Vaultwarden and Kemlock Server, which this pass had no access to.
+  Not written: it needs a running Vaultwarden and Klavidor Server, which this pass had no access to.
   The move's wiring is covered by the fake-server tests of the steps and the runner (tasks 3.1 to
   3.5, 4.1 and 7.2).
 
@@ -480,15 +480,15 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
 
 - `docs/plans/add-account-crypto.md`: the `kem1` item encryption, legacy ids, and the signed
   manifest and its rule, which the copy and the check use. It lands first.
-- `docs/plans/add-kemlock-server-sync.md`: the Kemlock API client, sign-in, the Kemlock target
+- `docs/plans/add-klavidor-server-sync.md`: the Klavidor API client, sign-in, the Klavidor target
   and invariant in `SyncSettings`, the kind list and the fake API the tests use. It lands first.
 - `docs/plans/add-server-spaces.md`: moves WebDAV spaces and invites. It comes after this plan and
   leaves spaces syncing through WebDAV until then.
 - `docs/plans/add-duplicate-cleaner.md`: if it has landed, its tasks 3.2 and 7.1 tag the moved items
   (Design 2); if not, its backfill tags them later.
 - `docs/plans/add-cards-identities-and-websites.md`: new kinds that move with no code here, since
-  the move takes the Kemlock API's kind list.
+  the move takes the Klavidor API's kind list.
 - `docs/plans/add-credential-exchange.md`: no direct tie. Imports land in the vault, and so move
   like any entry.
 - The add-browser-extension change, in git history before 5ba88b42: its planned move of the sync
-  code into `packages/kemlock_core`. The move's code stays free of Flutter, so it can follow.
+  code into `packages/klavidor_core`. The move's code stays free of Flutter, so it can follow.

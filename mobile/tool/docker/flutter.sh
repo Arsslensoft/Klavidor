@@ -11,7 +11,7 @@
 #   tool/docker/flutter.sh --clean     # removes every container these runs left
 #
 # The first run builds the image (about 2 GB). Packages are kept in the
-# kemlock-pubcache volume; set ONLINE=1 after changing pubspec.yaml.
+# klavidor-pubcache volume; set ONLINE=1 after changing pubspec.yaml.
 #
 # Each container is capped at FLUTTER_CPUS (4) and FLUTTER_MEMORY (6g), so
 # runs side by side leave the machine usable, and stops itself after
@@ -22,8 +22,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 mobile="$(cd "$here/../.." && pwd)"
-image=kemlock-flutter:3.50.4-clang
-label=kemlock-flutter
+image=klavidor-flutter:3.50.4-clang
+label=klavidor-flutter
 
 if [ "${1:-}" = "--clean" ]; then
   ids="$(docker ps -aq --filter "label=$label")"
@@ -60,7 +60,7 @@ trap 'cleanup; exit 130' INT TERM HUP
 run() {
   docker run --rm --init --name "$name" --label "$label" \
     --cpus "${FLUTTER_CPUS:-4}" --memory "${FLUTTER_MEMORY:-6g}" \
-    -v kemlock-pubcache:/pub-cache "$@" &
+    -v klavidor-pubcache:/pub-cache "$@" &
   wait $!
 }
 

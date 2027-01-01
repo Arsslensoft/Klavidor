@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/models/trash.dart' show Trashable;
+import 'package:klavidor_core/models/trash.dart' show Trashable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
@@ -69,7 +69,7 @@ GroupRow changeTypeRow(BuildContext context, {bool first = true, required VoidCa
   onTap: onTap,
 );
 
-/// The message of each word kemlock-core's `ConvertLabel` asks for, one per `convertLabelKeys`.
+/// The message of each word klavidor-core's `ConvertLabel` asks for, one per `convertLabelKeys`.
 const convertLabelIds = {
   'account': 'addAccount.field.label',
   'address': 'identities.address',

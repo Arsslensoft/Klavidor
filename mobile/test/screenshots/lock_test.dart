@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/lock/change_password_sheet.dart';
-import 'package:kemlock/features/lock/enable_biometric_sheet.dart';
-import 'package:kemlock/features/lock/lock_screen.dart';
-import 'package:kemlock/features/lock/setup_screen.dart';
-import 'package:kemlock/platform/shared_items.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/lock/change_password_sheet.dart';
+import 'package:klavidor/features/lock/enable_biometric_sheet.dart';
+import 'package:klavidor/features/lock/lock_screen.dart';
+import 'package:klavidor/features/lock/setup_screen.dart';
+import 'package:klavidor/platform/shared_items.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_shared_items.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/scan/qr_viewfinder.dart';
-import 'package:kemlock/platform/scanner_source.dart';
+import 'package:klavidor/features/scan/qr_viewfinder.dart';
+import 'package:klavidor/platform/scanner_source.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_scanner.dart';

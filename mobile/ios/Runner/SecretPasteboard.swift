@@ -10,7 +10,7 @@ protocol Pasteboard: AnyObject {
 
 extension UIPasteboard: Pasteboard {}
 
-/// The phone's side of `com.kemlock.app/clipboard` (lib/platform/secret_clipboard.dart): codes
+/// The phone's side of `com.klavidor.app/clipboard` (lib/platform/secret_clipboard.dart): codes
 /// and secrets go on the pasteboard local only, so Universal Clipboard never hands them to the
 /// person's Mac or iPad, with an expiry at the delay chosen in Settings, so iOS clears them even
 /// when Klavidor was killed first. The token of a copy is the pasteboard's `changeCount` after it,
@@ -18,7 +18,7 @@ extension UIPasteboard: Pasteboard {}
 /// pasteboard only while that count hasn't moved, and leaves what was copied since.
 final class SecretPasteboard {
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/clipboard", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/clipboard", binaryMessenger: registrar.messenger())
     let handler = SecretPasteboard()
     channel.setMethodCallHandler { call, result in handler.handle(call, result: result) }
   }

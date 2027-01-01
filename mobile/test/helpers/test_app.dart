@@ -4,15 +4,15 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/public_suffixes.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/lock/password_strength.dart';
-import 'package:kemlock/features/security/security_report.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock_core/features/reports/report_lists.dart';
-import 'package:kemlock_core/features/reports/strength/strength.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/public_suffixes.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/lock/password_strength.dart';
+import 'package:klavidor/features/security/security_report.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor_core/features/reports/report_lists.dart';
+import 'package:klavidor_core/features/reports/strength/strength.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The app's copy, read from the asset files once for every test.

@@ -11,8 +11,8 @@ import '../lock/password_strength.dart';
 import '../settings/offline_alert.dart';
 import 'certificate_trust.dart';
 import 'dav_fields.dart';
-import 'kemlock_setup.dart';
-import 'kemlock_sheet.dart';
+import 'klavidor_setup.dart';
+import 'klavidor_sheet.dart';
 import 'missing_file_choice.dart';
 import 'sync.dart';
 import 'sync_crypto.dart';
@@ -44,7 +44,7 @@ class SyncSheet extends ConsumerStatefulWidget {
 }
 
 /// Where the vault's own entries sync, as the off sheet asks.
-enum _Where { webdav, kemlock }
+enum _Where { webdav, klavidor }
 
 class _SyncSheetState extends ConsumerState<SyncSheet> {
   var _where = _Where.webdav;
@@ -156,7 +156,7 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     final server = Uri.tryParse(url.trim());
     if (server == null || server.scheme != 'https' || server.host.isEmpty) return false;
     try {
-      final shown = await ref.read(kemlockCertificateProbeProvider)(server);
+      final shown = await ref.read(klavidorCertificateProbeProvider)(server);
       final trusted = ref.read(certificatePinsProvider).pinFor(server);
       // The one already trusted is accepted: the server wasn't reached for another reason
       return shown != null && (trusted == null || normalizeFingerprint(trusted) != normalizeFingerprint(shown));
@@ -191,11 +191,11 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     ref.watch(offlineProvider);
     final sync = ref.watch(syncProvider);
     final personal = sync.settings?.personal;
-    if (sync.settings?.kemlock case final target? when !sync.settings!.ownEntriesClash) {
-      return KemlockOn(target: target, onClose: () => Navigator.of(context).pop());
+    if (sync.settings?.klavidor case final target? when !sync.settings!.ownEntriesClash) {
+      return KlavidorOn(target: target, onClose: () => Navigator.of(context).pop());
     }
-    if (personal == null && _where == _Where.kemlock) {
-      return KemlockSetup(top: _whereChoice(context), onClose: () => Navigator.of(context).pop());
+    if (personal == null && _where == _Where.klavidor) {
+      return KlavidorSetup(top: _whereChoice(context), onClose: () => Navigator.of(context).pop());
     }
     return PopScope(canPop: !_busy, child: personal != null ? _on(context, sync, personal) : _off(context));
   }
@@ -215,11 +215,11 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
         }),
         options: [
           SegmentOption(value: _Where.webdav, label: context.t('sync.where.webdav')),
-          SegmentOption(value: _Where.kemlock, label: context.t('sync.where.kemlock')),
+          SegmentOption(value: _Where.klavidor, label: context.t('sync.where.klavidor')),
         ],
       ),
       if (ref.watch(syncProvider.select((sync) => sync.settings?.vaultwarden)) != null)
-        AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.move.vw.offer'))),
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.move.vw.offer'))),
     ],
   );
 

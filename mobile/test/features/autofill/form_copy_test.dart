@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/autofill/autofill_copy.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
+import 'package:klavidor/features/autofill/autofill_copy.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
 
 typedef Json = Map<String, Object?>;
 

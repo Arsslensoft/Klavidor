@@ -19,32 +19,32 @@ import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
 import '../../security_keys/pin_forms.dart';
 import '../../settings/auto_lock.dart';
-import '../kemlock/km_account.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_auth_api.dart' show KmPasskeyOptions;
-import '../kemlock/km_emergency_access.dart';
-import '../kemlock/km_fresh_proof.dart';
-import '../kemlock/km_models.dart';
-import '../kemlock/km_passkey.dart';
-import '../kemlock/km_platform_passkey.dart';
-import '../kemlock/km_register.dart';
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock/km_two_step_api.dart';
-import '../kemlock/km_webauthn_create.dart';
-import '../kemlock_flow.dart';
-import '../kemlock_host_factory.dart';
-import '../kemlock_key_step.dart';
-import '../kemlock_setup.dart' show kemlockProblemText;
+import '../klavidor/km_account.dart';
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_auth_api.dart' show KmPasskeyOptions;
+import '../klavidor/km_emergency_access.dart';
+import '../klavidor/km_fresh_proof.dart';
+import '../klavidor/km_models.dart';
+import '../klavidor/km_passkey.dart';
+import '../klavidor/km_platform_passkey.dart';
+import '../klavidor/km_register.dart';
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor/km_two_step_api.dart';
+import '../klavidor/km_webauthn_create.dart';
+import '../klavidor_flow.dart';
+import '../klavidor_host_factory.dart';
+import '../klavidor_key_step.dart';
+import '../klavidor_setup.dart' show klavidorProblemText;
 import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
-import 'kemlock_secret_keys.dart';
+import 'klavidor_secret_keys.dart';
 import 'refused_passkey.dart';
 
 export '../../../platform/secret_selection.dart' show SecretSelection, secretTextMenu;
 
 /// The server's own refusals of an account step, by the problem's slug (the end of its `type`), and the end of the
-/// `kemlock.acct.problem.*` message id each has. [KmApi] files a 401 or 403 as `auth` and a 409 as `stale`, whatever the slug,
+/// `klavidor.acct.problem.*` message id each has. [KmApi] files a 401 or 403 as `auth` and a 409 as `stale`, whatever the slug,
 /// so these are matched on the slug alone.
 const _refusalSlugs = {
   'sso-managed': 'ssoManaged',
@@ -65,7 +65,7 @@ const _refusalSlugs = {
   'proof-refused': 'proofRefused',
 };
 
-/// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `kemlock.acct.problem.*`
+/// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `klavidor.acct.problem.*`
 /// message id each has; null for any other 400. The server gives no slug for the proof's own refusals, so the words are matched, as the
 /// browser extension does.
 String? _proofRefusal(String detail) {
@@ -83,38 +83,38 @@ String? _proofRefusal(String detail) {
 /// The words for what stopped an account step: the account's own refusals first, the sign-in and server problems as the
 /// sign-in sheet says them.
 String accountProblemText(BuildContext context, Object error) => switch (error) {
-  KmPasskeyNotAdded(:final cause) => context.t('kemlock.acct.passkeys.notAdded', {'reason': accountProblemText(context, cause)}),
-  KmAccountError(:final issue) => context.t('kemlock.acct.problem.${issue.name}'),
-  KmRegisterError(:final issue) => context.t('kemlock.acct.register.problem.${issue.name}'),
-  KmEmergencyError(:final issue) => context.t('kemlock.acct.emergency.problem.${issue.name}'),
-  KmWebauthnError(:final issue) => context.t('kemlock.acct.webauthn.problem.${issue.name}'),
-  KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
-  KmError(slug: 'email-proof-required') => context.t('kemlock.acct.breach.proofFirst'),
+  KmPasskeyNotAdded(:final cause) => context.t('klavidor.acct.passkeys.notAdded', {'reason': accountProblemText(context, cause)}),
+  KmAccountError(:final issue) => context.t('klavidor.acct.problem.${issue.name}'),
+  KmRegisterError(:final issue) => context.t('klavidor.acct.register.problem.${issue.name}'),
+  KmEmergencyError(:final issue) => context.t('klavidor.acct.emergency.problem.${issue.name}'),
+  KmWebauthnError(:final issue) => context.t('klavidor.acct.webauthn.problem.${issue.name}'),
+  KmSecretKeyEntryError(:final problem) => context.t('klavidor.acct.secretKey.problem.${problem.name}'),
+  KmError(slug: 'email-proof-required') => context.t('klavidor.acct.breach.proofFirst'),
   KmError(:final slug?) when slug == 'add-passkey-first' || slug == 'sign-in-again' => context.t(
-    'kemlock.acct.problem.${_refusalSlugs[slug]}',
+    'klavidor.acct.problem.${_refusalSlugs[slug]}',
   ),
-  KmError(status: 400, :final message?) when _proofRefusal(message) != null => context.t('kemlock.acct.problem.${_proofRefusal(message)}'),
-  KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
+  KmError(status: 400, :final message?) when _proofRefusal(message) != null => context.t('klavidor.acct.problem.${_proofRefusal(message)}'),
+  KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('klavidor.acct.problem.${_refusalSlugs[slug]}'),
   // A step of an account that is signed in: a 401 is the code or password given for it, a mistyped authenticator code
   // above all, never the sign-in's email and password
-  KmError(problem: KmProblem.auth, status: 401) => context.t('kemlock.acct.problem.notAccepted'),
+  KmError(problem: KmProblem.auth, status: 401) => context.t('klavidor.acct.problem.notAccepted'),
   KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) => context.t(
-    'kemlock.acct.problem.refused',
+    'klavidor.acct.problem.refused',
   ),
-  _ => kemlockProblemText(context, error),
+  _ => klavidorProblemText(context, error),
 };
 
 /// Runs [action] with the connection to the server in use and the open account, for the vault's Klavidor Server target.
 /// Throws a `sessionEnded` [KmError] when the vault has none (signed out, locked, offline).
-Future<T> kemlockAccountRun<T>(WidgetRef ref, Future<T> Function(KmConnection connection, KmAccount account) action) {
-  final host = ref.read(kemlockHostProvider);
-  final target = ref.read(syncProvider).settings?.kemlock;
+Future<T> klavidorAccountRun<T>(WidgetRef ref, Future<T> Function(KmConnection connection, KmAccount account) action) {
+  final host = ref.read(klavidorHostProvider);
+  final target = ref.read(syncProvider).settings?.klavidor;
   if (host == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
   return host.withAccount(target, action);
 }
 
 /// The vault's Secret Keys and pins, over its sealed values. Null while the vault is locked.
-VaultKmSecretKeyStore? kemlockSecretKeysOf(WidgetRef ref) {
+VaultKmSecretKeyStore? klavidorSecretKeysOf(WidgetRef ref) {
   final session = ref.read(vaultControllerProvider).session;
   if (session == null) return null;
   return VaultKmSecretKeyStore(VaultKmValues(ref.read(vaultStoreProvider), session));
@@ -125,10 +125,10 @@ VaultKmSecretKeyStore? kemlockSecretKeysOf(WidgetRef ref) {
 /// The downgrade pins the sign-in left (the Secret Key version, the protocol, the server's `opaque2` identity key) are passed
 /// along, so a server that answers a password proof or a new record with less than this phone saw is refused, never trusted for
 /// the profile it says.
-KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
-  final parts = ref.read(kemlockSetupPartsProvider);
-  final keys = kemlockSecretKeysOf(ref);
-  final listed = kemlockTargetOf(ref)?.servers ?? const <KemlockServer>[];
+KmAccountChanges klavidorAccountChanges(WidgetRef ref, KmConnection connection) {
+  final parts = ref.read(klavidorSetupPartsProvider);
+  final keys = klavidorSecretKeysOf(ref);
+  final listed = klavidorTargetOf(ref)?.servers ?? const <KlavidorServer>[];
   return KmAccountChanges(
     connection: connection,
     opaque: parts.opaque,
@@ -142,7 +142,7 @@ KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
 }
 
 /// The server and account the vault signs in with, or null.
-KemlockTarget? kemlockTargetOf(WidgetRef ref) => ref.read(syncProvider).settings?.kemlock;
+KlavidorTarget? klavidorTargetOf(WidgetRef ref) => ref.read(syncProvider).settings?.klavidor;
 
 /// State every account sheet has: whether a call runs, what it failed with and what it said when it went well.
 mixin AccountRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
@@ -159,7 +159,7 @@ mixin AccountRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       if (!keepNotice) notice = null;
     });
     try {
-      final result = await kemlockAccountRun(ref, action);
+      final result = await klavidorAccountRun(ref, action);
       if (mounted && done != null) setState(() => notice = done);
       return result;
     } on SecurityKeyCancelled {
@@ -262,11 +262,11 @@ class ProofField extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      SheetText(context.t('kemlock.acct.proof.body')),
+      SheetText(context.t('klavidor.acct.proof.body')),
       accountField(
         context,
         controller: controller,
-        label: context.t('kemlock.acct.proof.field'),
+        label: context.t('klavidor.acct.proof.field'),
         enabled: enabled,
         keyboard: TextInputType.visiblePassword,
         autofill: const [AutofillHints.oneTimeCode],
@@ -278,7 +278,7 @@ class ProofField extends StatelessWidget {
           child: TextButton(
             key: const ValueKey('account-proof-send'),
             onPressed: enabled ? onSend : null,
-            child: Text(context.t(sent ? 'kemlock.acct.proof.sendAgain' : 'kemlock.acct.proof.send')),
+            child: Text(context.t(sent ? 'klavidor.acct.proof.sendAgain' : 'klavidor.acct.proof.send')),
           ),
         ),
     ],
@@ -374,10 +374,10 @@ class TypedProof {
 /// A login state is single use and short-lived, so call this as late as the request allows. Throws `KmAccountError(wrongPassword)`
 /// for a wrong password.
 Future<Map<String, Object?>> provePassword(WidgetRef ref, KmConnection connection, String password) async {
-  final keys = kemlockSecretKeysOf(ref);
-  final target = kemlockTargetOf(ref);
+  final keys = klavidorSecretKeysOf(ref);
+  final target = klavidorTargetOf(ref);
   if (keys == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
-  final changes = kemlockAccountChanges(ref, connection);
+  final changes = klavidorAccountChanges(ref, connection);
   final profile = await changes.profile();
   final held = await keys.held(Uri.parse(target.home.url), profile.userId);
   try {
@@ -389,7 +389,7 @@ Future<Map<String, Object?>> provePassword(WidgetRef ref, KmConnection connectio
 
 /// Signs [options] for [server] to answer a fresh account proof (`POST /account/two-factor/proof/webauthn/options`),
 /// throwing [SecurityKeyCancelled] when the person dismisses the prompt.
-typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(
+typedef KlavidorProofAsserter = Future<KmPasskeyAssertion> Function(
   BuildContext context,
   WidgetRef ref,
   KmPasskeyOptions options,
@@ -398,7 +398,7 @@ typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(
 
 /// The asserter that answers WebAuthn fresh proofs on account sheets. Tests may override this provider, or
 /// [platformPasskeysProvider] / [securityKeysProvider].
-final kemlockProofAsserterProvider = Provider<KemlockProofAsserter>((ref) => _assertAccountProof);
+final klavidorProofAsserterProvider = Provider<KlavidorProofAsserter>((ref) => _assertAccountProof);
 
 /// The phone's own passkey where it can work, as sign-in offers it: only when the site's `assetlinks.json` names this app.
 /// Otherwise, or when the phone has none for the account or fails, a security key over NFC or USB. A closed prompt is a
@@ -410,9 +410,9 @@ Future<KmPasskeyAssertion> _assertAccountProof(
   KmConnection connection,
 ) async {
   final server = connection.server;
-  final nfcMessage = context.t('kemlock.key.hold.ios');
+  final nfcMessage = context.t('klavidor.key.hold.ios');
   final nfcFailure = context.t('securityKeys.nfc.failed');
-  final pinBody = context.t('kemlock.key.pin');
+  final pinBody = context.t('klavidor.key.pin');
   final platform = ref.read(platformPasskeysProvider);
   final keys = ref.read(securityKeysProvider);
   final holds = ref.read(autoLockHoldsProvider);
@@ -470,7 +470,7 @@ Future<Map<String, Object?>> proveWebauthn(BuildContext context, WidgetRef ref, 
   final options = await KmTwoStepApi(connection).proofWebauthnOptions();
   if (options == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
   if (!context.mounted) throw const SecurityKeyCancelled();
-  final asserter = ref.read(kemlockProofAsserterProvider);
+  final asserter = ref.read(klavidorProofAsserterProvider);
   final assertion = await asserter(context, ref, options, connection);
   final prf = assertion.prfOutput;
   try {
@@ -500,7 +500,7 @@ KmFreshProof? freshProofOf(BuildContext context, WidgetRef ref, KmConnection con
 /// server refuses a proof that doesn't fit, and says so.
 Future<bool> accountHasPassword(WidgetRef ref, KmConnection connection) async {
   try {
-    return (await kemlockAccountChanges(ref, connection).profile()).hasPassword;
+    return (await klavidorAccountChanges(ref, connection).profile()).hasPassword;
   } catch (_) {
     return true;
   }
@@ -544,19 +544,19 @@ class FreshProofFields extends StatelessWidget {
         TextButton(
           key: const ValueKey('account-proof-use-password'),
           onPressed: enabled ? () => onMode(ProofMode.password) : null,
-          child: Text(context.t('kemlock.acct.proof.usePassword')),
+          child: Text(context.t('klavidor.acct.proof.usePassword')),
         ),
       if (passkeyAllowed && active != ProofMode.passkey)
         TextButton(
           key: const ValueKey('account-proof-use-passkey'),
           onPressed: enabled ? () => onMode(ProofMode.passkey) : null,
-          child: Text(context.t('kemlock.acct.proof.usePasskey')),
+          child: Text(context.t('klavidor.acct.proof.usePasskey')),
         ),
       if (active != ProofMode.code)
         TextButton(
           key: const ValueKey('account-proof-use-code'),
           onPressed: enabled ? () => onMode(ProofMode.code) : null,
-          child: Text(context.t('kemlock.acct.proof.useCode')),
+          child: Text(context.t('klavidor.acct.proof.useCode')),
         ),
     ];
     return Column(
@@ -567,14 +567,14 @@ class FreshProofFields extends StatelessWidget {
           ProofMode.password => accountField(
             context,
             controller: password,
-            label: context.t('kemlock.acct.proof.password'),
-            helper: context.t('kemlock.acct.proof.passwordHint'),
+            label: context.t('klavidor.acct.proof.password'),
+            helper: context.t('klavidor.acct.proof.passwordHint'),
             enabled: enabled,
             obscure: true,
             autofill: const [AutofillHints.password],
             fieldKey: const ValueKey('account-proof-password'),
           ),
-          ProofMode.passkey => SheetText(context.t('kemlock.acct.proof.passkeyBody'), key: const ValueKey('account-proof-passkey')),
+          ProofMode.passkey => SheetText(context.t('klavidor.acct.proof.passkeyBody'), key: const ValueKey('account-proof-passkey')),
           ProofMode.code => ProofField(controller: code, enabled: enabled, onSend: onSend, sent: sent, canSend: canSend),
         },
         if (switches.isNotEmpty) Wrap(spacing: 8, children: switches),
@@ -595,8 +595,8 @@ Future<void> checkPasswordFirst(WidgetRef ref, KmConnection connection, TypedPro
 
 /// The way out [wayOut] (`serverRestored` or `setUpAgain`) offers of [problem], or, once [confirming], what it risks and the
 /// two buttons: only the second does anything.
-class KemlockWayOut extends StatelessWidget {
-  const KemlockWayOut({
+class KlavidorWayOut extends StatelessWidget {
+  const KlavidorWayOut({
     required this.wayOut,
     required this.problem,
     required this.confirming,
@@ -625,26 +625,26 @@ class KemlockWayOut extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (confirming) Text(context.t('kemlock.$wayOut.warning')) else ...[Text(problem), if (hint case final hint?) Text(hint)],
+        if (confirming) Text(context.t('klavidor.$wayOut.warning')) else ...[Text(problem), if (hint case final hint?) Text(hint)],
         Wrap(
           spacing: 8,
           children: [
             if (confirming) ...[
               TextButton(
-                key: ValueKey('kemlock-$wayOut-cancel'),
+                key: ValueKey('klavidor-$wayOut-cancel'),
                 onPressed: enabled ? () => onChoose(false) : null,
                 child: Text(context.t('changePw.cancel')),
               ),
               TextButton(
-                key: ValueKey('kemlock-$wayOut-confirm'),
+                key: ValueKey('klavidor-$wayOut-confirm'),
                 onPressed: enabled ? onConfirm : null,
-                child: Text(context.t('kemlock.$wayOut.confirm')),
+                child: Text(context.t('klavidor.$wayOut.confirm')),
               ),
             ] else
               TextButton(
-                key: ValueKey('kemlock-$wayOut'),
+                key: ValueKey('klavidor-$wayOut'),
                 onPressed: enabled ? () => onChoose(true) : null,
-                child: Text(context.t('kemlock.$wayOut.action')),
+                child: Text(context.t('klavidor.$wayOut.action')),
               ),
           ],
         ),

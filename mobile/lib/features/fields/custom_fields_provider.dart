@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/custom_field.dart';
-import '../sync/kemlock/km_custom_fields.dart';
+import '../sync/klavidor/km_custom_fields.dart';
 import '../sync/sync_store.dart';
 
 /// The last answer of the server, kept in memory for as long as the app runs and for one account: what the editor offers
@@ -26,8 +26,8 @@ final _lastDefinitionsProvider = Provider<_LastDefinitions>((ref) => _LastDefini
 /// offers nothing from an admin, lets the person add their own, and leaves the admin fields an item holds as they are.
 /// A server that can't be reached after an earlier answer gives that answer.
 final kmCustomFieldsProvider = FutureProvider<KmCustomFields?>((ref) async {
-  final host = ref.watch(kemlockHostProvider);
-  final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
+  final host = ref.watch(klavidorHostProvider);
+  final target = ref.watch(syncProvider.select((sync) => sync.settings?.klavidor));
   // A run in progress changes nothing here, and the one after it asks again
   final running = ref.watch(syncProvider.select((sync) => sync.running));
   final last = ref.read(_lastDefinitionsProvider);

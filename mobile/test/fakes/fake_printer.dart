@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/platform/printer.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/platform/printer.dart';
 import 'package:pdf/pdf.dart';
 
 /// Stands in for the system's print dialog: lays each document out on A4,

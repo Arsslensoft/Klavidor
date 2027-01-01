@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:kemlock/crypto/pbkdf2.dart';
+import 'package:klavidor/crypto/pbkdf2.dart';
 
 import 'fake_security_keys.dart';
 

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/x509.dart';
+export 'package:klavidor_core/crypto/keys/x509.dart';

@@ -2,20 +2,20 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/time.dart';
-import 'package:kemlock/features/export/export_key.dart';
-import 'package:kemlock/features/lock/key_reader.dart';
-import 'package:kemlock/features/lock/lock_screen.dart';
-import 'package:kemlock/features/lock/unlock_method_sheet.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/vault/owner_check.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/time.dart';
+import 'package:klavidor/features/export/export_key.dart';
+import 'package:klavidor/features/lock/key_reader.dart';
+import 'package:klavidor/features/lock/lock_screen.dart';
+import 'package:klavidor/features/lock/unlock_method_sheet.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/vault/owner_check.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
@@ -271,7 +271,7 @@ void main() {
     expect(fromKeyed.accounts.single.issuer, 'GitHub');
 
     // The new phone: the file opens with its password, and no key is asked
-    final newFiles = FakeFiles()..nextPick = FakeFiles.text('kemlock-export.json', backup);
+    final newFiles = FakeFiles()..nextPick = FakeFiles.text('klavidor-export.json', backup);
     await startApp(tester, TestApp(now: () => rfcTime), overrides: [...keys.overrides, newFiles.asOverride]);
     await createVault(tester, password: 'Another-Horse-7');
     await tapOn(tester, tab('nav.settings'));

@@ -2,17 +2,17 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/platform/files.dart';
-import 'package:kemlock/vault/vault_export.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/platform/files.dart';
+import 'package:klavidor/vault/vault_export.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../fakes/fake_owner_check.dart';

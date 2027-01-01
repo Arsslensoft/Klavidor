@@ -23,7 +23,7 @@ import '../convert/convert.dart';
 import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
-import '../sync/kemlock/km_kinds.dart' show itemKindOf;
+import '../sync/klavidor/km_kinds.dart' show itemKindOf;
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 

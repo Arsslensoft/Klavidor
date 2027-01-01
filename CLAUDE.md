@@ -1,4 +1,4 @@
-# Kemlock
+# Klavidor
 
 A post-quantum encrypted authenticator for iOS and Android, written in Flutter. It replaced a
 React, Vite and Capacitor app (`docs/plans/flutter-rewrite.md`); that app is gone from the tree and
@@ -6,8 +6,8 @@ last built at abcb758. The repository restarted from one commit on 2026-11-23; a
 the history before it are archived, and the maintainer keeps them as a git bundle.
 
 The app was called BackMyCodes, with the app id `com.backmycodes.app`, until November 2026. It is
-now Kemlock, `com.kemlock.app`, which the stores treat as a new app, and the Dart package is
-`kemlock`. The old name stays wherever a file or stored key carries it, so files from any version
+now Klavidor, `com.arsslensoft.klavidor` on Android, which the stores treat as a new app, and the
+Dart package is `klavidor`. The old name stays wherever a file or stored key carries it, so files from any version
 keep opening and the fixtures stay valid: `"app": "BackMyCodes"` in exports and sync files
 (`formatAppName`), the `backmycodes_` storage keys, `backmycodes-sync.json` and
 `backmycodes-space-<id>.json`, and the `BMCKIT1-` and `bmc-space:` prefixes. Don't rename those.
@@ -20,17 +20,17 @@ keep opening and the fixtures stay valid: `"app": "BackMyCodes"` in exports and 
 - `docs/`: plans that are part of the repo. `/plans/` holds local notes and stays out of git.
 
 The platform-free Dart (the crypto, the models, the vault store, the sync engines, OTP, the generator
-and site matching) is in [Kemlock-core](https://github.com/Arsslensoft/Kemlock-core), checked out
-next to this repository as `../kemlock-core` and pinned by commit in `mobile/pubspec.yaml` (both
+and site matching) is in [Klavidor-core](https://github.com/Arsslensoft/Klavidor-core), checked out
+next to this repository as `../klavidor-core` and pinned by commit in `mobile/pubspec.yaml` (both
 lockfiles). Each moved file under `mobile/lib` is now one line exporting
-`package:kemlock_core/<same path>`; change the code in Kemlock-core, then move the pin here. Its
+`package:klavidor_core/<same path>`; change the code in Klavidor-core, then move the pin here. Its
 platform halves (`*_io.dart`) and the seams the app fills (unlock keys, biometrics, the attachment
 store, the old Vaultwarden's client details for the move) are described there.
 
 The browser extension is no longer here. It moved, with its history, to
-[Kemlock-browser](https://github.com/Arsslensoft/Kemlock-browser), checked out next to this
-repository as `../kemlock-browser`. It still reads the app's `mobile/lib/ui/theme/tokens.dart`,
-`mobile/assets/i18n` and `mobile/assets/brand` from `../kemlock`, and it keeps its own copies of
+[Klavidor-browser](https://github.com/Arsslensoft/Klavidor-browser), checked out next to this
+repository as `../klavidor-browser`. It still reads the app's `mobile/lib/ui/theme/tokens.dart`,
+`mobile/assets/i18n` and `mobile/assets/brand` from `../klavidor`, and it keeps its own copies of
 `mobile/assets/fonts` and `mobile/test/fixtures/autofill/fields.json`. When those change here,
 update the extension's copies too.
 
@@ -56,7 +56,7 @@ chore, docs change or refactor gets its own commit; never lump unrelated work in
   tooling), `repo` (files at its root), `release` and `security`. A feature ported to the Flutter app keeps its area's scope and ends
   "in flutter", e.g. `feat(backup): show a vault health card in flutter`.
   `subscription` and `paywall` are historical: they mark the commits of the Premium feature, which was
-  removed in November 2026 when Kemlock became entirely free. Nothing new uses them.
+  removed in November 2026 when Klavidor became entirely free. Nothing new uses them.
 - A test goes in its own `test(scope)` commit, after the commit for the code it checks, unless it is
   the regression test of a fix, which goes in with the fix.
 - Lockfile and dependency changes go in with the feature that needs them, or in their own

@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/export_archive.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/export_archive.dart';
+import 'package:klavidor/vault/vault_export.dart';
 
 /// Opens the exports in test/fixtures/vault-items, which are never
 /// regenerated (see the README there): if one of these fails, files people

@@ -1,8 +1,8 @@
 // ML-DSA on mldsa-native (native/mldsa), through kmldsa.h. It is constant-time,
-// unlike the Dart code of kemlock_core, which signs on a phone whose library
+// unlike the Dart code of klavidor_core, which signs on a phone whose library
 // does not load: a processor it was not built for. main.dart names
 // [phoneMlDsa] as the factory, and every isolate that signs is handed it
-// (kemlock_core's ml_dsa_provider.dart). A phone on the Dart code is noted in
+// (klavidor_core's ml_dsa_provider.dart). A phone on the Dart code is noted in
 // its log and in About's technical details; a release that lacks the library
 // for a processor it ships to fails tool/release/check_mldsa.dart.
 //
@@ -15,8 +15,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 
 const _seedLength = 32;
 const _randomnessLength = 32;

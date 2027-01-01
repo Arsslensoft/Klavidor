@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/backup_nudge.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/backup/backup_nudge.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

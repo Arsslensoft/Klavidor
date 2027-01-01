@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/scrypt.dart';
-import 'package:kemlock/vault/key_unlock.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/scrypt.dart';
+import 'package:klavidor/vault/key_unlock.dart';
 
 /// One file of test/fixtures/vault/key-unlock.
 class KeyUnlockFixture {

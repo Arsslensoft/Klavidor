@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
 
 import '../../compat/before_vault_items/sync_merge.dart' as old;
 import '../../vault/contacts_fixture_inputs.dart';

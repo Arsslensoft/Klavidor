@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/no_push.dart';
+import 'package:klavidor_parts/src/no_push.dart';
 import 'package:unified_push/unified_push_tokens.dart';
 
 void main() {

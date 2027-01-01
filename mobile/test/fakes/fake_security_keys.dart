@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/cbor.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/cbor.dart';
 
 /// One frame the app sent to a key: an APDU, a HID report or a CCID packet.
 class FakeFrame {

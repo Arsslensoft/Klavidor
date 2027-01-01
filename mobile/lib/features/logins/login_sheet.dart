@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/now.dart';

@@ -2,12 +2,12 @@
 // and the card's cases in CoverageCard.test.tsx).
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/backup_service_card.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/backup_service.dart';
+import 'package:klavidor/features/backup/backup_service_card.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/backup_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

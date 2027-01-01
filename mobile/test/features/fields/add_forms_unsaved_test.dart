@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/add_account_sheet.dart';
-import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
-import 'package:kemlock/features/contacts/add_contact_sheet.dart';
-import 'package:kemlock/features/contacts/add_person_sheet.dart';
-import 'package:kemlock/features/keys/generate_key_sheet.dart';
-import 'package:kemlock/features/sends/new_send_sheet.dart';
+import 'package:klavidor/features/accounts/add_account_sheet.dart';
+import 'package:klavidor/features/backup/add_backup_service_sheet.dart';
+import 'package:klavidor/features/contacts/add_contact_sheet.dart';
+import 'package:klavidor/features/contacts/add_person_sheet.dart';
+import 'package:klavidor/features/keys/generate_key_sheet.dart';
+import 'package:klavidor/features/sends/new_send_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

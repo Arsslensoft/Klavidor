@@ -35,9 +35,9 @@ kotlin {
 }
 
 // Whether the exported activity exists at all (plan add-credential-exchange, tasks 8.5 to 8.7), read from the defines that switch
-// Dart's Android export on, so the two halves can't disagree: `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true`, or the
-// first switch, `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, which turns on both platforms and is kept for builds that
-// already pass it. iOS's own define, `KEMLOCK_CREDENTIAL_EXPORT_IOS`, has nothing to do here. Flutter's tool passes the defines
+// Dart's Android export on, so the two halves can't disagree: `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT_ANDROID=true`, or the
+// first switch, `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT=true`, which turns on both platforms and is kept for builds that
+// already pass it. iOS's own define, `KLAVIDOR_CREDENTIAL_EXPORT_IOS`, has nothing to do here. Flutter's tool passes the defines
 // to Gradle as the property `dart-defines`: KEY=VALUE pairs, each base64, joined by commas. As in Dart, the last definition of
 // a name wins and only the exact text `true` turns it on; no define, no export.
 val dartDefines: List<String> = (findProperty("dart-defines") as? String)
@@ -47,7 +47,7 @@ val dartDefines: List<String> = (findProperty("dart-defines") as? String)
 
 fun dartDefineOn(name: String): Boolean = dartDefines.lastOrNull { it.startsWith("$name=") } == "$name=true"
 
-val credentialExportOn: Boolean = dartDefineOn("KEMLOCK_CREDENTIAL_EXPORT_ANDROID") || dartDefineOn("KEMLOCK_CREDENTIAL_EXPORT")
+val credentialExportOn: Boolean = dartDefineOn("KLAVIDOR_CREDENTIAL_EXPORT_ANDROID") || dartDefineOn("KLAVIDOR_CREDENTIAL_EXPORT")
 
 android {
     namespace = "com.arsslensoft.klavidor.credential_transfer"

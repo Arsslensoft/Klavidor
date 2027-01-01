@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/call_verify_host.dart';
-import 'package:kemlock/features/export/qr_items.dart';
-import 'package:kemlock/features/export/space_export.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/call_verify.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/app/call_verify_host.dart';
+import 'package:klavidor/features/export/qr_items.dart';
+import 'package:klavidor/features/export/space_export.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/call_verify.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 
 import '../helpers/app_harness.dart';
 

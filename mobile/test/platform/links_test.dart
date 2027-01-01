@@ -3,8 +3,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/links.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/platform/links.dart';
+import 'package:klavidor/platform/network.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
@@ -128,7 +128,7 @@ void main() {
     testWidgets('opens nothing but a web page, and asks nothing, ${offline ? 'with' : 'without'} offline mode', (tester) async {
       for (final link in [
         'intent://scan/#Intent;scheme=zxing;package=com.example;end',
-        'file:///data/data/com.kemlock.app/shared_prefs/vault.xml',
+        'file:///data/data/com.klavidor.app/shared_prefs/vault.xml',
         'tel:+15555550100',
         'javascript:alert(1)',
         'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP',

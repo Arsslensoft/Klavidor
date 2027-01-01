@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/passkeys/passkey_sheet.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor/features/passkeys/passkey_sheet.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';

@@ -247,7 +247,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
     if (made != null) return SendLinkSheet(link: made.link, hasPassword: made.send.hasPassword);
     final p = context.palette;
     final offline = ref.watch(offlineProvider);
-    final away = ref.watch(kemlockAwayProvider);
+    final away = ref.watch(klavidorAwayProvider);
     final service = ref.watch(sendsServiceProvider);
     final blocked = offline || away != null || service == null;
     final hasPassword = _password.text.isNotEmpty;

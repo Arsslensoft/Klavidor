@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/links/linked_items_section.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/vault_entry.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/vault/item_links.dart';
+import 'package:klavidor/features/links/linked_items_section.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/vault_entry.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/vault/item_links.dart';
 
 // Which actions a linked item's menu offers: Fix and Unlink write only the ends they change, so only those ends must be the
 // person's to change

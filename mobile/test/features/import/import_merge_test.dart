@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/public_suffixes.dart';
-import 'package:kemlock/features/duplicates/duplicate_sites.dart';
-import 'package:kemlock/features/import/import_merge.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock_core/models/trash.dart';
+import 'package:klavidor/core/public_suffixes.dart';
+import 'package:klavidor/features/duplicates/duplicate_sites.dart';
+import 'package:klavidor/features/import/import_merge.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor_core/models/trash.dart';
 
 import '../keys/pgp_kit.dart';
 

@@ -1,6 +1,6 @@
 // A copy meant to be pasted elsewhere stays long enough to get there.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
+import 'package:klavidor/platform/secret_clipboard.dart';
 
 import '../fakes/fake_clipboard.dart';
 

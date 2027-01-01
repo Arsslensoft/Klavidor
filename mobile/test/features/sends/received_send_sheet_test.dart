@@ -10,19 +10,19 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/argon2id.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/send.dart';
-import 'package:kemlock/features/sends/open_send_sheet.dart';
-import 'package:kemlock/features/sends/received_send_sheet.dart';
-import 'package:kemlock/features/sends/send_link.dart';
-import 'package:kemlock/features/sends/sends_providers.dart';
-import 'package:kemlock/features/sends/sends_recipient.dart';
-import 'package:kemlock/features/share/share_sheet.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
-import 'package:kemlock/features/sync/sync_store.dart' show certificatePinsProvider;
-import 'package:kemlock/platform/shared_items.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/account/argon2id.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/send.dart';
+import 'package:klavidor/features/sends/open_send_sheet.dart';
+import 'package:klavidor/features/sends/received_send_sheet.dart';
+import 'package:klavidor/features/sends/send_link.dart';
+import 'package:klavidor/features/sends/sends_providers.dart';
+import 'package:klavidor/features/sends/sends_recipient.dart';
+import 'package:klavidor/features/share/share_sheet.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart' show klavidorCertificateProbeProvider;
+import 'package:klavidor/features/sync/sync_store.dart' show certificatePinsProvider;
+import 'package:klavidor/platform/shared_items.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show pumpUntil, tapOn;
@@ -139,7 +139,7 @@ class _SendsApp extends ShareApp {
   List<Override> get overrides => [
     ...super.overrides,
     sendsRecipientProvider.overrideWithValue(SendsRecipient(clientFor: (pin) => hosted.client, proofRunner: _quickProof)),
-    kemlockCertificateProbeProvider.overrideWithValue((server) async => hosted.untrusted ? 'AB12' : null),
+    klavidorCertificateProbeProvider.overrideWithValue((server) async => hosted.untrusted ? 'AB12' : null),
     sendPinnedClientProvider.overrideWithValue(hosted.pinned),
   ];
 }

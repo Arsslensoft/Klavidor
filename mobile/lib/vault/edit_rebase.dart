@@ -6,9 +6,9 @@ library;
 import 'dart:math' show min;
 
 import 'package:collection/collection.dart' show mergeSort;
-import 'package:kemlock_core/models/item_history.dart' show contentOf, versionsOf, withVersions;
-import 'package:kemlock_core/models/json.dart' show unset;
-import 'package:kemlock_core/models/report_settings.dart';
+import 'package:klavidor_core/models/item_history.dart' show contentOf, versionsOf, withVersions;
+import 'package:klavidor_core/models/json.dart' show unset;
+import 'package:klavidor_core/models/report_settings.dart';
 
 import '../features/duplicates/duplicate_merge.dart' show mergeItemOf, mergeKindOf;
 import '../features/sync/sync_merge.dart' show canonical;

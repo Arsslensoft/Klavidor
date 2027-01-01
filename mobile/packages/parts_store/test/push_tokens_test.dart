@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/push_tokens.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/src/push_tokens.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
-const _channel = MethodChannel('com.kemlock.app/push');
+const _channel = MethodChannel('com.klavidor.app/push');
 
 /// The native side calls Dart with a nudge, as APNs' handler does.
 Future<void> _nudge(Object? arguments) async {
   final message = const StandardMethodCodec().encodeMethodCall(MethodCall('nudge', arguments));
-  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage('com.kemlock.app/push', message, (_) {});
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage('com.klavidor.app/push', message, (_) {});
 }
 
 void _answer(Future<Object?> Function(MethodCall call) handler) =>

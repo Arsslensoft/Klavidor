@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/public_suffixes.dart';
 import '../../../vault/vault_controller.dart';
-import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
-import '../kemlock/km_api.dart';
-import '../kemlock/km_passkey.dart';
-import '../kemlock/km_webauthn_create.dart';
+import '../klavidor/km_account_changes.dart' show KmAccountError, KmAccountIssue;
+import '../klavidor/km_api.dart';
+import '../klavidor/km_passkey.dart';
+import '../klavidor/km_webauthn_create.dart';
 
 /// A passkey the page made, by where it is for and its credential id.
 typedef MadePasskey = ({String rpId, String credentialId});

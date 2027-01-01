@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/reminders.dart';
+import 'package:klavidor/platform/reminders.dart';
 
 /// One notification the app scheduled.
 typedef ScheduledReminder = ({int id, DateTime when, String title, String body});

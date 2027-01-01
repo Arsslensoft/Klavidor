@@ -11,7 +11,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import com.arsslensoft.klavidor.R
-import com.arsslensoft.klavidor.engine.KemlockEngine
+import com.arsslensoft.klavidor.engine.KlavidorEngine
 import org.openintents.openpgp.IOpenPgpService2
 import org.openintents.openpgp.util.OpenPgpApi
 import java.io.IOException
@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Klavidor as an OpenPGP app for Android mail apps (openspec: add-pgp-mail-provider): the bound
  * service of OpenKeychain's interface, `IOpenPgpService2`, found by its action. It does no
- * cryptography and decides nothing: each `execute` goes to Dart over `com.kemlock.app/mail`, on
+ * cryptography and decides nothing: each `execute` goes to Dart over `com.klavidor.app/mail`, on
  * the main thread while the binder thread waits, and Dart answers with the open vault's keys or
  * says the person is needed. The service then keeps the request in memory under a random id and
  * hands the mail app an immutable, one-shot PendingIntent to [MailRequestActivity], which only the
@@ -48,7 +48,7 @@ class KemlockPgpService : Service() {
     override fun onCreate() {
         super.onCreate()
         // Dart starts as the first mail app binds, so the first request finds it running
-        KemlockEngine.obtain(this)
+        KlavidorEngine.obtain(this)
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -150,7 +150,7 @@ class KemlockPgpService : Service() {
             "extras" to allowlisted,
             "caller" to caller.toMap(),
         )
-        val channel = onMain { KemlockEngine.channels(this).mail }
+        val channel = onMain { KlavidorEngine.channels(this).mail }
         if (!channel.ready.await(DART_START_SECONDS, TimeUnit.SECONDS)) return PgpIntents.error(getString(R.string.pgp_error_not_ready))
         var acquiredBytes = 0L
         var busy = false
@@ -202,7 +202,7 @@ class KemlockPgpService : Service() {
     /** The PendingIntent of [id]'s request screen: immutable and one-shot, apart from every other by its data. */
     private fun requestScreen(id: String): PendingIntent {
         val intent = Intent(this, MailRequestActivity::class.java)
-            .setData(Uri.parse("kemlock-mail://request/$id"))
+            .setData(Uri.parse("klavidor-mail://request/$id"))
             .putExtra(PgpRequest.EXTRA_REQUEST, id)
         return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
     }

@@ -5,7 +5,7 @@
 //
 //   dart run tool/pgp/write_samples.dart <new directory>
 //
-// test/fixtures/pgp/kemlock holds one run's output, made on 2026-11-16,
+// test/fixtures/pgp/klavidor holds one run's output, made on 2026-11-16,
 // and `test/crypto/pgp/encrypt_test.dart` checks the writers still give
 // those bytes. Like the other fixtures, they are never regenerated: a
 // change in what Klavidor writes must show as a failing test.
@@ -26,7 +26,7 @@ Future<void> main(List<String> args) async {
   }
   out.createSync(recursive: true);
   final manifest = StringBuffer();
-  for (final sample in await kemlockSamples()) {
+  for (final sample in await klavidorSamples()) {
     File('${out.path}/${sample.file}').writeAsBytesSync(await sample.make());
     final signers = sample.signers.isEmpty ? '-' : sample.signers.join(',');
     manifest.writeln('${sample.file} ${sample.kind.name} ${sample.plain} $signers');

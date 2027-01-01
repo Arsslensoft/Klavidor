@@ -19,7 +19,7 @@ class SafeCodeOtpTest {
 
     @Test
     fun matchesDartGoldenWordVectors() {
-        // Pinned cross-platform vectors matching kemlock-core safe_code_otp_test.dart
+        // Pinned cross-platform vectors matching klavidor-core safe_code_otp_test.dart
         assertEquals(Pair(2997, 5786), SafeCodeOtp.wordIndices(rfcKey, 1L, 7776))
         assertEquals(Pair(4413, 6530), SafeCodeOtp.wordIndices(rfcKey, 5666667L, 7776))
     }

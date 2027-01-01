@@ -2,10 +2,10 @@
 /// sheet writes it; whatever else touches those keys reads it first.
 library;
 
-import '../kemlock/km_account.dart' show KmAccount;
-import '../kemlock/km_host.dart' show KmVaultValues;
-import '../kemlock/km_session.dart' show keyKemlockAccount;
-import '../kemlock/km_trust.dart' show KmKeyWrapper;
+import '../klavidor/km_account.dart' show KmAccount;
+import '../klavidor/km_host.dart' show KmVaultValues;
+import '../klavidor/km_session.dart' show keyKlavidorAccount;
+import '../klavidor/km_trust.dart' show KmKeyWrapper;
 
 /// The trusted phone's wrapping keys as a replacement left them, sealed in the vault: which one it made (`made`), which
 /// were here before (`spare`), and the key version the new copy is of. It says which the server's copy needs once the
@@ -35,7 +35,7 @@ Future<bool> settleRotationTrustKeys(
     if (made is String) unused = [made];
   } else {
     if (await pending() != null) return false;
-    final stored = await values.load(keyKemlockAccount);
+    final stored = await values.load(keyKlavidorAccount);
     if (made is String && stored is Map<String, Object?> && stored['accountId'] == record['accountId']) {
       final account = KmAccount.fromJson(stored);
       final installed = account.keyVersion >= (record['keyVersion']! as int);

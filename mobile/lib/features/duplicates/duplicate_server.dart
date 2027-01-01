@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/duplicates/duplicate_server.dart';
+export 'package:klavidor_core/features/duplicates/duplicate_server.dart';

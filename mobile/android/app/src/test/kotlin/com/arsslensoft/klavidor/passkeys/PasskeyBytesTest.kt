@@ -28,7 +28,7 @@ class PasskeyBytesTest {
     private fun bytes(o: JSONObject, key: String) = B64.decode(o.getString(key))
 
     @Test
-    fun theAaguidIsKemlocks() {
+    fun theAaguidIsKlavidors() {
         assertEquals(fixture.getString("aaguid"), PasskeyBytes.AAGUID)
         assertEquals(16, PasskeyBytes.aaguid.size)
         assertEquals(0xf8.toByte(), PasskeyBytes.aaguid[0])

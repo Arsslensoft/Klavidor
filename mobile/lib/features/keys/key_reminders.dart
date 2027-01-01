@@ -16,9 +16,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_expiry.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:klavidor_core/features/reports/report_expiry.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/models/health_ignore.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';

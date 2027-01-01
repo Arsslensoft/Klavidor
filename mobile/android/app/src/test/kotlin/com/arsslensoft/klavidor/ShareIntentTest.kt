@@ -226,7 +226,7 @@ class ShareIntentTest {
     }
 
     @Test
-    fun aShareOrALinkFromAnotherAppOpensInKemlocksOwnTask() {
+    fun aShareOrALinkFromAnotherAppOpensInKlavidorsOwnTask() {
         // Read from the sources: the unit tests run in the module's folder
         val manifest = File("src/main/AndroidManifest.xml").readText()
         val main = Regex("""<activity\s+android:name="\.MainActivity"[^>]*>""").find(manifest)!!.value

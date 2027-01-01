@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/crypto/keys/der.dart';
-import 'package:kemlock/crypto/keys/pkcs8.dart';
-import 'package:kemlock/security_key/apdu.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/crypto/keys/der.dart';
+import 'package:klavidor/crypto/keys/pkcs8.dart';
+import 'package:klavidor/security_key/apdu.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
 import 'package:pointycastle/export.dart' as pc;
 
 import 'fake_security_keys.dart';

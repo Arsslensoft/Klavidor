@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:unified_push/unified_push.dart';
 
-const _channel = MethodChannel('com.kemlock.app/unified_push');
+const _channel = MethodChannel('com.klavidor.app/unified_push');
 
 void _answer(Future<Object?> Function(MethodCall call) handler) =>
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, handler);
@@ -12,7 +12,7 @@ void _answer(Future<Object?> Function(MethodCall call) handler) =>
 Future<void> _heard(String method, [Object? arguments]) async {
   final message = const StandardMethodCodec().encodeMethodCall(MethodCall(method, arguments));
   await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-    'com.kemlock.app/unified_push',
+    'com.klavidor.app/unified_push',
     message,
     (_) {},
   );

@@ -15,7 +15,7 @@ import '../accounts/websites_editor.dart';
 import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
-import '../sync/kemlock/km_kinds.dart' show KmKind;
+import '../sync/klavidor/km_kinds.dart' show KmKind;
 import 'backup_codes.dart';
 import 'code_import_button.dart';
 import 'code_readers.dart';

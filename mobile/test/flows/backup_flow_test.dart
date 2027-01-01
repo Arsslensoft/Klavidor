@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/export_key.dart';
+import 'package:klavidor/features/export/export_key.dart';
 
 import '../fakes/fake_files.dart';
 import '../helpers/app_harness.dart';

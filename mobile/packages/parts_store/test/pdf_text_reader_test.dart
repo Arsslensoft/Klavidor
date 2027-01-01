@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/code_readers.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/src/code_readers.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart' show pdfrxInitialize;

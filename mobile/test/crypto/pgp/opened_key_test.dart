@@ -3,9 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/pgp.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/pgp.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
 
 /// A test key of test/fixtures/keys/gnupg, binary.
 Uint8List _key(String name) => File('test/fixtures/keys/gnupg/$name.gpg').readAsBytesSync();
@@ -84,8 +84,8 @@ void main() {
 
   // Joined with add-post-quantum-pgp: a mail app may use a post-quantum key
   for (final path in [
-    'kemlock/pgp-pq-standard.secret.asc',
-    'kemlock/pgp-pq-gnupg.secret.asc',
+    'klavidor/pgp-pq-standard.secret.asc',
+    'klavidor/pgp-pq-gnupg.secret.asc',
     'gnupg/pqc/ky768-cv25519-protected.secret.asc',
   ]) {
     test('$path opens, and decrypts in a job with no passphrase', () async {

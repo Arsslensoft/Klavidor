@@ -5,7 +5,7 @@ import android.view.WindowManager
 import com.arsslensoft.klavidor.ObscuredTouches
 import com.arsslensoft.klavidor.autofill.AutofillChannel
 import com.arsslensoft.klavidor.callverify.CallVerifyChannel
-import com.arsslensoft.klavidor.engine.KemlockEngine
+import com.arsslensoft.klavidor.engine.KlavidorEngine
 import com.arsslensoft.klavidor.engine.SharedEngineActivity
 import com.arsslensoft.klavidor.securitykey.SecurityKeyChannel
 import com.arsslensoft.klavidor.unlock.UnlockKeyChannel
@@ -31,13 +31,13 @@ class ExportRequestActivity : FlutterFragmentActivity() {
     private val shared = SharedEngineActivity(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        KemlockEngine.obtain(this)
+        KlavidorEngine.obtain(this)
         super.onCreate(savedInstanceState)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         ObscuredTouches.refuse(this)
     }
 
-    override fun getCachedEngineId(): String = KemlockEngine.ID
+    override fun getCachedEngineId(): String = KlavidorEngine.ID
 
     // Never read from the intent's extras, as Flutter does: the engine is the process's (MainActivity)
     override fun shouldDestroyEngineWithHost(): Boolean = false

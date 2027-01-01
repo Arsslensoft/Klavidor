@@ -35,8 +35,8 @@ keyPassword=…
 
 Without it, a release build is unsigned. To try a release build on a phone
 without the real key, sign it with the debug key by passing
-`-Pkemlock.signReleaseWithDebugKey=true` to Gradle, or by putting
-`kemlock.signReleaseWithDebugKey=true` in `~/.gradle/gradle.properties`. Never
+`-Pklavidor.signReleaseWithDebugKey=true` to Gradle, or by putting
+`klavidor.signReleaseWithDebugKey=true` in `~/.gradle/gradle.properties`. Never
 hand out a build signed that way: the debug key sits in
 `~/.android/debug.keystore` under the well-known password `android`, and a
 phone accepts any update signed with the same key as the installed app.

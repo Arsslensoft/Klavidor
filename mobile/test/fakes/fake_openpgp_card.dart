@@ -5,13 +5,13 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart' as c;
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/crypto/keys/der.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/rsa.dart' show rsaPrivate;
-import 'package:kemlock/crypto/keys/openpgp/secret_key.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/crypto/keys/der.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/rsa.dart' show rsaPrivate;
+import 'package:klavidor/crypto/keys/openpgp/secret_key.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
 import 'package:pointycastle/export.dart' as pc;
 
 import 'fake_security_keys.dart';

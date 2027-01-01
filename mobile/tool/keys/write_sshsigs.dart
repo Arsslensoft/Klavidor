@@ -8,9 +8,9 @@
 
 import 'dart:io';
 
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/pkcs8.dart';
-import 'package:kemlock/crypto/keys/sshsig.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/pkcs8.dart';
+import 'package:klavidor/crypto/keys/sshsig.dart';
 
 const keys = ['ed25519', 'ecdsa256', 'ecdsa384', 'rsa3072'];
 

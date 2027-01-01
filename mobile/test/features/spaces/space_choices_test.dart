@@ -2,16 +2,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/cards/card_sheet.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_choices.dart';
-import 'package:kemlock/features/spaces/space_scope.dart' show serverSpaceUuid, spaceCollectionsOf;
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/cards/card_sheet.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_choices.dart';
+import 'package:klavidor/features/spaces/space_scope.dart' show serverSpaceUuid, spaceCollectionsOf;
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

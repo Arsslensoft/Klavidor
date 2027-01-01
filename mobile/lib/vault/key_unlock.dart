@@ -1,1 +1,1 @@
-export 'package:kemlock_core/vault/key_unlock.dart';
+export 'package:klavidor_core/vault/key_unlock.dart';

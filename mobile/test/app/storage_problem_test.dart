@@ -2,8 +2,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/storage_problem.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/app/storage_problem.dart';
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {

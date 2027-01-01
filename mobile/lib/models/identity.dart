@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/identity.dart';
+export 'package:klavidor_core/models/identity.dart';

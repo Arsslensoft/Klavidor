@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/spaces/server_space_sheet.dart';
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_chain_client.dart';
-import 'package:kemlock/features/spaces/space_pending.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/spaces/space_verify.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/features/spaces/server_space_sheet.dart';
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_chain_client.dart';
+import 'package:klavidor/features/spaces/space_pending.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_verify.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart';
-import 'package:kemlock/features/sync/space_picker.dart';
-import 'package:kemlock/features/sync/spaces_sheet.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart';
+import 'package:klavidor/features/sync/space_picker.dart';
+import 'package:klavidor/features/sync/spaces_sheet.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_scanner.dart';
@@ -93,7 +93,7 @@ void main() {
         showSyncSheet,
         brightness: brightness,
         // Without opening a socket to the server that can't be reached
-        overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => null)],
+        overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => null)],
       );
       await kit.save(
         SyncSettings(

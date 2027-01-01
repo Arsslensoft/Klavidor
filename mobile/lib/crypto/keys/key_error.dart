@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/key_error.dart';
+export 'package:klavidor_core/crypto/keys/key_error.dart';

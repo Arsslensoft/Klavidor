@@ -4,30 +4,30 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/sync/attachment_sync.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_scheduler.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/sync/attachment_sync.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_scheduler.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../vault/fast_kdf.dart';
 import 'fake_webdav.dart';
 
 /// Alice's own folder; Bob has none, only the space.
-const _personal = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
+const _personal = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
 const _shared = DavAccount(url: 'https://dav.example.com/files/me/Shared/', username: 'me', password: 'app-pw');
-const _personalFolder = '/files/me/Kemlock/';
+const _personalFolder = '/files/me/Klavidor/';
 const _sharedFolder = '/files/me/Shared/';
 const _spaceId = 'fam';
 final _spaceKey = b64(Uint8List.fromList(List.filled(32, 7)));

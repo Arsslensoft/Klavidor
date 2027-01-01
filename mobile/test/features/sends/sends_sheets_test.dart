@@ -7,28 +7,28 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/send.dart';
-import 'package:kemlock/features/sends/new_send_sheet.dart';
-import 'package:kemlock/features/sends/send_edit_sheet.dart';
-import 'package:kemlock/features/sends/sends_page.dart';
-import 'package:kemlock/features/sends/sends_providers.dart';
-import 'package:kemlock/features/sends/sends_service.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_failover.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/platform/files.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/send.dart';
+import 'package:klavidor/features/sends/new_send_sheet.dart';
+import 'package:klavidor/features/sends/send_edit_sheet.dart';
+import 'package:klavidor/features/sends/sends_page.dart';
+import 'package:klavidor/features/sends/sends_providers.dart';
+import 'package:klavidor/features/sends/sends_service.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_failover.dart';
+import 'package:klavidor/features/sync/klavidor/km_host.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor/km_sends_api.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/platform/files.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/test_app.dart';
 import '../share/share_kit.dart';
-import '../sync/kemlock/km_sync_kit.dart' show kmTarget;
+import '../sync/klavidor/km_sync_kit.dart' show kmTarget;
 
 class _NoValues implements KmVaultValues {
   @override
@@ -535,10 +535,10 @@ void main() {
 
       service.listError = null;
       app.app.container
-          .read(kemlockAwayProvider.notifier)
+          .read(klavidorAwayProvider.notifier)
           .set(
             KmAway(
-              using: const KemlockServer(url: 'https://replica.example.com', role: KemlockServer.replica),
+              using: const KlavidorServer(url: 'https://replica.example.com', role: KlavidorServer.replica),
               since: DateTime(2030, 6, 1, 9, 12),
             ),
           );

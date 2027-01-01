@@ -1,7 +1,7 @@
 // Email breach monitoring: nothing is asked until the person taps Check; the proof of the address when the server wants it;
 // the breaches shown in the account area and in the Security hub's breach area.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/account/account_email_breach.dart';
+import 'package:klavidor/features/sync/account/account_email_breach.dart';
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
@@ -29,20 +29,20 @@ void main() {
       ..on('POST /reports/breached-account', {
         'breaches': [_breach('Old', '2019-01-01'), _breach('New', '2024-06-01')],
       });
-    await openAccountWidget(tester, routes, () => const KemlockEmailBreachSheet(email: accountEmail));
+    await openAccountWidget(tester, routes, () => const KlavidorEmailBreachSheet(email: accountEmail));
     expect(routes.calls, isEmpty);
 
     await tester.tap(find.byKey(const ValueKey('breach-check')));
     await tester.pumpAndSettle();
 
     expect(routes.bodies['POST /reports/breached-account'], {'email': accountEmail});
-    expect(find.text(t('kemlock.acct.breach.some', {'count': 2})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.breach.some', {'count': 2})), findsOneWidget);
     expect(tester.getTopLeft(find.text('New leak')).dy, lessThan(tester.getTopLeft(find.text('Old leak')).dy));
   });
 
   testWidgets('an email in no breach says so', (tester) async {
     final routes = _routes()..on('POST /reports/breached-account', {'breaches': <Object?>[]});
-    await openAccountWidget(tester, routes, () => const KemlockEmailBreachSheet(email: accountEmail));
+    await openAccountWidget(tester, routes, () => const KlavidorEmailBreachSheet(email: accountEmail));
 
     await tester.tap(find.byKey(const ValueKey('breach-check')));
     await tester.pumpAndSettle();
@@ -52,12 +52,12 @@ void main() {
 
   testWidgets('a server whose operator left the lookup off says so, and offers nothing', (tester) async {
     final routes = _routes(enabled: false);
-    await openAccountWidget(tester, routes, () => const KemlockEmailBreachSheet(email: accountEmail));
+    await openAccountWidget(tester, routes, () => const KlavidorEmailBreachSheet(email: accountEmail));
 
     await tester.tap(find.byKey(const ValueKey('breach-check')));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.acct.breach.off')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.breach.off')), findsOneWidget);
     expect(find.byKey(const ValueKey('breach-check')), findsNothing);
     expect(routes.count('POST /reports/breached-account'), 0);
   });
@@ -69,7 +69,7 @@ void main() {
       ..on('POST /reports/breached-account', {
         'breaches': [_breach('New', '2024-06-01')],
       });
-    await openAccountWidget(tester, routes, () => const KemlockEmailBreachSheet(email: accountEmail));
+    await openAccountWidget(tester, routes, () => const KlavidorEmailBreachSheet(email: accountEmail));
 
     await tester.tap(find.byKey(const ValueKey('breach-check')));
     await tester.pumpAndSettle();
@@ -95,7 +95,7 @@ void main() {
     await openAccountWidget(tester, _routes(), () => const EmailBreachSection());
 
     expect(find.byKey(const ValueKey('email-breach')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.breach.section')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.breach.body', {'email': accountEmail})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.breach.section')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.breach.body', {'email': accountEmail})), findsOneWidget);
   });
 }

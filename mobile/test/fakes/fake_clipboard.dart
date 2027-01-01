@@ -1,15 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
+import 'package:klavidor/platform/secret_clipboard.dart';
 
-/// Answers the sensitive copy's channel, `com.kemlock.app/clipboard`, as a
+/// Answers the sensitive copy's channel, `com.klavidor.app/clipboard`, as a
 /// phone with Klavidor's native side does, until the test ends: each copy
 /// goes to [write], and a clear of the last copy writes an empty string.
 /// Tests that watch Flutter's own clipboard channel call it too, so the
 /// codes the app copies reach what they watch.
 void answerSensitiveCopies(void Function(String text) write) {
-  const channel = MethodChannel('com.kemlock.app/clipboard');
+  const channel = MethodChannel('com.klavidor.app/clipboard');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   var copies = 0;
   messenger.setMockMethodCallHandler(channel, (call) async {

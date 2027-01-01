@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/export/qr_export_sheet.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/export/qr_export_sheet.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

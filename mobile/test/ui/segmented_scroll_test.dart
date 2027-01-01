@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';

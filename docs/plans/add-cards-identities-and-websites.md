@@ -1,18 +1,18 @@
 # Cards, identities and logins with several websites
 
-Kemlock gains two vault kinds, cards and identities, so the importers and
-Credential Exchange of Kemlock Server have somewhere to put them. Logins
+Klavidor gains two vault kinds, cards and identities, so the importers and
+Credential Exchange of Klavidor Server have somewhere to put them. Logins
 and codes also gain match rules for each website. Nothing
 released changes shape: an item, file or vault that doesn't use these
 features stays byte for byte what this version writes today.
 
 ## Why
 
-Kemlock Server's importers and Credential Exchange bring cards,
+Klavidor Server's importers and Credential Exchange bring cards,
 addresses and identity documents out of every mainstream password
-manager. Kemlock has nowhere to put them, so they would be dropped or
+manager. Klavidor has nowhere to put them, so they would be dropped or
 pushed into notes. The owner decided on 2026-11-21 that card and identity
-kinds join Kemlock before the first importer ships (design doc
+kinds join Klavidor before the first importer ships (design doc
 https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y, Decisions, "Cards and
 identities").
 
@@ -50,7 +50,7 @@ https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo.
 - **Websites with match rules.** Logins and OTP accounts gain an optional
   `uris` list beside `websites`. Each entry is an address and an optional
   rule: Default (today's behaviour), Base domain, Host, Starts with,
-  Exact, Regular expression or Never. These are Kemlock's six match rules
+  Exact, Regular expression or Never. These are Klavidor's six match rules
   (Base domain, Host, Starts with, Exact, Regular expression, Never;
   numbered 0, 1, 2, 3, 4, 5 as in the vault format), held by core
   `website_rule.dart`. `websites` keeps holding the hosts, so
@@ -72,8 +72,8 @@ Out of scope:
 
 - AutoFill of cards and identities on Android, iOS or the extension.
 - Importers and Credential Exchange (`add-credential-exchange.md`),
-  duplicate tags (`add-duplicate-cleaner.md`), and Kemlock Server sync
-  (`add-kemlock-server-sync.md`). This plan gives them the kinds and fields
+  duplicate tags (`add-duplicate-cleaner.md`), and Klavidor Server sync
+  (`add-klavidor-server-sync.md`). This plan gives them the kinds and fields
   to map to.
 - Custom fields on items, equivalent domains, a global default
   rule setting, and Android app matching by Digital Asset Links.
@@ -134,12 +134,12 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
 - **The browser extension** matches in Dart, in the core (the
   `add-browser-extension` plan, decision 8; its task 7.6 isn't built
   yet). Its tasks 2.3 to 2.5 will move `lib/models`, `lib/core` and the
-  sync merge into `packages/kemlock_core`.
+  sync merge into `packages/klavidor_core`.
 - The mockups are the web vault's, at 1,440 points wide. The phone sheets
   take their content and rules, laid out as the app's existing sheets.
 
-**Core package check (task 0.1), made at 7ee88deb.** `packages/kemlock_core`
-doesn't exist yet: `mobile/packages` holds only `kemlock_ports`,
+**Core package check (task 0.1), made at 7ee88deb.** `packages/klavidor_core`
+doesn't exist yet: `mobile/packages` holds only `klavidor_ports`,
 `parts_free` and `parts_store`, and `lib/models`, `lib/core` and the sync
 merge are where they were. The new files therefore go in the app, at
 `lib/models/payment_card.dart`, `lib/models/identity.dart`,
@@ -312,7 +312,7 @@ O(pattern × address).
 - Cases go in `mobile/test/fixtures/websites/rules.json`: rule, saved URI,
   address and expected answer. The app
   and the extension, both in this repo, are held to it. It is offered to
-  the kemlock-server session for the web vault; if the server publishes
+  the klavidor-server session for the web vault; if the server publishes
   website-rule vectors of its own, the app reads those as well, and where
   the two disagree the server session and the owner settle it.
 
@@ -340,7 +340,7 @@ O(pattern × address).
 ### 9. Sequencing with the core package
 
 The `add-browser-extension` plan's tasks 2.3 to 2.5 move `lib/models`,
-`lib/core`'s matching and the sync merge into `packages/kemlock_core`
+`lib/core`'s matching and the sync merge into `packages/klavidor_core`
 with `git mv`. Each old path keeps a one-line `export`. This plan keeps
 every new model and `website_rules.dart` free of Flutter imports. If it
 lands first, task 2.3 there moves the new files with the rest. If the
@@ -629,7 +629,7 @@ check the owner makes on a device.
 
 ### 0. Before starting
 
-- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/kemlock_core`. Record which paths the new files take under Design decision 9 of this plan. Verify that the note names the commit the check was made at.
+- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/klavidor_core`. Record which paths the new files take under Design decision 9 of this plan. Verify that the note names the commit the check was made at.
 - [x] 0.2 Get the owner's answers to the three Decisions for the owner. Update this plan to the answers before group 1. Verify that the plan records the answers and the date.
 
 ### 1. Card and identity models
@@ -670,7 +670,7 @@ check the owner makes on a device.
 - [x] 6.2 Implement the pattern engine in `lib/core/website_rules.dart` per decision 7: the parser, refusals with reasons, length and state bounds, and Pike VM matching ignoring case. Verify with every regex case of `rules.json`, a test that each refused construct gives its reason, and a step-count test: the engine counts the state steps a match takes, and `(a+)+$` against 2,000 letters and a "!" stays under the bound of NFA states × (address length + 1), with no wall-clock timing.
 - [x] 6.3 Implement `fillsOn` and `phoneDomains`, and make `loginDomains` and `autofillDomains` call `phoneDomains`. Verify with every case of `rules.json`, every existing `autofill_copy_test.dart` and `login_sites_test.dart` expectation unchanged, and the copy still at version 1.
 - [x] 6.4 Skip Never websites in `offeredAccount`, on both sides. Verify with a test of the "A Never website doesn't link a code" scenario.
-- [ ] 6.5 Hold the extension to the same cases when its matching lands (the `add-browser-extension` plan's task 7.6): add `rules.json` to its Dart core tests run with `dart test -p chrome -c dart2wasm`. Verify in the single build-and-test pass after merging that the run passes, or leave this task open with a pointer in that plan's tasks. Not started: the extension has no Dart core yet and the `add-browser-extension` plan is not in this tree, so there is nothing to hold to the cases. `mobile/test/fixtures/websites/rules.json` carries the `registrable` table and the phone domains it needs, and `lib/core/website_rules.dart` has no Flutter import, so its move into `packages/kemlock_core` is a `git mv`.
+- [ ] 6.5 Hold the extension to the same cases when its matching lands (the `add-browser-extension` plan's task 7.6): add `rules.json` to its Dart core tests run with `dart test -p chrome -c dart2wasm`. Verify in the single build-and-test pass after merging that the run passes, or leave this task open with a pointer in that plan's tasks. Not started: the extension has no Dart core yet and the `add-browser-extension` plan is not in this tree, so there is nothing to hold to the cases. `mobile/test/fixtures/websites/rules.json` carries the `registrable` table and the phone domains it needs, and `lib/core/website_rules.dart` has no Flutter import, so its move into `packages/klavidor_core` is a `git mv`.
 
 ### 7. The website editor
 
@@ -695,9 +695,9 @@ check the owner makes on a device.
   `uris` by taking the union, with the narrower rule kept for an address
   with two rules.
 - `docs/plans/move-off-vaultwarden-sync.md` moves a vault off Vaultwarden into
-  native Kemlock items, and moves cards and identities already on the phone
+  native Klavidor items, and moves cards and identities already on the phone
   into `kem1` items. It doesn't read cards or identities from Vaultwarden.
-- `docs/plans/add-kemlock-server-sync.md` carries both kinds and `uris`
+- `docs/plans/add-klavidor-server-sync.md` carries both kinds and `uris`
   inside the encrypted `kem1` item, under the kinds `card` and `identity`
   that the server's `crypto.md` already names. The server sees neither.
 - `docs/plans/add-server-spaces.md` puts cards and identities in spaces
@@ -705,6 +705,6 @@ check the owner makes on a device.
 - `docs/plans/add-account-crypto.md`: no dependency. Nothing here needs
   the account keys.
 - Outside this set: the `add-browser-extension` plan's move into
-  `packages/kemlock_core` (decision 9) and its matching task 7.6 (task
+  `packages/klavidor_core` (decision 9) and its matching task 7.6 (task
   6.5 here). The `add-passwords` plan (git history before 5ba88b42) is
   the base for logins and account websites.

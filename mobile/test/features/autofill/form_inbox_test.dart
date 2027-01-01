@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/autofill/form_inbox.dart';
-import 'package:kemlock/features/logins/login_inbox.dart';
-import 'package:kemlock/features/passkeys/passkey_inbox.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/features/autofill/form_inbox.dart';
+import 'package:klavidor/features/logins/login_inbox.dart';
+import 'package:klavidor/features/passkeys/passkey_inbox.dart';
 
 Map<String, Object?> _json(String path) => jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>;
 

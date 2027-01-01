@@ -7,9 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
-import '../sync/kemlock/km_cache.dart';
-import '../sync/kemlock/km_kinds.dart' show kmKnowsKind;
-import '../sync/kemlock/km_unreadable.dart';
+import '../sync/klavidor/km_cache.dart';
+import '../sync/klavidor/km_kinds.dart' show kmKnowsKind;
+import '../sync/klavidor/km_unreadable.dart';
 
 typedef UnopenedSpaceItem = ({String id, String kind, int revision, String hash, String collection});
 
@@ -72,14 +72,14 @@ class _SpaceUnopenedItemsState extends State<SpaceUnopenedItems> {
     }
   }
 
-  String _name(UnopenedSpaceItem item) => context.t('kemlock.rotate.unreadable.unnamed', {'kind': context.t('links.kind.${item.kind}')});
+  String _name(UnopenedSpaceItem item) => context.t('klavidor.rotate.unreadable.unnamed', {'kind': context.t('links.kind.${item.kind}')});
 
   Future<void> _delete(UnopenedSpaceItem item) async {
     final sure = await showConfirmDialog(
       context,
-      title: context.t('kemlock.rotate.unreadable.confirm.title'),
-      body: Text(context.t('kemlock.rotate.unreadable.confirm.body', {'name': _name(item)})),
-      confirmLabel: context.t('kemlock.rotate.unreadable.delete'),
+      title: context.t('klavidor.rotate.unreadable.confirm.title'),
+      body: Text(context.t('klavidor.rotate.unreadable.confirm.body', {'name': _name(item)})),
+      confirmLabel: context.t('klavidor.rotate.unreadable.delete'),
       cancelLabel: context.t('changePw.cancel'),
     );
     if (!sure || !mounted) return;
@@ -91,7 +91,7 @@ class _SpaceUnopenedItemsState extends State<SpaceUnopenedItems> {
       await widget.delete(item.id, item.revision, item.hash);
       _deleted.add(item.id);
     } on KmUnreadableError catch (e) {
-      _problem = 'kemlock.rotate.unreadable.problem.${e.problem.name}';
+      _problem = 'klavidor.rotate.unreadable.problem.${e.problem.name}';
     } catch (_) {
       _problem = 'space.held.sendFailed';
     }
@@ -124,7 +124,7 @@ class _SpaceUnopenedItemsState extends State<SpaceUnopenedItems> {
               TextButton(
                 key: deleteUnopenedKey(item.id),
                 onPressed: _busy ? null : () => unawaited(_delete(item)),
-                child: Text(context.t('kemlock.rotate.unreadable.delete')),
+                child: Text(context.t('klavidor.rotate.unreadable.delete')),
               ),
             ],
           ),

@@ -30,7 +30,7 @@ object FillChoice {
 }
 
 /** The name a refused part is logged under. Android sends it to logcat; a JVM test can listen to it. */
-internal const val FILL_LOG = "KemlockAutofill"
+internal const val FILL_LOG = "KlavidorAutofill"
 
 private val fillLog: Logger = Logger.getLogger(FILL_LOG)
 

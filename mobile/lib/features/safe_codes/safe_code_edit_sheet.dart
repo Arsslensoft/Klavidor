@@ -21,7 +21,7 @@ import '../fields/unsaved_guard.dart';
 import '../generator/word_list.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';

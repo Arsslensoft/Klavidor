@@ -2,19 +2,19 @@
 // and a vault with no login starts with the three steps to one.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/generator/generator.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
-import 'package:kemlock/features/logins/login_edit_sheet.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_actions.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/vault/last_used.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/autofill.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/generator/generator.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
+import 'package:klavidor/features/logins/login_edit_sheet.dart';
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_actions.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/vault/last_used.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/autofill.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_autofill.dart';

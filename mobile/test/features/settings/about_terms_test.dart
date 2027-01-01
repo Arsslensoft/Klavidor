@@ -1,16 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/build_kind.dart';
-import 'package:kemlock/core/project_links.dart';
-import 'package:kemlock/features/settings/about_page.dart';
-import 'package:kemlock/features/settings/app_version.dart';
-import 'package:kemlock/features/settings/native_licenses.dart';
-import 'package:kemlock/features/settings/settings_page.dart';
-import 'package:kemlock/features/settings/terms_page.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor/core/build_kind.dart';
+import 'package:klavidor/core/project_links.dart';
+import 'package:klavidor/features/settings/about_page.dart';
+import 'package:klavidor/features/settings/app_version.dart';
+import 'package:klavidor/features/settings/native_licenses.dart';
+import 'package:klavidor/features/settings/settings_page.dart';
+import 'package:klavidor/features/settings/terms_page.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';

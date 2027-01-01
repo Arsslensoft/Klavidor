@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock_core/features/reports/report_expiry.dart' show expiresAtOfDate;
+import 'package:klavidor_core/features/reports/report_expiry.dart' show expiresAtOfDate;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
@@ -33,7 +33,7 @@ import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
 import '../spaces/space_choices.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';

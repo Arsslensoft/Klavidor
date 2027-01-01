@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/pgp/add_someone_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
+import 'package:klavidor/features/pgp/add_someone_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
@@ -18,7 +18,7 @@ import '../helpers/test_app.dart';
 void main() {
   /// The app on a phone screen with the fixture [keys] in its vault, on the
   /// Vault tab.
-  Future<PgpApp> vault(WidgetTester tester, Brightness brightness, {List<String> keys = const ['kemlock-ed']}) async {
+  Future<PgpApp> vault(WidgetTester tester, Brightness brightness, {List<String> keys = const ['klavidor-ed']}) async {
     tester.platformDispatcher.platformBrightnessTestValue = brightness;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final pgp = PgpApp(tester);
@@ -56,7 +56,7 @@ void main() {
 
     // Main.dc.html
     testScreenshot('pgp: the Vault tab under Keys, with the four buttons, $name', (tester) async {
-      final pgp = await vault(tester, brightness, keys: ['kemlock-ed', 'revoked']);
+      final pgp = await vault(tester, brightness, keys: ['klavidor-ed', 'revoked']);
       await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
       expect(pgp.requests, isEmpty);
       await takeScreenshot(tester, 'pgp_main_keys_$name');
@@ -69,7 +69,7 @@ void main() {
 
     // Encrypt.dc.html
     testScreenshot('pgp: Encrypt with two recipients, one unchecked, $name', (tester) async {
-      final pgp = await vault(tester, brightness, keys: ['kemlock-ed', 'ed']);
+      final pgp = await vault(tester, brightness, keys: ['klavidor-ed', 'ed']);
       await pgp.open('encrypt');
       await pgp.tap(find.text(t('pgp.encrypt.addSomeone')));
       await pgp.tap(find.descendant(of: find.byType(AddSomeoneSheet), matching: find.text('Fixture Ed25519')));
@@ -125,7 +125,7 @@ void main() {
 
     testScreenshot('pgp: Decrypted, signed by one of the vault\'s keys, $name', (tester) async {
       final pgp = await vault(tester, brightness, keys: ['ed']);
-      await decrypt(pgp, fixtureText('pgp/kemlock/to-two.signed.asc'));
+      await decrypt(pgp, fixtureText('pgp/klavidor/to-two.signed.asc'));
       await takeScreenshot(tester, 'pgp_decrypted_good_$name');
     });
 
@@ -138,7 +138,7 @@ void main() {
 
     testScreenshot('pgp: Decrypted, the signer unknown, $name', (tester) async {
       final pgp = await vault(tester, brightness, keys: ['rsa']);
-      await decrypt(pgp, fixtureText('pgp/kemlock/to-two.signed.asc'));
+      await decrypt(pgp, fixtureText('pgp/klavidor/to-two.signed.asc'));
       await takeScreenshot(tester, 'pgp_decrypted_unknown_$name');
     });
 
@@ -168,7 +168,7 @@ void main() {
 
     // Sign and Verify
     testScreenshot('pgp: Sign, $name', (tester) async {
-      final pgp = await vault(tester, brightness, keys: ['kemlock-ed', 'ed']);
+      final pgp = await vault(tester, brightness, keys: ['klavidor-ed', 'ed']);
       await pgp.open('sign');
       await pgp.enter(t('pgp.sign.message'), 'I agree to the terms of 3 November.');
       await takeScreenshot(tester, 'pgp_sign_$name');

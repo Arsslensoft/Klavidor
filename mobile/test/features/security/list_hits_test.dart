@@ -3,13 +3,13 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security/list_hits.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/vault/vault_store.dart' show VaultSession, VaultStore;
-import 'package:kemlock_core/features/reports/report_lists.dart';
-import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor/features/security/list_hits.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/vault/vault_store.dart' show VaultSession, VaultStore;
+import 'package:klavidor_core/features/reports/report_lists.dart';
+import 'package:klavidor_core/features/reports/report_lists_refresh.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

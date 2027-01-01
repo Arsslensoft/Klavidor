@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/mail/mail_apps.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/features/mail/mail_apps.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 
 import 'mail_kit.dart';
 

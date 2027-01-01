@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/breaches/hibp.dart';
-import 'package:kemlock_core/features/reports/report_types.dart' show SiteInfo;
+import 'package:klavidor/features/breaches/hibp.dart';
+import 'package:klavidor_core/features/reports/report_types.dart' show SiteInfo;
 
 import '../../helpers/test_app.dart' show testReportLists;
 

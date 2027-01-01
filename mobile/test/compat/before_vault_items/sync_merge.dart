@@ -22,9 +22,9 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/json.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/json.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 /// How long a deletion is remembered for devices that haven't synced since: 180 days, in ms.
 const tombstoneTtlMs = 180 * 24 * 60 * 60 * 1000;

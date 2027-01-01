@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
 
 import '../../helpers/test_app.dart';
 
@@ -21,8 +21,8 @@ void main() {
 
   test('so do the Klavidor Server holders the scheduler clears', () {
     final container = ProviderContainer(overrides: testOverrides());
-    final away = container.read(kemlockAwayProvider.notifier);
-    final host = container.read(kemlockHostProvider.notifier);
+    final away = container.read(klavidorAwayProvider.notifier);
+    final host = container.read(klavidorHostProvider.notifier);
     container.dispose();
 
     expect(() => away.set(null), returnsNormally);

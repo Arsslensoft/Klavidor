@@ -2,7 +2,7 @@
 ///
 /// An account with a Secret Key (2SKD) needs it with the master password to sign in on a new device, and for the changes that
 /// prove the password again (a new password, a new address, erasing the account). The server never has it. This phone keeps
-/// it sealed in the open vault (`kemlock_secret_keys.dart`). An account with a password and no Secret Key, or a 128-bit
+/// it sealed in the open vault (`klavidor_secret_keys.dart`). An account with a password and no Secret Key, or a 128-bit
 /// one, is offered a 256-bit one; the older one keeps working until then. Here the person:
 ///
 /// - types it, or scans the QR of the Emergency Sheet, when this phone doesn't hold it (a phone that signed in through a
@@ -29,26 +29,26 @@ import '../../../platform/secret_clipboard.dart';
 import '../../../ui/ui.dart';
 import '../../lock/password_strength.dart';
 import '../../vault/owner_check.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_secret_key_entry.dart';
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_secret_key_entry.dart';
 import '../sync_sheet_frame.dart';
 import 'account_rotation.dart';
 import 'account_secret_key_step.dart';
 import 'account_support.dart';
 import 'emergency_sheet_step.dart';
-import 'kemlock_replace_note.dart';
-import 'kemlock_secret_keys.dart';
+import 'klavidor_replace_note.dart';
+import 'klavidor_secret_keys.dart';
 
-class KemlockSecretKeySheet extends ConsumerStatefulWidget {
-  const KemlockSecretKeySheet({super.key, required this.profile});
+class KlavidorSecretKeySheet extends ConsumerStatefulWidget {
+  const KlavidorSecretKeySheet({super.key, required this.profile});
 
   final KmProfile profile;
 
   @override
-  ConsumerState<KemlockSecretKeySheet> createState() => _KemlockSecretKeySheetState();
+  ConsumerState<KlavidorSecretKeySheet> createState() => _KlavidorSecretKeySheetState();
 }
 
-class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
+class _KlavidorSecretKeySheetState extends ConsumerState<KlavidorSecretKeySheet> {
   final _typed = TextEditingController();
   KmHeldSecretKey? _held;
   var _loaded = false;
@@ -59,7 +59,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   String? _notice;
   var _confirmRemove = false;
 
-  /// What the server's copy of the key showed, as the end of a `kemlock.secretKeyNotice.*` message id.
+  /// What the server's copy of the key showed, as the end of a `klavidor.secretKeyNotice.*` message id.
   String? _copyNotice;
 
   /// The form that gives an account with no key one, the key it made, and whether the person kept its Emergency Sheet.
@@ -102,12 +102,12 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   }
 
   Uri? get _server {
-    final target = kemlockTargetOf(ref);
+    final target = klavidorTargetOf(ref);
     return target == null ? null : Uri.tryParse(target.home.url);
   }
 
   Future<void> _load() async {
-    final store = kemlockSecretKeysOf(ref);
+    final store = klavidorSecretKeysOf(ref);
     final server = _server;
     if (store != null && server != null) {
       try {
@@ -137,10 +137,10 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     final userId = _profile.userId;
     ({KmSecretKeyV2? copy, int version})? read;
     try {
-      final served = await kemlockAccountRun(
+      final served = await klavidorAccountRun(
         ref,
         (connection, account) async =>
-            (copy: await kemlockAccountChanges(ref, connection).accountSecretKey(account), version: account.keyVersion),
+            (copy: await klavidorAccountChanges(ref, connection).accountSecretKey(account), version: account.keyVersion),
       );
       read = served;
       final copy = served.copy;
@@ -178,10 +178,10 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   /// here, since only replacing the vault key replaces it. A key made before for this account and not yet taken is used
   /// again, so its sheet stays good.
   Future<void> _makeKey() => _guard(() async {
-    final store = kemlockSecretKeysOf(ref);
+    final store = klavidorSecretKeysOf(ref);
     final server = _server;
     if (store == null || server == null) return;
-    final existing = await kemlockAccountRun(ref, (connection, account) async {
+    final existing = await klavidorAccountRun(ref, (connection, account) async {
       if (_profile.hasPassword) {
         await provePassword(ref, connection, _password.text);
         return null;
@@ -190,7 +190,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       if (!(await connection.api.config(connection.server)).features.contains('secret-key')) {
         throw const KmAccountError(KmAccountIssue.unsupported);
       }
-      final copy = await kemlockAccountChanges(ref, connection).accountSecretKey(account);
+      final copy = await klavidorAccountChanges(ref, connection).accountSecretKey(account);
       return copy == null ? null : (copy: copy, version: account.keyVersion);
     });
     if (existing != null) {
@@ -203,7 +203,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       if (mounted) {
         setState(() {
           _adding = false;
-          _notice = context.t('kemlock.acct.secretKey.hadOne');
+          _notice = context.t('klavidor.acct.secretKey.hadOne');
         });
       }
       return;
@@ -233,7 +233,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   /// account with no password, as the server's sealed copy.
   Future<void> _addKey() => _guard(() async {
     final made = _newKey;
-    final store = kemlockSecretKeysOf(ref);
+    final store = klavidorSecretKeysOf(ref);
     final server = _server;
     if (made == null || store == null || server == null) return;
     // A copy of its own: the sheet closing wipes the field's key while the request may still be using it
@@ -242,8 +242,8 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     final email = profile.email;
     final int version;
     try {
-      version = await kemlockAccountRun(ref, (connection, account) async {
-        final changes = kemlockAccountChanges(ref, connection);
+      version = await klavidorAccountRun(ref, (connection, account) async {
+        final changes = klavidorAccountChanges(ref, connection);
         // Kept aside until the server answers, so a lost answer doesn't lose it
         await store.savePending(server, email, key);
         if (!profile.hasPassword) {
@@ -303,12 +303,12 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       _newKey = null;
       _adding = false;
       _added = true;
-      _notice = context.t('kemlock.acct.secretKey.added');
+      _notice = context.t('klavidor.acct.secretKey.added');
     });
   });
 
   Future<void> _mailCode() => _guard(() async {
-    await kemlockAccountRun(ref, (connection, account) => kemlockAccountChanges(ref, connection).mailProofCode());
+    await klavidorAccountRun(ref, (connection, account) => klavidorAccountChanges(ref, connection).mailProofCode());
     if (mounted) setState(() => _sent = true);
   });
 
@@ -321,7 +321,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
           child: OutlinedButton(
             key: const ValueKey('secret-key-add'),
             onPressed: _busy ? null : () => setState(() => _adding = true),
-            child: Text(context.t(_version == 1 ? 'kemlock.acct.secretKey.addStronger' : 'kemlock.acct.secretKey.add')),
+            child: Text(context.t(_version == 1 ? 'klavidor.acct.secretKey.addStronger' : 'klavidor.acct.secretKey.add')),
           ),
         ),
       ];
@@ -329,13 +329,13 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     final password = _profile.hasPassword;
     final ready = !_busy && (!password || (_password.text.isNotEmpty && (!_profile.twoStep || _proof.text.trim().isNotEmpty)));
     return [
-      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.add.devices'))),
-      SheetText(context.t('kemlock.acct.secretKey.nobody')),
+      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.add.devices'))),
+      SheetText(context.t('klavidor.acct.secretKey.nobody')),
       if (password)
         accountField(
           context,
           controller: _password,
-          label: context.t('kemlock.acct.password.current'),
+          label: context.t('klavidor.acct.password.current'),
           enabled: !_busy,
           obscure: true,
           autofill: const [AutofillHints.password],
@@ -351,7 +351,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
             key: const ValueKey('secret-key-add-continue'),
             // A sheet already kept is not shown again after a refusal
             onPressed: ready ? (_newKey != null && _sheetKept ? _addKey : _makeKey) : null,
-            child: Text(context.t('kemlock.continue')),
+            child: Text(context.t('klavidor.continue')),
           ),
           TextButton(
             onPressed: _busy
@@ -370,24 +370,24 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
 
   /// This sheet closes first: it shows the key in force now, which the replacement changes.
   Future<void> _replaceVaultKey() async {
-    final values = kemlockSecretKeysOf(ref)?.values;
+    final values = klavidorSecretKeysOf(ref)?.values;
     final owed = values != null && await kmReplaceKeyOwed(values);
     if (!mounted) return;
     final navigator = Navigator.of(context);
     final host = navigator.context;
     navigator.pop();
-    if (host.mounted) await showKemlockRotation(host, newSecretKeyRequired: owed);
+    if (host.mounted) await showKlavidorRotation(host, newSecretKeyRequired: owed);
   }
 
   /// Copies of the vault key kept from before are opened by the password alone: replacing the vault key ends that.
   List<Widget> _offerNewVaultKey(BuildContext context) => [
-    AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.replaceVaultKey.added'))),
+    AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.replaceVaultKey.added'))),
     Align(
       alignment: AlignmentDirectional.centerStart,
       child: OutlinedButton(
         key: const ValueKey('secret-key-replace-vault'),
         onPressed: _busy ? null : () => unawaited(_replaceVaultKey()),
-        child: Text(context.t('kemlock.replaceVaultKey.now')),
+        child: Text(context.t('klavidor.replaceVaultKey.now')),
       ),
     ),
   ];
@@ -419,7 +419,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   }
 
   Future<void> _store() => _guard(() async {
-    final store = kemlockSecretKeysOf(ref);
+    final store = klavidorSecretKeysOf(ref);
     final server = _server;
     if (store == null || server == null) throw StateError('no vault');
     final entry = parseKmSecretKeyEntry(_typed.text, expectedVersion: _profile.secretKeyVersion);
@@ -432,10 +432,10 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       ({KmSecretKeyV2? copy, int version})? served;
       if (entry.v2 != null) {
         try {
-          served = await kemlockAccountRun(
+          served = await klavidorAccountRun(
             ref,
             (connection, account) async =>
-                (copy: await kemlockAccountChanges(ref, connection).accountSecretKey(account), version: account.keyVersion),
+                (copy: await klavidorAccountChanges(ref, connection).accountSecretKey(account), version: account.keyVersion),
           );
         } catch (_) {
           // No answer, or a copy that doesn't open
@@ -464,7 +464,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     _typed.clear();
     setState(() => _scanning = false);
     await _load();
-    if (mounted) setState(() => _notice = context.t('kemlock.acct.secretKey.stored'));
+    if (mounted) setState(() => _notice = context.t('klavidor.acct.secretKey.stored'));
   });
 
   void _scanned(String data) {
@@ -476,7 +476,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
   }
 
   Future<void> _remove() => _guard(() async {
-    final store = kemlockSecretKeysOf(ref);
+    final store = klavidorSecretKeysOf(ref);
     final server = _server;
     if (store == null || server == null) return;
     await store.forget(server, userId: _profile.userId, email: _profile.email);
@@ -487,7 +487,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       _confirmRemove = false;
       _copyNotice = null;
     });
-    if (mounted) setState(() => _notice = context.t('kemlock.acct.secretKey.removed'));
+    if (mounted) setState(() => _notice = context.t('klavidor.acct.secretKey.removed'));
   });
 
   Future<void> _toggleShown() async {
@@ -495,13 +495,13 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       setState(() => _shown = false);
       return;
     }
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.show.confirm')) || !mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('klavidor.acct.secretKey.show.confirm')) || !mounted) return;
     setState(() => _shown = true);
   }
 
   Future<void> _copy() async {
     if (_text == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.copy.confirm')) || !mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('klavidor.acct.secretKey.copy.confirm')) || !mounted) return;
     final text = _text;
     if (text == null) return;
     final copied = await ref.read(secretClipboardProvider).copy(text);
@@ -509,7 +509,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     ref
         .read(toastsProvider.notifier)
         .show(
-          context.t(copied ? 'kemlock.acct.secretKey.copied' : 'kemlock.acct.secretKey.copyFailed'),
+          context.t(copied ? 'klavidor.acct.secretKey.copied' : 'klavidor.acct.secretKey.copyFailed'),
           severity: copied ? ToastSeverity.success : ToastSeverity.error,
         );
   }
@@ -528,25 +528,25 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
 
   Future<void> _save() async {
     if (_sheet() == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.save.confirm')) || !mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('klavidor.acct.secretKey.save.confirm')) || !mounted) return;
     final sheet = _sheet();
     if (sheet == null) return;
     final page = emergencySheetPage(context, sheet);
     await _guard(() async {
       final result = await saveEmergencySheet(ref, page);
-      if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
+      if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('klavidor.acct.secretKey.saved'));
     });
   }
 
   Future<void> _print() async {
     if (_sheet() == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.print.confirm')) || !mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('klavidor.acct.secretKey.print.confirm')) || !mounted) return;
     final sheet = _sheet();
     if (sheet == null) return;
     final page = emergencySheetPage(context, sheet);
     await _guard(() async {
       if (await printEmergencySheet(ref, page) == SheetPrint.noPrinter && mounted) {
-        setState(() => _notice = context.t('kemlock.acct.secretKey.noPrinter'));
+        setState(() => _notice = context.t('klavidor.acct.secretKey.noPrinter'));
       }
     });
   }
@@ -586,24 +586,24 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       canPop: !_busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.vpn_key_outlined),
-        title: context.t('kemlock.acct.secretKey.title'),
+        title: context.t('klavidor.acct.secretKey.title'),
         actions: [accountClose(context, busy: _busy)],
         children: [
           // An account with no password has a key without its profile saying so
           if (!_profile.hasSecretKey && text == null) ...[
-            SheetText(context.t(_profile.hasPassword ? 'kemlock.acct.secretKey.none' : 'kemlock.acct.secretKey.noneNoPassword')),
-            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
+            SheetText(context.t(_profile.hasPassword ? 'klavidor.acct.secretKey.none' : 'klavidor.acct.secretKey.noneNoPassword')),
+            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.stronger'))),
             ?alert,
             if (!_loaded) const LinearProgressIndicator(),
             if (_loaded && !_added) ..._addForm(context),
           ] else ...[
-            SheetText(context.t('kemlock.acct.secretKey.body', {'version': _version == 0 ? 2 : _version})),
-            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
+            SheetText(context.t('klavidor.acct.secretKey.body', {'version': _version == 0 ? 2 : _version})),
+            if (_weak) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.stronger'))),
             ?alert,
             if (_copyNotice case final said?)
               AppAlert(
                 severity: said == 'replaced' ? AlertSeverity.info : AlertSeverity.warning,
-                child: Text(context.t('kemlock.secretKeyNotice.$said')),
+                child: Text(context.t('klavidor.secretKeyNotice.$said')),
               ),
             if (_added) ..._offerNewVaultKey(context),
             if (!_loaded) const LinearProgressIndicator(),
@@ -611,7 +611,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
             // With a 128-bit key, the new one is added once that key is here to prove the password with
             if (_loaded && _weak && text != null) ..._addForm(context),
             if (text != null && sheet != null) ...[
-              AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.keepSafe'))),
+              AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.keepSafe'))),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -625,13 +625,13 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                       child: Text(
                         _shown ? text : '•' * 24,
                         key: const ValueKey('secret-key-text'),
-                        semanticsLabel: _shown ? spelledSecretKey(text) : context.t('kemlock.acct.secretKey.hidden'),
+                        semanticsLabel: _shown ? spelledSecretKey(text) : context.t('klavidor.acct.secretKey.hidden'),
                         style: AppType.mono(fontSize: 15, color: p.text),
                       ),
                     ),
                     IconButton(
                       key: const ValueKey('secret-key-toggle'),
-                      tooltip: context.t(_shown ? 'kemlock.acct.secretKey.hide' : 'kemlock.acct.secretKey.show'),
+                      tooltip: context.t(_shown ? 'klavidor.acct.secretKey.hide' : 'klavidor.acct.secretKey.show'),
                       onPressed: _busy ? null : _toggleShown,
                       icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                     ),
@@ -649,7 +649,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                       size: 176,
                       padding: EdgeInsets.zero,
                       backgroundColor: const Color(0xFFFFFFFF),
-                      semanticsLabel: context.t('kemlock.acct.secretKey.qr'),
+                      semanticsLabel: context.t('klavidor.acct.secretKey.qr'),
                     ),
                   ),
                 ),
@@ -661,26 +661,26 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                     key: const ValueKey('secret-key-copy'),
                     onPressed: _busy ? null : _copy,
                     icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: Text(context.t('kemlock.acct.secretKey.copy')),
+                    label: Text(context.t('klavidor.acct.secretKey.copy')),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('secret-key-save'),
                     onPressed: _busy ? null : _save,
                     icon: const Icon(Icons.save_alt_rounded, size: 18),
-                    label: Text(context.t('kemlock.acct.secretKey.save')),
+                    label: Text(context.t('klavidor.acct.secretKey.save')),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('secret-key-print'),
                     onPressed: _busy ? null : _print,
                     icon: const Icon(Icons.print_outlined, size: 18),
-                    label: Text(context.t('kemlock.acct.secretKey.print')),
+                    label: Text(context.t('klavidor.acct.secretKey.print')),
                   ),
                 ],
               ),
-              SheetText(context.t('kemlock.acct.secretKey.saveWarning')),
+              SheetText(context.t('klavidor.acct.secretKey.saveWarning')),
               const Divider(),
               if (_confirmRemove) ...[
-                AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.removeWarning'))),
+                AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.removeWarning'))),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -689,7 +689,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                       key: const ValueKey('secret-key-remove-confirm'),
                       style: FilledButton.styleFrom(backgroundColor: p.error, foregroundColor: p.onError),
                       onPressed: _busy ? null : _remove,
-                      child: Text(context.t('kemlock.acct.secretKey.removeConfirm')),
+                      child: Text(context.t('klavidor.acct.secretKey.removeConfirm')),
                     ),
                     TextButton(
                       onPressed: _busy ? null : () => setState(() => _confirmRemove = false),
@@ -704,7 +704,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                     key: const ValueKey('secret-key-remove'),
                     style: TextButton.styleFrom(foregroundColor: p.error),
                     onPressed: _busy ? null : () => setState(() => _confirmRemove = true),
-                    child: Text(context.t('kemlock.acct.secretKey.remove')),
+                    child: Text(context.t('klavidor.acct.secretKey.remove')),
                   ),
                 ),
             ],
@@ -717,7 +717,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
 
   /// The form for a phone that doesn't hold the key.
   List<Widget> _entry(BuildContext context) => [
-    SheetText(context.t('kemlock.acct.secretKey.missing')),
+    SheetText(context.t('klavidor.acct.secretKey.missing')),
     SecretKeyEntryFields(
       controller: _typed,
       enabled: !_busy,
@@ -729,7 +729,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     FilledButton(
       key: const ValueKey('secret-key-store'),
       onPressed: _busy || _typed.text.trim().isEmpty ? null : _store,
-      child: Text(context.t('kemlock.acct.secretKey.store')),
+      child: Text(context.t('klavidor.acct.secretKey.store')),
     ),
   ];
 }

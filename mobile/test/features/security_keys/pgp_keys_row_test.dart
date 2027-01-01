@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security_keys/openpgp_card_controller.dart';
-import 'package:kemlock/features/security_keys/openpgp_card_sheet.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/security_keys/openpgp_card_controller.dart';
+import 'package:klavidor/features/security_keys/openpgp_card_sheet.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_fido_key.dart';

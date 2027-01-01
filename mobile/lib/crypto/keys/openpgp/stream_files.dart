@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/openpgp/stream_files.dart';
+export 'package:klavidor_core/crypto/keys/openpgp/stream_files.dart';

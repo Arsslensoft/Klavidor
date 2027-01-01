@@ -1,17 +1,17 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/sig1.dart';
-import 'package:kemlock/features/spaces/chain_body.dart' show defaultPolicies;
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_rekey.dart';
-import 'package:kemlock/features/spaces/space_seals.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/spaces/space_verify.dart';
-import 'package:kemlock_core/crypto/account/sig2.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/sig1.dart';
+import 'package:klavidor/features/spaces/chain_body.dart' show defaultPolicies;
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_rekey.dart';
+import 'package:klavidor/features/spaces/space_seals.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_verify.dart';
+import 'package:klavidor_core/crypto/account/sig2.dart';
 
 import 'chain_kit.dart';
 

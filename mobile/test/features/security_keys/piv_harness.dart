@@ -2,14 +2,14 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/crypto/keys/x509.dart';
-import 'package:kemlock/features/security_keys/piv_controller.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/crypto/keys/x509.dart';
+import 'package:klavidor/features/security_keys/piv_controller.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/keys/x509_software.dart';

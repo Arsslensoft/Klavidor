@@ -285,7 +285,7 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
     }
 
     private companion object {
-        const val CHANNEL = "com.kemlock.app/credential_transfer"
+        const val CHANNEL = "com.klavidor.app/credential_transfer"
 
         /** Android 8: the first the transfer works on. */
         const val MIN_API = 26

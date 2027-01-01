@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/safe_code.dart';
+export 'package:klavidor_core/models/safe_code.dart';

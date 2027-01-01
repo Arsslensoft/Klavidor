@@ -27,7 +27,7 @@ import '../keys/key_standing.dart';
 import '../keys/key_widgets.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../sync/sync_merge.dart' show canonical;
 import 'add_contact_sheet.dart';
 import 'contact_check.dart';

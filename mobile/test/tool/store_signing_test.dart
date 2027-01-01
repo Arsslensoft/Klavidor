@@ -81,9 +81,9 @@ esac
 
     /// An archive as `xcodebuild archive CODE_SIGNING_ALLOWED=NO` leaves it: the groups have no prefix.
     void archive() {
-      app = '${work.path}/Kemlock.xcarchive/Products/Applications/Runner.app';
+      app = '${work.path}/Klavidor.xcarchive/Products/Applications/Runner.app';
       Directory('$app/Frameworks/App.framework').createSync(recursive: true);
-      File('${work.path}/Kemlock.xcarchive/Info.plist').writeAsStringSync(_plist({'Name': 'Runner'}));
+      File('${work.path}/Klavidor.xcarchive/Info.plist').writeAsStringSync(_plist({'Name': 'Runner'}));
       for (final MapEntry(key: path, value: (id, _)) in bundles.entries) {
         final folder = path.isEmpty ? app : '$app/$path';
         Directory(folder).createSync(recursive: true);
@@ -106,7 +106,7 @@ while [ $# -gt 0 ]; do [ "$1" != --entitlements ] || cp "$2" "$bundle/fake-entit
       environment: {'PATH': '${work.path}:${Platform.environment['PATH']}', 'FAKE_LOG': '${work.path}/log'},
     );
 
-    ProcessResult prepare() => script('prepare', ['--archive', '${work.path}/Kemlock.xcarchive', '--build-number', '10011']);
+    ProcessResult prepare() => script('prepare', ['--archive', '${work.path}/Klavidor.xcarchive', '--build-number', '10011']);
 
     /// What export adds to each bundle's entitlements, then the package.
     ProcessResult checkExport({String buildNumber = '10011'}) {
@@ -176,13 +176,13 @@ for path, bundle_id in zip(sys.argv[1::2], sys.argv[2::2]):
         expect(checked.exitCode == 0, accepted, reason: '${checked.stderr}');
         expect(accepted ? checked.stdout : checked.stderr, contains(smartcard));
         Directory('${work.path}/Payload').deleteSync(recursive: true);
-        Directory('${work.path}/Kemlock.xcarchive').deleteSync(recursive: true);
+        Directory('${work.path}/Klavidor.xcarchive').deleteSync(recursive: true);
       }
     }, skip: _noPython);
 
     test('refuses an extension the project does not have, and another build number', () {
       archive();
-      expect(script('prepare', ['--archive', '${work.path}/Kemlock.xcarchive', '--build-number', '10012']).exitCode, isNot(0));
+      expect(script('prepare', ['--archive', '${work.path}/Klavidor.xcarchive', '--build-number', '10012']).exitCode, isNot(0));
       Directory('$app/PlugIns/Other.appex').createSync();
       expect(prepare().exitCode, isNot(0));
       expect(File('${work.path}/log').existsSync(), isFalse, reason: 'nothing is signed');

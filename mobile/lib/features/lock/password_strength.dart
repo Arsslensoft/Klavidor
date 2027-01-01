@@ -3,12 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/strength/strength.dart';
+import 'package:klavidor_core/features/reports/strength/strength.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
-import '../sync/kemlock/km_register.dart' show KmPasswordStrength, kmNewPasswordAllowed, kmNewPasswordScore;
+import '../sync/klavidor/km_register.dart' show KmPasswordStrength, kmNewPasswordAllowed, kmNewPasswordScore;
 import 'master_password.dart';
 
 /// The estimator's word lists and keyboard graphs, bundled with the app (a copy of core's `data/reports/strength_data.json`).

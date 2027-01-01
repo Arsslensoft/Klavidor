@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/vault/export_archive.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/vault/export_archive.dart';
 
 Uint8List _zip(List<ArchiveFile> entries) {
   final archive = Archive();

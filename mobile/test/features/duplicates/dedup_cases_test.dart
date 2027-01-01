@@ -1,20 +1,20 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/dedup.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/duplicates/duplicate_normalise.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart';
-import 'package:kemlock/features/duplicates/duplicate_tags.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/models/website_rule.dart';
+import 'package:klavidor/crypto/account/dedup.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/duplicates/duplicate_normalise.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart';
+import 'package:klavidor/features/duplicates/duplicate_tags.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/models/website_rule.dart';
 
 import '../../crypto/account/server_vectors.dart';
 import '../../crypto/vectors.dart';

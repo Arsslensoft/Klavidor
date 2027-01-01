@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/ssh_fingerprint.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/ssh_fingerprint.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 import '../accounts/codes_fakes.dart';
 import 'expiry_kit.dart';

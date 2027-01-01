@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/breaches/breach_widgets.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/breaches/breach_widgets.dart';
+import 'package:klavidor/ui/ui.dart';
 
 import '../features/breaches/breach_kit.dart';
 import '../helpers/test_app.dart';

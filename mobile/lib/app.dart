@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/call_verify_host.dart';
 import 'app/capture_shield.dart';
-import 'app/kemlock_approvals_host.dart';
+import 'app/klavidor_approvals_host.dart';
 import 'app/share_host.dart';
 import 'app/theme_choice.dart';
 import 'core/toasts.dart';
@@ -24,8 +24,8 @@ import 'vault/vault_controller.dart';
 /// The app: the router behind the vault gate, in the chosen look and
 /// language, with the toast above every page and auto-lock watching for
 /// activity and for the app being hidden.
-class KemlockApp extends ConsumerWidget {
-  const KemlockApp({super.key, this.router});
+class KlavidorApp extends ConsumerWidget {
+  const KlavidorApp({super.key, this.router});
 
   /// The router to use; the app's own when not given. Tests pass their own.
   final GoRouter? router;
@@ -42,7 +42,7 @@ class KemlockApp extends ConsumerWidget {
     ref.listen(pendingExportRequestProvider, (_, _) {});
     ref.listen(credentialExportRegistrationProvider, (_, _) {});
     // Push nudges stay listened to outside ShellRoute so locked-vault approval alerts still fire.
-    ref.listen(kemlockPushBridgeProvider, (_, _) {});
+    ref.listen(klavidorPushBridgeProvider, (_, _) {});
     final catalog = ref.watch(messageCatalogProvider);
     return MaterialApp.router(
       title: 'Klavidor',

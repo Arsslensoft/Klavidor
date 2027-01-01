@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/qr_export_sheet.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/export/qr_export_sheet.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'transfer_harness.dart';

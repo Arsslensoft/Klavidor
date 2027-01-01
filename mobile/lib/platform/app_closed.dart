@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// add-pgp-mail-provider, decision 1). Closing the main screen for good,
 /// with Back or by swiping it from the recent apps, used to end the engine
 /// and so lock the vault; now the native side says so instead, over
-/// `com.kemlock.app/lifecycle`, and the app locks (decision 2). iOS never
+/// `com.klavidor.app/lifecycle`, and the app locks (decision 2). iOS never
 /// sends it.
 abstract interface class AppClosedSignal {
   /// Each time the main screen is closed for good.
@@ -24,7 +24,7 @@ class ChannelAppClosedSignal implements AppClosedSignal {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/lifecycle');
+  static const _channel = MethodChannel('com.klavidor.app/lifecycle');
   final _closed = StreamController<void>.broadcast();
 
   @override

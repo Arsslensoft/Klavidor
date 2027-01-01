@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/cbor.dart';
-import 'package:kemlock/security_key/fido/ctap.dart';
-import 'package:kemlock/security_key/fido/get_info.dart';
+import 'package:klavidor/security_key/cbor.dart';
+import 'package:klavidor/security_key/fido/ctap.dart';
+import 'package:klavidor/security_key/fido/get_info.dart';
 
 import '../../fakes/fake_fido_key.dart';
 import '../hex.dart';

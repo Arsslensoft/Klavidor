@@ -197,7 +197,7 @@ final class CredentialExchangeTests: XCTestCase {
     XCTAssertEqual(object["username"] as? String, "ada")
   }
 
-  func testTheBase32TextKemlockWritesBecomesTheBytesOfAnAppleTotp() throws {
+  func testTheBase32TextKlavidorWritesBecomesTheBytesOfAnAppleTotp() throws {
     let totp = ASImportableCredential.TOTP(
       secret: Data([0]), period: 30, digits: 6, userName: nil, algorithm: .sha1, issuer: nil)
     var object = try XCTUnwrap(

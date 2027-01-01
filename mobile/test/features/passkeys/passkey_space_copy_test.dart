@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/autofill/autofill_copy.dart';
-import 'package:kemlock/models/passkey.dart';
+import 'package:klavidor/features/autofill/autofill_copy.dart';
+import 'package:klavidor/models/passkey.dart';
 
 // What the phone's passkey providers read of a space's passkeys: the copy holds them with their key, the index without it, and both
 // name the space so the provider labels them. Which passkeys go in is the host's choice (`HiddenPasswords.canUsePasskey`).

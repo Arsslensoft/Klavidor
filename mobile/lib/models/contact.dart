@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/contact.dart';
+export 'package:klavidor_core/models/contact.dart';

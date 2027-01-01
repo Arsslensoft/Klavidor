@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/contacts/lookup/lookup_http.dart';
-import 'package:kemlock/features/contacts/lookup/wkd.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/features/contacts/lookup/lookup_http.dart';
+import 'package:klavidor/features/contacts/lookup/wkd.dart';
+import 'package:klavidor/platform/network.dart';
 
 // What a Web Key Directory and keys.openpgp.org answer in the lookup tests: test/fixtures/keys/lookup (its README
 // has the commands), made from the keys of test/fixtures/keys/contacts and never regenerated.

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/backup_codes.dart';
-import 'package:kemlock/models/backup_service.dart';
+import 'package:klavidor/features/backup/backup_codes.dart';
+import 'package:klavidor/models/backup_service.dart';
 
 void main() {
   group('parseCodes', () {

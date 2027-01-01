@@ -29,38 +29,38 @@ import '../../settings/auto_lock.dart';
 import '../../spaces/fingerprint_check.dart';
 import '../../spaces/space_overview.dart' show shortId;
 import '../../vault/owner_check.dart';
-import '../kemlock/km_account.dart' show KmAccount;
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_auth_api.dart' show KmPasskeyOptions;
-import '../kemlock/km_fresh_proof.dart';
-import '../kemlock/km_host.dart' show KmHost, KmVaultValues;
-import '../kemlock/km_marks.dart';
-import '../kemlock/km_models.dart' show KemlockTarget;
-import '../kemlock/km_passkey.dart';
-import '../kemlock/km_platform_passkey.dart';
-import '../kemlock/km_rotation.dart';
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock/km_trust.dart' show KmTrustUnavailable, kmTrustTag;
-import '../kemlock/km_two_step_api.dart';
-import '../kemlock/km_unreadable.dart';
-import '../kemlock/km_webauthn_create.dart';
-import '../kemlock_flow.dart' show kemlockTrustProvider;
-import '../kemlock_host_factory.dart' show VaultKmValues;
-import '../kemlock_key_step.dart';
-import '../kemlock_server_spaces.dart' show kmServerSpacesOf;
-import '../sync.dart' show kemlockScope;
+import '../klavidor/km_account.dart' show KmAccount;
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_auth_api.dart' show KmPasskeyOptions;
+import '../klavidor/km_fresh_proof.dart';
+import '../klavidor/km_host.dart' show KmHost, KmVaultValues;
+import '../klavidor/km_marks.dart';
+import '../klavidor/km_models.dart' show KlavidorTarget;
+import '../klavidor/km_passkey.dart';
+import '../klavidor/km_platform_passkey.dart';
+import '../klavidor/km_rotation.dart';
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor/km_trust.dart' show KmTrustUnavailable, kmTrustTag;
+import '../klavidor/km_two_step_api.dart';
+import '../klavidor/km_unreadable.dart';
+import '../klavidor/km_webauthn_create.dart';
+import '../klavidor_flow.dart' show klavidorTrustProvider;
+import '../klavidor_host_factory.dart' show VaultKmValues;
+import '../klavidor_key_step.dart';
+import '../klavidor_server_spaces.dart' show kmServerSpacesOf;
+import '../sync.dart' show klavidorScope;
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
 import 'emergency_sheet_step.dart';
-import 'kemlock_marks.dart';
-import 'kemlock_replace_note.dart';
+import 'klavidor_marks.dart';
+import 'klavidor_replace_note.dart';
 import 'rotation_trust.dart';
 
 /// How this screen reaches the engine. Tests put a fake in its place.
-class KemlockRotations {
-  const KemlockRotations();
+class KlavidorRotations {
+  const KlavidorRotations();
 
   Future<KmRotationPending?> pending(KmVaultValues values) => KmRotation.pending(values);
 
@@ -69,7 +69,7 @@ class KemlockRotations {
   Future<void> forget(KmVaultValues values) => KmRotation.forget(values);
 
   /// Deletes an item that doesn't open, over the revision it was listed at and the content [hash] names, on every device.
-  Future<void> deleteUnreadable(KmHost host, KemlockTarget target, String id, {required int revision, String? hash, int? lastSyncAt}) =>
+  Future<void> deleteUnreadable(KmHost host, KlavidorTarget target, String id, {required int revision, String? hash, int? lastSyncAt}) =>
       host.deleteUnreadable(target, id, revision: revision, hash: hash, lastSyncAt: lastSyncAt);
 
   KmRotation engine({
@@ -89,18 +89,18 @@ class KemlockRotations {
   );
 }
 
-final kemlockRotationsProvider = Provider<KemlockRotations>((ref) => const KemlockRotations());
+final klavidorRotationsProvider = Provider<KlavidorRotations>((ref) => const KlavidorRotations());
 
 /// The sealed note that a replacement of the vault key, or the move of the shared spaces to it, may not be over, with the
 /// account it is of. The engine's journal goes as soon as the server takes the new keys, and the spaces move after that.
 const _unfinishedRecord = 'backmycodes_kemlock_rotation_unfinished';
 
 /// Whether something of a replacement is left to do on this phone, from what it keeps: no server is asked.
-final kemlockRotationUnfinishedProvider = FutureProvider<bool>((ref) async {
+final klavidorRotationUnfinishedProvider = FutureProvider<bool>((ref) async {
   ref.watch(vaultControllerProvider.select((state) => state.session));
-  final account = ref.watch(syncProvider.select((state) => state.settings?.kemlock?.accountId));
-  final host = ref.watch(kemlockHostProvider);
-  final rotations = ref.watch(kemlockRotationsProvider);
+  final account = ref.watch(syncProvider.select((state) => state.settings?.klavidor?.accountId));
+  final host = ref.watch(klavidorHostProvider);
+  final rotations = ref.watch(klavidorRotationsProvider);
   if (account == null || host == null) return false;
   try {
     if (await rotations.pending(host.values) != null || await rotations.spaceKeysToReplace(host.values)) return true;
@@ -113,9 +113,9 @@ final kemlockRotationUnfinishedProvider = FutureProvider<bool>((ref) async {
 });
 
 /// Whether a vault key replacement is still owed ([kmReplaceKeyOwed]). Read again once one ran.
-final kemlockReplaceOwedProvider = FutureProvider.autoDispose<bool>((ref) async {
+final klavidorReplaceOwedProvider = FutureProvider.autoDispose<bool>((ref) async {
   final session = ref.watch(vaultControllerProvider.select((state) => state.session));
-  ref.watch(syncProvider.select((state) => state.settings?.kemlock?.accountId));
+  ref.watch(syncProvider.select((state) => state.settings?.klavidor?.accountId));
   if (session == null) return false;
   try {
     return await kmReplaceKeyOwed(VaultKmValues(ref.read(vaultStoreProvider), session));
@@ -128,7 +128,7 @@ final kemlockReplaceOwedProvider = FutureProvider.autoDispose<bool>((ref) async 
 
 /// Whether [target]'s home server replaces a vault key safely ([KmConfig.replacesVaultKeySafely]): with a new Secret Key,
 /// the passkeys kept, and every copy of the old key gone. Null while it can't be asked.
-Future<bool?> kemlockReplacesSafely(KmHost? host, KemlockTarget? target) async {
+Future<bool?> klavidorReplacesSafely(KmHost? host, KlavidorTarget? target) async {
   if (host == null || target == null) return null;
   try {
     host.requireHome(target);
@@ -142,20 +142,20 @@ Future<bool?> kemlockReplacesSafely(KmHost? host, KemlockTarget? target) async {
   }
 }
 
-/// [kemlockReplacesSafely] of the open vault's account.
-final kemlockReplacesSafelyProvider = FutureProvider.autoDispose<bool?>((ref) {
+/// [klavidorReplacesSafely] of the open vault's account.
+final klavidorReplacesSafelyProvider = FutureProvider.autoDispose<bool?>((ref) {
   ref.watch(vaultControllerProvider.select((state) => state.session));
-  final target = ref.watch(syncProvider.select((state) => state.settings?.kemlock));
-  return kemlockReplacesSafely(ref.watch(kemlockHostProvider), target);
+  final target = ref.watch(syncProvider.select((state) => state.settings?.klavidor));
+  return klavidorReplacesSafely(ref.watch(klavidorHostProvider), target);
 });
 
 /// Says on the vault's page that a replacement of the vault key isn't over, with the one button that goes on with it.
-class KemlockRotationNotice extends ConsumerWidget {
-  const KemlockRotationNotice({super.key});
+class KlavidorRotationNotice extends ConsumerWidget {
+  const KlavidorRotationNotice({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!(ref.watch(kemlockRotationUnfinishedProvider).value ?? false)) return const SizedBox.shrink();
+    if (!(ref.watch(klavidorRotationUnfinishedProvider).value ?? false)) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: AppAlert(
@@ -163,11 +163,11 @@ class KemlockRotationNotice extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(context.t('kemlock.rotate.unfinished')),
+            Text(context.t('klavidor.rotate.unfinished')),
             TextButton(
               key: const ValueKey('rotation-go-on'),
-              onPressed: () => unawaited(showKemlockRotation(context)),
-              child: Text(context.t('kemlock.rotate.unfinished.goOn')),
+              onPressed: () => unawaited(showKlavidorRotation(context)),
+              child: Text(context.t('klavidor.rotate.unfinished.goOn')),
             ),
           ],
         ),
@@ -177,7 +177,7 @@ class KemlockRotationNotice extends ConsumerWidget {
 }
 
 /// Signs [options] for the PRF output made with [input], which a passkey's copy of the vault key is made under.
-typedef KemlockPrfAsserter = Future<KmPasskeyAssertion> Function(
+typedef KlavidorPrfAsserter = Future<KmPasskeyAssertion> Function(
   BuildContext context,
   WidgetRef ref,
   KmPasskeyOptions options,
@@ -186,7 +186,7 @@ typedef KemlockPrfAsserter = Future<KmPasskeyAssertion> Function(
 );
 
 /// The asserter of a replacement. Tests override it.
-final kemlockPrfAsserterProvider = Provider<KemlockPrfAsserter>((ref) => _assertForPrf);
+final klavidorPrfAsserterProvider = Provider<KlavidorPrfAsserter>((ref) => _assertForPrf);
 
 /// The phone's own passkey where the site names this app, else a security key over NFC or USB, as a proof is signed
 /// (`account_support.dart`), but asked for its PRF output.
@@ -198,9 +198,9 @@ Future<KmPasskeyAssertion> _assertForPrf(
   KmConnection connection,
 ) async {
   final server = connection.server;
-  final nfcMessage = context.t('kemlock.key.hold.ios');
+  final nfcMessage = context.t('klavidor.key.hold.ios');
   final nfcFailure = context.t('securityKeys.nfc.failed');
-  final pinBody = context.t('kemlock.key.pin');
+  final pinBody = context.t('klavidor.key.pin');
   final platform = ref.read(platformPasskeysProvider);
   final keys = ref.read(securityKeysProvider);
   final holds = ref.read(autoLockHoldsProvider);
@@ -240,24 +240,24 @@ Future<KmPasskeyAssertion> _assertForPrf(
 }
 
 /// Shows the sheet that replaces the account's vault key.
-Future<void> showKemlockRotation(BuildContext context, {bool newSecretKeyRequired = false}) => showAppBottomSheet<void>(
+Future<void> showKlavidorRotation(BuildContext context, {bool newSecretKeyRequired = false}) => showAppBottomSheet<void>(
   context,
-  label: context.t('kemlock.rotate.title'),
-  builder: (_) => KemlockRotationSheet(newSecretKeyRequired: newSecretKeyRequired),
+  label: context.t('klavidor.rotate.title'),
+  builder: (_) => KlavidorRotationSheet(newSecretKeyRequired: newSecretKeyRequired),
 );
 
-class KemlockRotationSheet extends ConsumerStatefulWidget {
-  const KemlockRotationSheet({super.key, this.newSecretKeyRequired = false});
+class KlavidorRotationSheet extends ConsumerStatefulWidget {
+  const KlavidorRotationSheet({super.key, this.newSecretKeyRequired = false});
 
   /// Offered because an old copy of the vault key for a passkey opened the vault: someone may have a copy, and the new
   /// Secret Key is not a choice.
   final bool newSecretKeyRequired;
 
   @override
-  ConsumerState<KemlockRotationSheet> createState() => _KemlockRotationSheetState();
+  ConsumerState<KlavidorRotationSheet> createState() => _KlavidorRotationSheetState();
 }
 
-class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> with AccountRun<KemlockRotationSheet> {
+class _KlavidorRotationSheetState extends ConsumerState<KlavidorRotationSheet> with AccountRun<KlavidorRotationSheet> {
   final _password = TextEditingController();
   late final AutoLockHolds _holds = ref.read(autoLockHoldsProvider);
   KmProfile? _profile;
@@ -372,8 +372,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
   /// Reads what this device keeps of a run. Asks no server.
   Future<({KmRotationPending? pending, bool spaceKeys})> _keeps() async {
-    final host = ref.read(kemlockHostProvider);
-    final rotations = ref.read(kemlockRotationsProvider);
+    final host = ref.read(klavidorHostProvider);
+    final rotations = ref.read(klavidorRotationsProvider);
     if (host == null) return (pending: null, spaceKeys: false);
     return (pending: await rotations.pending(host.values), spaceKeys: await rotations.spaceKeysToReplace(host.values));
   }
@@ -412,7 +412,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
   }
 
   Future<bool> _replacementOwed() async {
-    final host = ref.read(kemlockHostProvider);
+    final host = ref.read(klavidorHostProvider);
     if (host == null) return false;
     try {
       return await kmReplaceKeyOwed(host.values);
@@ -424,8 +424,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
   /// Notes, or forgets, that a replacement may not be over, for the notice on the vault's page.
   Future<void> _noteUnfinished(bool unfinished) async {
-    final host = ref.read(kemlockHostProvider);
-    final account = kemlockTargetOf(ref)?.accountId;
+    final host = ref.read(klavidorHostProvider);
+    final account = klavidorTargetOf(ref)?.accountId;
     if (host == null || account == null) return;
     try {
       if (unfinished) {
@@ -438,8 +438,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     }
     if (mounted) {
       ref
-        ..invalidate(kemlockRotationUnfinishedProvider)
-        ..invalidate(kemlockReplaceOwedProvider);
+        ..invalidate(klavidorRotationUnfinishedProvider)
+        ..invalidate(klavidorReplaceOwedProvider);
     }
   }
 
@@ -449,16 +449,16 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     Future<R> Function(KmRotation rotation, KmConnection connection, KmProfile profile) action, {
     bool running = false,
   }) => run((connection, account) async {
-    final host = ref.read(kemlockHostProvider);
-    final target = kemlockTargetOf(ref);
+    final host = ref.read(klavidorHostProvider);
+    final target = klavidorTargetOf(ref);
     if (host == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
     host.requireHome(target);
     final spaces = kmServerSpacesOf(host, target);
-    final changes = kemlockAccountChanges(ref, connection);
+    final changes = klavidorAccountChanges(ref, connection);
     final sync = ref.read(syncProvider.notifier);
     late final KmProfile profile;
     final rotation = ref
-        .read(kemlockRotationsProvider)
+        .read(klavidorRotationsProvider)
         .engine(
           connection: connection,
           values: host.values,
@@ -481,7 +481,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
   /// Keeps the new Secret Key where a sign-in looks for it, with the key version it belongs to.
   Future<void> _keepSecretKey(Uri server, KmProfile profile, KmSecretKeyV2 key, int keyVersion) async {
-    final keys = kemlockSecretKeysOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
     if (keys == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
     await keys.keep(server, userId: profile.userId, email: profile.email, v2: key, keyVersion: keyVersion);
     await keys.pinSecretKeyVersion(server, profile.email, 2);
@@ -489,8 +489,8 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
   /// [action] with the Secret Keys this device holds, which are wiped after it.
   Future<T> _withHeldKey<T>(KmProfile profile, Future<T> Function(KmHeldSecretKey held) action) async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     if (keys == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
     final held = await keys.held(Uri.parse(target.home.url), profile.userId);
     try {
@@ -591,21 +591,21 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(context.t('kemlock.rotate.forget.title')),
-        content: Text(context.t('kemlock.rotate.forget.body')),
+        title: Text(context.t('klavidor.rotate.forget.title')),
+        content: Text(context.t('klavidor.rotate.forget.body')),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(context.t('changePw.cancel'))),
           FilledButton(
             key: const ValueKey('rotation-forget-confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.t('kemlock.rotate.forget.confirm')),
+            child: Text(context.t('klavidor.rotate.forget.confirm')),
           ),
         ],
       ),
     );
-    final host = ref.read(kemlockHostProvider);
+    final host = ref.read(klavidorHostProvider);
     if (sure != true || host == null || !mounted) return;
-    await ref.read(kemlockRotationsProvider).forget(host.values);
+    await ref.read(klavidorRotationsProvider).forget(host.values);
     if (mounted) await _noteUnfinished(false);
     if (mounted) await _load();
   }
@@ -628,16 +628,16 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
   Future<void> _deleteUnreadable(KmRotationItem item) async {
     final sure = await showConfirmDialog(
       context,
-      title: context.t('kemlock.rotate.unreadable.confirm.title'),
-      body: Text(context.t('kemlock.rotate.unreadable.confirm.body', {'name': _itemName(context, item)})),
-      confirmLabel: context.t('kemlock.rotate.unreadable.delete'),
+      title: context.t('klavidor.rotate.unreadable.confirm.title'),
+      body: Text(context.t('klavidor.rotate.unreadable.confirm.body', {'name': _itemName(context, item)})),
+      confirmLabel: context.t('klavidor.rotate.unreadable.delete'),
       cancelLabel: context.t('changePw.cancel'),
     );
-    final host = ref.read(kemlockHostProvider);
-    final target = kemlockTargetOf(ref);
+    final host = ref.read(klavidorHostProvider);
+    final target = klavidorTargetOf(ref);
     if (!sure || !mounted || host == null || target == null) return;
-    final rotations = ref.read(kemlockRotationsProvider);
-    final lastSyncAt = ref.read(syncProvider).status[kemlockScope]?.lastSyncAt;
+    final rotations = ref.read(klavidorRotationsProvider);
+    final lastSyncAt = ref.read(syncProvider).status[klavidorScope]?.lastSyncAt;
     final sync = ref.read(syncProvider.notifier);
     setState(() {
       busy = true;
@@ -701,10 +701,10 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
 
   /// Deletes the trusted phone's wrapping keys that nothing needs ([settleRotationTrustKeys]).
   Future<void> _settleTrustKeys({bool running = false}) async {
-    final host = ref.read(kemlockHostProvider);
+    final host = ref.read(klavidorHostProvider);
     if (host == null) return;
-    final rotations = ref.read(kemlockRotationsProvider);
-    final wrapper = ref.read(kemlockTrustProvider).wrapper;
+    final rotations = ref.read(klavidorRotationsProvider);
+    final wrapper = ref.read(klavidorTrustProvider).wrapper;
     try {
       final settled = await settleRotationTrustKeys(host.values, wrapper, pending: () => rotations.pending(host.values), running: running);
       if (settled) _copy = null;
@@ -727,13 +727,13 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     _proofRefused = false;
     final typed = await showAppBottomSheet<TypedProof>(
       context,
-      label: context.t('kemlock.rotate.proof.title'),
+      label: context.t('klavidor.rotate.proof.title'),
       builder: (_) => _ProofStep(
         use: use,
         refused: refused,
         twoStep: profile.twoStep,
         canMail: profile.mail,
-        mail: () => kemlockAccountChanges(ref, connection).mailProofCode(),
+        mail: () => klavidorAccountChanges(ref, connection).mailProofCode(),
       ),
     );
     if (typed == null || !mounted) return null;
@@ -747,7 +747,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       if (!mounted) return false;
       final kept = await showAppBottomSheet<bool>(
         context,
-        label: context.t('kemlock.rotate.kit.title'),
+        label: context.t('klavidor.rotate.kit.title'),
         isDismissible: false,
         enableDrag: false,
         builder: (_) => _KitStep(pieces: pieces),
@@ -755,7 +755,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       if (kept != true) return false;
     }
     if (save.secretKey case final key?) {
-      final target = kemlockTargetOf(ref);
+      final target = klavidorTargetOf(ref);
       if (!mounted || target == null) return false;
       final sheet = KmEmergencySheetText(
         serverUrl: target.home.url,
@@ -765,7 +765,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       );
       final kept = await showAppBottomSheet<bool>(
         context,
-        label: context.t('kemlock.acct.secretKey.new.title'),
+        label: context.t('klavidor.acct.secretKey.new.title'),
         isDismissible: false,
         enableDrag: false,
         builder: (sheetContext) => EmergencySheetStep(
@@ -786,7 +786,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
         final options = await KmTwoStepApi(connection).proofWebauthnOptions();
         if (options == null || !mounted) return null;
         // Signed for its PRF output alone: the assertion goes to no server
-        final assertion = await ref.read(kemlockPrfAsserterProvider)(
+        final assertion = await ref.read(klavidorPrfAsserterProvider)(
           context,
           ref,
           KmPasskeyOptions(sealedChallenge: '', challenge: randomBytes(32), rpId: options.rpId, credentialIds: [passkey.credentialId]),
@@ -808,15 +808,15 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
         barrierDismissible: false,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: Text(context.t('kemlock.rotate.passkey.title')),
-          content: Text(context.t('kemlock.rotate.passkey.body')),
+          title: Text(context.t('klavidor.rotate.passkey.title')),
+          content: Text(context.t('klavidor.rotate.passkey.body')),
           actions: [
             TextButton(
               key: const ValueKey('rotation-passkey-skip'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(context.t('kemlock.rotate.passkey.skip')),
+              child: Text(context.t('klavidor.rotate.passkey.skip')),
             ),
-            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(context.t('kemlock.rotate.passkey.again'))),
+            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(context.t('klavidor.rotate.passkey.again'))),
           ],
         ),
       ) ??
@@ -830,9 +830,9 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     int keyVersion,
   ) async {
     if (_copy case final made?) return made;
-    final host = ref.read(kemlockHostProvider);
+    final host = ref.read(klavidorHostProvider);
     try {
-      final trust = ref.read(kemlockTrustProvider);
+      final trust = ref.read(klavidorTrustProvider);
       // A key an earlier try made is in the way of another
       await _settleTrustKeys(running: true);
       final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, accountId);
@@ -865,11 +865,11 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
   /// "Trust this phone" again, for one the replacement went through without.
   Future<void> _trustAgain() async {
     final trusted = await run((connection, account) async {
-      final host = ref.read(kemlockHostProvider);
-      final target = kemlockTargetOf(ref);
+      final host = ref.read(klavidorHostProvider);
+      final target = klavidorTargetOf(ref);
       if (host == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
       host.requireHome(target);
-      final trust = ref.read(kemlockTrustProvider);
+      final trust = ref.read(klavidorTrustProvider);
       final tag = kmTrustTag(ref.read(vaultControllerProvider).vault.id, account.accountId);
       // What a replacement noted about the keys says nothing of the ones this makes
       host.values.remove(keyRotationTrust);
@@ -894,13 +894,13 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     if (trusted == null || !mounted) return;
     setState(() {
       _trustLeftOut = !trusted;
-      notice = context.t(trusted ? 'kemlock.rotate.trustedAgain' : 'kemlock.trust.dead');
+      notice = context.t(trusted ? 'klavidor.rotate.trustedAgain' : 'klavidor.trust.dead');
     });
   }
 
   /// The new Recovery Kit once more, for whoever shows that the vault is theirs.
   Future<void> _revealKit() async {
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.rotate.kit.show')) || !mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('klavidor.rotate.kit.show')) || !mounted) return;
     setState(() => _showKit = true);
   }
 
@@ -911,7 +911,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     final unnamed = items.length - named.length;
     return [
       ...named,
-      if (unnamed > 0) context.t('kemlock.rotate.unnamed', {'count': unnamed}),
+      if (unnamed > 0) context.t('klavidor.rotate.unnamed', {'count': unnamed}),
     ].join(', ');
   }
 
@@ -919,18 +919,18 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     if (item.name case final name?) return name;
     // The account's report settings have no kind a person would know
     final kind = item.kind == 'settings' ? null : context.t('links.kind.${item.kind}');
-    return context.t('kemlock.rotate.unreadable.unnamed', {'kind': kind ?? '…'});
+    return context.t('klavidor.rotate.unreadable.unnamed', {'kind': kind ?? '…'});
   }
 
   /// The words for [issue]; with [keysIn] the new keys are already in use, which some of them have to say.
   String _issueText(BuildContext context, KmRotationIssue issue, {bool keysIn = false}) {
     // A cancel with a run kept drops nothing: the kit and Secret Key of it still count
-    if (issue == KmRotationIssue.cancelled && _pending != null) return context.t('kemlock.rotate.problem.cancelledPending');
+    if (issue == KmRotationIssue.cancelled && _pending != null) return context.t('klavidor.rotate.problem.cancelledPending');
     final after = switch (issue) {
       KmRotationIssue.failed || KmRotationIssue.unreachable || KmRotationIssue.signInAgain || KmRotationIssue.accountBusy => keysIn,
       _ => false,
     };
-    return context.t('kemlock.rotate.problem.${issue.name}${after ? '.keysIn' : ''}');
+    return context.t('klavidor.rotate.problem.${issue.name}${after ? '.keysIn' : ''}');
   }
 
   /// [child] as a screen reader says when it comes up: of its own accord it says errors only. Merged, as the alert keeps its
@@ -955,7 +955,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.autorenew_rounded),
-        title: context.t('kemlock.rotate.title'),
+        title: context.t('klavidor.rotate.title'),
         actions: [
           accountClose(context, busy: busy),
           if (result != null)
@@ -964,30 +964,30 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
             FilledButton(
               key: const ValueKey('rotation-forget'),
               onPressed: busy ? null : () => unawaited(_forget()),
-              child: Text(context.t('kemlock.rotate.forget.confirm')),
+              child: Text(context.t('klavidor.rotate.forget.confirm')),
             )
           else if (unread)
             FilledButton(
               key: const ValueKey('rotation-retry'),
               onPressed: () => unawaited(_load()),
-              child: Text(context.t('kemlock.rotate.retry')),
+              child: Text(context.t('klavidor.rotate.retry')),
             )
           else if (pending != null) ...[
             TextButton(
               key: const ValueKey('rotation-abandon'),
               onPressed: busy ? null : () => unawaited(_abandon()),
-              child: Text(context.t('kemlock.rotate.pending.abandon')),
+              child: Text(context.t('klavidor.rotate.pending.abandon')),
             ),
             FilledButton(
               key: const ValueKey('rotation-resume'),
               onPressed: ready && profile != null ? () => unawaited(_resume()) : null,
-              child: Text(context.t('kemlock.rotate.pending.resume')),
+              child: Text(context.t('klavidor.rotate.pending.resume')),
             ),
           ] else if (finishing)
             FilledButton(
               key: const ValueKey('rotation-spaces'),
               onPressed: ready ? () => unawaited(_resume(spaces: true)) : null,
-              child: Text(context.t('kemlock.rotate.spaces.finish')),
+              child: Text(context.t('klavidor.rotate.spaces.finish')),
             )
           else if (plan != null)
             FilledButton(
@@ -995,7 +995,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
               onPressed: ready && !_serverFirst && _blocking(plan).isEmpty && (plan.older.isEmpty || _leaveOlder)
                   ? () => unawaited(_rotate())
                   : null,
-              child: Text(context.t('kemlock.rotate.start')),
+              child: Text(context.t('klavidor.rotate.start')),
             ),
         ],
         children: [
@@ -1008,38 +1008,38 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
             if (problem.named.isNotEmpty && problem.issue != KmRotationIssue.unreadableItems) SheetText(_itemNames(context, problem.named)),
           ],
           if (error is! KmRotationError) ?alert,
-          if (_failedAfterShown) _warning(context.t('kemlock.rotate.notReplaced')),
-          if (_dropped) _announced(AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.rotate.dropped')))),
+          if (_failedAfterShown) _warning(context.t('klavidor.rotate.notReplaced')),
+          if (_dropped) _announced(AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.rotate.dropped')))),
           if (busy) ...[if (_progress case final progress?) _phase(context, progress), const LinearProgressIndicator()],
           if (result != null)
             ..._outcome(context, result)
           else if (stuck)
-            _warning(context.t('kemlock.rotate.problem.${pending.unreadable ? 'unreadableJournal' : 'otherAccount'}'))
+            _warning(context.t('klavidor.rotate.problem.${pending.unreadable ? 'unreadableJournal' : 'otherAccount'}'))
           else if (pending != null) ...[
-            _warning(context.t('kemlock.rotate.pending.body')),
+            _warning(context.t('klavidor.rotate.pending.body')),
             if (_stopped case final stopped?) ...[
               if (stopped.issue case final issue?) _warning(_issueText(context, issue)),
               if (stopped.issueItems.isNotEmpty && stopped.issue != KmRotationIssue.unreadableItems)
                 SheetText(_itemNames(context, stopped.issueItems)),
-              _warning(context.t('kemlock.rotate.notInstalled')),
+              _warning(context.t('klavidor.rotate.notInstalled')),
             ],
             if (needsPassword) _passwordField(context),
           ] else if (finishing) ...[
-            _warning(context.t('kemlock.rotate.spaces.body')),
+            _warning(context.t('klavidor.rotate.spaces.body')),
             if (needsPassword) _passwordField(context),
           ] else if (plan != null) ...[
             if (_spaceKeys) ...[
-              _warning(context.t('kemlock.rotate.spaces.keys')),
+              _warning(context.t('klavidor.rotate.spaces.keys')),
               if (needsPassword && _blocking(plan).isNotEmpty) _passwordField(context),
               TextButton(
                 key: const ValueKey('rotation-space-keys'),
                 onPressed: ready ? () => unawaited(_resume(spaces: true)) : null,
-                child: Text(context.t('kemlock.rotate.spaces.finish')),
+                child: Text(context.t('klavidor.rotate.spaces.finish')),
               ),
             ],
             ..._planned(context, plan),
           ],
-          if (_deleteProblem case final problem?) _warning(context.t('kemlock.rotate.unreadable.problem.${problem.name}')),
+          if (_deleteProblem case final problem?) _warning(context.t('klavidor.rotate.unreadable.problem.${problem.name}')),
           if (result == null && !stuck)
             for (final item in _unopened)
               Wrap(
@@ -1051,7 +1051,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
                   TextButton(
                     key: ValueKey('rotation-delete-${item.id}'),
                     onPressed: busy ? null : () => unawaited(_deleteUnreadable(item)),
-                    child: Text(context.t('kemlock.rotate.unreadable.delete')),
+                    child: Text(context.t('klavidor.rotate.unreadable.delete')),
                   ),
                 ],
               ),
@@ -1069,7 +1069,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
   Widget _passwordField(BuildContext context) => accountField(
     context,
     controller: _password,
-    label: context.t('kemlock.acct.password.current'),
+    label: context.t('klavidor.acct.password.current'),
     enabled: !busy,
     obscure: true,
     autofill: const [AutofillHints.password],
@@ -1095,16 +1095,16 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
       'rotation-someone',
       value: _copied,
       onChanged: widget.newSecretKeyRequired || _owed ? null : (on) => setState(() => _mayBeCopied = on),
-      title: context.t('kemlock.rotate.someone'),
-      subtitle: context.t('kemlock.rotate.someoneHint'),
+      title: context.t('klavidor.rotate.someone'),
+      subtitle: context.t('klavidor.rotate.someoneHint'),
     );
     // Nothing of the run is promised then; a switch the person set can be set back
-    if (_serverFirst) return [_warning(context.t('kemlock.rotate.problem.unsupportedServer')), someone];
+    if (_serverFirst) return [_warning(context.t('klavidor.rotate.problem.unsupportedServer')), someone];
     return [
-      SheetText(context.t('kemlock.rotate.body')),
-      SheetText(context.t('kemlock.rotate.others')),
+      SheetText(context.t('klavidor.rotate.body')),
+      SheetText(context.t('klavidor.rotate.others')),
       for (final blocker in _blocking(plan)) ...[
-        _warning(context.t('kemlock.rotate.problem.${blocker.issue.name}')),
+        _warning(context.t('klavidor.rotate.problem.${blocker.issue.name}')),
         if (blocker.space case final space?) SheetText(_spaceName(space)),
       ],
       if (plan.held.isNotEmpty) SheetText(_itemNames(context, plan.held)),
@@ -1113,57 +1113,57 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
           'rotation-drop-conflicts',
           value: _dropConflicts,
           onChanged: (on) => setState(() => _dropConflicts = on),
-          title: context.t('kemlock.rotate.dropConflicts'),
-          subtitle: context.t('kemlock.rotate.dropConflictsHint', {'count': plan.conflicts}),
+          title: context.t('klavidor.rotate.dropConflicts'),
+          subtitle: context.t('klavidor.rotate.dropConflictsHint', {'count': plan.conflicts}),
         ),
       if (_blocking(plan).isEmpty) ...[
-        if (plan.spaces > 0) SheetText(context.t('kemlock.rotate.spaces.move')),
+        if (plan.spaces > 0) SheetText(context.t('klavidor.rotate.spaces.move')),
         if (plan.reconfirmSpaces.isNotEmpty)
-          _warning(context.t('kemlock.rotate.reconfirm', {'spaces': plan.reconfirmSpaces.map(_spaceName).join(', ')})),
+          _warning(context.t('klavidor.rotate.reconfirm', {'spaces': plan.reconfirmSpaces.map(_spaceName).join(', ')})),
         if (plan.spacesLosingKeys.isNotEmpty)
-          _warning(context.t('kemlock.rotate.losingKeys.after', {'spaces': plan.spacesLosingKeys.map(_spaceName).join(', ')})),
-        if (plan.replicas.isNotEmpty) SheetText(context.t('kemlock.rotate.copies', {'servers': plan.replicas.join(', ')})),
+          _warning(context.t('klavidor.rotate.losingKeys.after', {'spaces': plan.spacesLosingKeys.map(_spaceName).join(', ')})),
+        if (plan.replicas.isNotEmpty) SheetText(context.t('klavidor.rotate.copies', {'servers': plan.replicas.join(', ')})),
         someone,
-        if (plan.spaces > 0 && !_copied) SheetText(context.t('kemlock.rotate.spaces.keysStay')),
+        if (plan.spaces > 0 && !_copied) SheetText(context.t('klavidor.rotate.spaces.keysStay')),
         if (plan.canNewSecretKey)
           _switch(
             'rotation-new-secret-key',
             value: makesKey,
             onChanged: _copied ? null : (on) => setState(() => _newSecretKey = on),
-            title: context.t('kemlock.rotate.secretKey.make'),
-            subtitle: context.t(makesKey ? 'kemlock.rotate.secretKey.makeHint' : 'kemlock.rotate.secretKey.keepHint'),
+            title: context.t('klavidor.rotate.secretKey.make'),
+            subtitle: context.t(makesKey ? 'klavidor.rotate.secretKey.makeHint' : 'klavidor.rotate.secretKey.keepHint'),
           ),
         _switch(
           'rotation-kit',
           // With no password, the kit is what is left if the passkeys are lost
           value: _makeKit || !plan.hasPassword,
           onChanged: !plan.hasPassword ? null : (on) => setState(() => _makeKit = on),
-          title: context.t('kemlock.rotate.kit.make'),
-          subtitle: context.t(plan.hasKit ? 'kemlock.rotate.kit.replaces' : 'kemlock.rotate.kit.none'),
+          title: context.t('klavidor.rotate.kit.make'),
+          subtitle: context.t(plan.hasKit ? 'klavidor.rotate.kit.replaces' : 'klavidor.rotate.kit.none'),
         ),
         if (plan.passkeys.isNotEmpty)
           SheetText(
             context.t(
               keepsPasskeys
-                  ? 'kemlock.rotate.passkeys'
+                  ? 'klavidor.rotate.passkeys'
                   : plan.canWrapPasskeys
-                  ? 'kemlock.rotate.passkeysLost'
-                  : 'kemlock.rotate.passkeysGone',
+                  ? 'klavidor.rotate.passkeysLost'
+                  : 'klavidor.rotate.passkeysGone',
               {'count': plan.passkeys.length},
             ),
           ),
-        if (plan.asContact > 0) SheetText(context.t('kemlock.rotate.asContact', {'count': plan.asContact})),
-        if (plan.contacts.isNotEmpty) SheetText(context.t('kemlock.rotate.contacts')),
+        if (plan.asContact > 0) SheetText(context.t('klavidor.rotate.asContact', {'count': plan.asContact})),
+        if (plan.contacts.isNotEmpty) SheetText(context.t('klavidor.rotate.contacts')),
         for (final contact in plan.contacts) ..._contact(context, contact),
         if (plan.older.isNotEmpty) ...[
-          _warning(context.t('kemlock.rotate.older', {'count': plan.older.length})),
+          _warning(context.t('klavidor.rotate.older', {'count': plan.older.length})),
           SheetText(_itemNames(context, plan.older)),
           _switch(
             'rotation-leave-older',
             value: _leaveOlder,
             onChanged: (on) => setState(() => _leaveOlder = on),
-            title: context.t('kemlock.rotate.leaveOlder'),
-            subtitle: context.t('kemlock.rotate.leaveOlderHint'),
+            title: context.t('klavidor.rotate.leaveOlder'),
+            subtitle: context.t('klavidor.rotate.leaveOlderHint'),
           ),
         ],
         if (plan.hasPassword) _passwordField(context),
@@ -1176,11 +1176,11 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     final bundle = contact.bundle;
     return [
       Text(
-        contact.email.isEmpty ? context.t('kemlock.acct.emergency.unknownAddress') : contact.email,
+        contact.email.isEmpty ? context.t('klavidor.acct.emergency.unknownAddress') : contact.email,
         style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w600),
       ),
       if (digits == null || bundle == null)
-        _warning(context.t('kemlock.rotate.contactUnchecked'))
+        _warning(context.t('klavidor.rotate.contactUnchecked'))
       else
         KeyedSubtree(
           key: ValueKey('rotation-plan-$_loads-${contact.grantId}'),
@@ -1211,9 +1211,9 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     return Semantics(
       container: true,
       liveRegion: true,
-      label: context.t(counted ? 'kemlock.rotate.phaseName.$phase' : 'kemlock.rotate.phase.$phase'),
+      label: context.t(counted ? 'klavidor.rotate.phaseName.$phase' : 'klavidor.rotate.phase.$phase'),
       excludeSemantics: true,
-      child: SheetText(context.t('kemlock.rotate.phase.$phase', {'done': progress.done, 'total': progress.total})),
+      child: SheetText(context.t('klavidor.rotate.phase.$phase', {'done': progress.done, 'total': progress.total})),
     );
   }
 
@@ -1223,66 +1223,68 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
     final unkept = issue == KmRotationIssue.notStored;
     return [
       switch (result.stage) {
-        KmRotationStage.done => _announced(AppAlert(severity: AlertSeverity.success, child: Text(context.t('kemlock.rotate.done')))),
+        KmRotationStage.done => _announced(AppAlert(severity: AlertSeverity.success, child: Text(context.t('klavidor.rotate.done')))),
         // "On any device" only where another one knows what is left
         KmRotationStage.spacesPending => _warning(
-          context.t(result.finishOnThisDevice ? 'kemlock.rotate.spaces.pendingHere' : 'kemlock.rotate.spaces.pending'),
+          context.t(result.finishOnThisDevice ? 'klavidor.rotate.spaces.pendingHere' : 'klavidor.rotate.spaces.pending'),
         ),
-        KmRotationStage.signInNeeded => _warning(context.t('kemlock.rotate.signInNeeded')),
+        KmRotationStage.signInNeeded => _warning(context.t('klavidor.rotate.signInNeeded')),
         // Only where the server surely never took this try's keys is anything of it to destroy
         KmRotationStage.superseded => _announced(
           AppAlert(
             severity: result.mayHaveBeenInstalled ? AlertSeverity.warning : AlertSeverity.info,
-            child: Text(context.t(result.mayHaveBeenInstalled ? 'kemlock.rotate.superseded.keep' : 'kemlock.rotate.superseded')),
+            child: Text(context.t(result.mayHaveBeenInstalled ? 'klavidor.rotate.superseded.keep' : 'klavidor.rotate.superseded')),
           ),
         ),
-        KmRotationStage.notInstalled => _warning(context.t('kemlock.rotate.notInstalled')),
+        KmRotationStage.notInstalled => _warning(context.t('klavidor.rotate.notInstalled')),
       },
       if (issue != null && issue != KmRotationIssue.spacesPending) _warning(_issueText(context, issue, keysIn: inPlace)),
       if (result.issueItems.isNotEmpty) SheetText(_itemNames(context, result.issueItems)),
       // Which kit and Secret Key count from here on, and which to destroy
-      if (inPlace && !_replaced) SheetText(context.t('kemlock.rotate.valid.unchanged')),
+      if (inPlace && !_replaced) SheetText(context.t('klavidor.rotate.valid.unchanged')),
       if (inPlace && _replaced) ...[
-        _warning(context.t(result.kitPieces != null ? 'kemlock.rotate.valid.kit' : 'kemlock.rotate.valid.noKit')),
+        _warning(context.t(result.kitPieces != null ? 'klavidor.rotate.valid.kit' : 'klavidor.rotate.valid.noKit')),
         if (result.newSecretKey != null)
-          _warning(context.t('kemlock.rotate.valid.secretKey'))
+          _warning(context.t('klavidor.rotate.valid.secretKey'))
         else if (_profile?.secretKeyVersion == 2)
-          SheetText(context.t('kemlock.rotate.valid.secretKeyKept')),
+          SheetText(context.t('klavidor.rotate.valid.secretKeyKept')),
       ],
       if (inPlace && _trustLeftOut) ...[
-        _warning(context.t('kemlock.rotate.trustLost')),
+        _warning(context.t('klavidor.rotate.trustLost')),
         TextButton(
           key: const ValueKey('rotation-trust'),
           onPressed: busy ? null : () => unawaited(_trustAgain()),
-          child: Text(context.t('kemlock.rotate.trustAgain')),
+          child: Text(context.t('klavidor.rotate.trustAgain')),
         ),
       ],
-      if (result.leftBehind.isNotEmpty) _warning(context.t('kemlock.rotate.leftBehind', {'items': _itemNames(context, result.leftBehind)})),
-      if (result.finishOnThisDevice) _warning(context.t('kemlock.rotate.spaces.thisPhone')),
+      if (result.leftBehind.isNotEmpty)
+        _warning(context.t('klavidor.rotate.leftBehind', {'items': _itemNames(context, result.leftBehind)})),
+      if (result.finishOnThisDevice) _warning(context.t('klavidor.rotate.spaces.thisPhone')),
       for (final (:space, :reason, :items) in result.spaceIssues)
-        SheetText(context.t('kemlock.rotate.space.${reason.name}', {'space': _spaceName(space), 'count': items.length})),
+        SheetText(context.t('klavidor.rotate.space.${reason.name}', {'space': _spaceName(space), 'count': items.length})),
       if (result.spacesLosingKeys.isNotEmpty)
-        _warning(context.t('kemlock.rotate.losingKeys', {'spaces': result.spacesLosingKeys.map(_spaceName).join(', ')})),
+        _warning(context.t('klavidor.rotate.losingKeys', {'spaces': result.spacesLosingKeys.map(_spaceName).join(', ')})),
       if (result.spacesToAsk.isNotEmpty)
-        _warning(context.t('kemlock.rotate.spacesToAsk', {'spaces': result.spacesToAsk.map(_spaceName).join(', ')})),
+        _warning(context.t('klavidor.rotate.spacesToAsk', {'spaces': result.spacesToAsk.map(_spaceName).join(', ')})),
       if (result.reconfirmSpaces.isNotEmpty)
-        _warning(context.t('kemlock.rotate.reconfirm', {'spaces': result.reconfirmSpaces.map(_spaceName).join(', ')})),
-      if (result.replicasPending.isNotEmpty) _warning(context.t('kemlock.rotate.replicas', {'servers': result.replicasPending.join(', ')})),
+        _warning(context.t('klavidor.rotate.reconfirm', {'spaces': result.reconfirmSpaces.map(_spaceName).join(', ')})),
+      if (result.replicasPending.isNotEmpty)
+        _warning(context.t('klavidor.rotate.replicas', {'servers': result.replicasPending.join(', ')})),
       if (result.replicasKeepingOldCopies.isNotEmpty)
-        _warning(context.t('kemlock.rotate.replicasOutdated', {'servers': result.replicasKeepingOldCopies.join(', ')})),
+        _warning(context.t('klavidor.rotate.replicasOutdated', {'servers': result.replicasKeepingOldCopies.join(', ')})),
       if (result.fingerprint case final fingerprint?) ...[
-        SheetText(context.t('kemlock.rotate.fingerprint')),
+        SheetText(context.t('klavidor.rotate.fingerprint')),
         Text(fingerprint, style: AppType.mono(fontSize: 15, color: context.palette.text)),
       ],
-      if (result.newSecretKey != null && !unkept) SheetText(context.t('kemlock.rotate.newSecretKey')),
+      if (result.newSecretKey != null && !unkept) SheetText(context.t('klavidor.rotate.newSecretKey')),
       if (result.droppedPasskeys.isNotEmpty)
         _warning(
-          context.t(_safe == false ? 'kemlock.rotate.droppedPasskeys.oldServer' : 'kemlock.rotate.droppedPasskeys', {
+          context.t(_safe == false ? 'klavidor.rotate.droppedPasskeys.oldServer' : 'klavidor.rotate.droppedPasskeys', {
             'count': result.droppedPasskeys.length,
           }),
         ),
-      if (result.droppedContacts > 0) SheetText(context.t('kemlock.rotate.droppedContacts', {'count': result.droppedContacts})),
-      if (result.droppedRecovery > 0) SheetText(context.t('kemlock.rotate.droppedRecovery', {'count': result.droppedRecovery})),
+      if (result.droppedContacts > 0) SheetText(context.t('klavidor.rotate.droppedContacts', {'count': result.droppedContacts})),
+      if (result.droppedRecovery > 0) SheetText(context.t('klavidor.rotate.droppedRecovery', {'count': result.droppedRecovery})),
       if (result.kitPieces case final pieces?) ...[
         if (_showKit)
           _Pieces(pieces: pieces)
@@ -1290,7 +1292,7 @@ class _KemlockRotationSheetState extends ConsumerState<KemlockRotationSheet> wit
           TextButton(
             key: const ValueKey('rotation-kit-show'),
             onPressed: () => unawaited(_revealKit()),
-            child: Text(context.t('kemlock.rotate.kit.show')),
+            child: Text(context.t('klavidor.rotate.kit.show')),
           ),
       ],
     ];
@@ -1348,7 +1350,7 @@ class _ProofStepState extends State<_ProofStep> {
     final passkey = _mode == ProofMode.passkey;
     return SyncSheetFrame(
       icon: const Icon(Icons.verified_user_outlined),
-      title: context.t('kemlock.rotate.proof.title'),
+      title: context.t('klavidor.rotate.proof.title'),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('changePw.cancel'))),
         FilledButton(
@@ -1356,18 +1358,18 @@ class _ProofStepState extends State<_ProofStep> {
           onPressed: passkey || _code.text.trim().isNotEmpty
               ? () => Navigator.of(context).pop(TypedProof(code: passkey ? '' : _code.text, passkey: passkey))
               : null,
-          child: Text(context.t('kemlock.continue')),
+          child: Text(context.t('klavidor.continue')),
         ),
       ],
       children: [
         SheetText(
           context.t(switch (widget.use) {
-            KmRotationProofUse.install => 'kemlock.rotate.proof.install',
-            KmRotationProofUse.previousKeys => 'kemlock.rotate.proof.previousKeys',
+            KmRotationProofUse.install => 'klavidor.rotate.proof.install',
+            KmRotationProofUse.previousKeys => 'klavidor.rotate.proof.previousKeys',
           }),
         ),
-        if (widget.refused) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.rotate.problem.proofRefused'))),
-        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.rotate.proof.mailFailed'))),
+        if (widget.refused) AppAlert(severity: AlertSeverity.error, child: Text(context.t('klavidor.rotate.problem.proofRefused'))),
+        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('klavidor.rotate.proof.mailFailed'))),
         FreshProofFields(
           code: _code,
           password: _unused,
@@ -1403,7 +1405,7 @@ class _Pieces extends StatelessWidget {
       children: [
         for (final (index, piece) in pieces.indexed) ...[
           Text(
-            context.t('kemlock.rotate.kit.piece', {'number': index + 1, 'count': pieces.length}),
+            context.t('klavidor.rotate.kit.piece', {'number': index + 1, 'count': pieces.length}),
             style: AppType.body2.copyWith(color: p.textSecondary),
           ),
           SecretSelection(
@@ -1418,7 +1420,7 @@ class _Pieces extends StatelessWidget {
               key: ValueKey('rotation-kit-save-$index'),
               onPressed: () => save(index),
               icon: const Icon(Icons.save_alt_rounded, size: 18),
-              label: Text(context.t('kemlock.rotate.kit.save', {'number': index + 1})),
+              label: Text(context.t('klavidor.rotate.kit.save', {'number': index + 1})),
             ),
         ],
       ],
@@ -1461,10 +1463,10 @@ class _KitStepState extends ConsumerState<_KitStep> {
     try {
       final name = 'klavidor-recovery-kit-${index + 1}.txt';
       final result = await ref.read(fileServiceProvider).saveFile(name, bytes, mimeType: 'text/plain');
-      if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.rotate.kit.saved'));
+      if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('klavidor.rotate.kit.saved'));
     } on Object catch (error) {
       debugPrint('Saving the Recovery Kit failed: ${error.runtimeType}');
-      if (mounted) setState(() => _notice = context.t('kemlock.rotate.kit.saveFailed'));
+      if (mounted) setState(() => _notice = context.t('klavidor.rotate.kit.saveFailed'));
     }
   }
 
@@ -1473,7 +1475,7 @@ class _KitStepState extends ConsumerState<_KitStep> {
     canPop: false,
     child: SyncSheetFrame(
       icon: const Icon(Icons.health_and_safety_outlined),
-      title: context.t('kemlock.rotate.kit.title'),
+      title: context.t('klavidor.rotate.kit.title'),
       actions: [
         TextButton(
           key: const ValueKey('rotation-kit-cancel'),
@@ -1483,17 +1485,17 @@ class _KitStepState extends ConsumerState<_KitStep> {
         FilledButton(
           key: const ValueKey('rotation-kit-done'),
           onPressed: _matches ? () => Navigator.of(context).pop(true) : null,
-          child: Text(context.t('kemlock.continue')),
+          child: Text(context.t('klavidor.continue')),
         ),
       ],
       children: [
-        SheetText(context.t('kemlock.rotate.kit.body')),
+        SheetText(context.t('klavidor.rotate.kit.body')),
         if (_notice case final notice?) AppAlert(severity: AlertSeverity.info, child: Text(notice)),
         _Pieces(pieces: widget.pieces, onSave: (index) => unawaited(_save(index))),
         accountField(
           context,
           controller: _typed,
-          label: context.t('kemlock.rotate.kit.type', {'number': _asked + 1}),
+          label: context.t('klavidor.rotate.kit.type', {'number': _asked + 1}),
           fieldKey: const ValueKey('rotation-kit-typed'),
         ),
       ],

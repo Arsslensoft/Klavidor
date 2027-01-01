@@ -21,9 +21,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
-import 'package:kemlock_core/vault/export_archive.dart';
+import 'package:klavidor_core/vault/export_archive.dart';
 
-export 'package:kemlock_core/vault/export_archive.dart';
+export 'package:klavidor_core/vault/export_archive.dart';
 
 /// Writes an archive of [exportJson] and [files] to [path], one file at a
 /// time, so only one is in memory at once. A file is named `files/<id>`,

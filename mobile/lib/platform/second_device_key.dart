@@ -9,14 +9,14 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 
 import '../crypto/account/encoding.dart';
 import '../crypto/bytes.dart' show randomBytes;
-import '../features/sync/kemlock/km_device_key.dart';
-import '../features/sync/kemlock/km_device_proof.dart';
-import '../features/sync/kemlock/km_host.dart' show KmFlushedValues, KmVaultValues;
-import '../features/sync/kemlock/km_session.dart' show keyKemlockSession;
+import '../features/sync/klavidor/km_device_key.dart';
+import '../features/sync/klavidor/km_device_proof.dart';
+import '../features/sync/klavidor/km_host.dart' show KmFlushedValues, KmVaultValues;
+import '../features/sync/klavidor/km_session.dart' show keyKlavidorSession;
 import 'device_keys.dart';
 
 /// The member of a session's key reference that names the second key.
@@ -97,7 +97,7 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
 
   /// The stored session and its key reference, when they are of this DPoP key.
   Future<({Map<String, Object?> session, Map<String, Object?> deviceKey})?> _stored() async {
-    final session = await (load ?? values!.load)(keyKemlockSession);
+    final session = await (load ?? values!.load)(keyKlavidorSession);
     if (session is! Map<String, Object?>) return null;
     final deviceKey = session['deviceKey'];
     if (deviceKey is! Map<String, Object?> || deviceKey['tag'] != reference['tag'] || deviceKey['scalar'] != reference['scalar']) {
@@ -111,7 +111,7 @@ class PhoneSecondKeyStore implements KmSecondKeyStore {
     if (values == null) return true;
     final stored = await _stored();
     if (stored == null) return false;
-    await values.save(keyKemlockSession, {
+    await values.save(keyKlavidorSession, {
       ...stored.session,
       'deviceKey': {...stored.deviceKey, kmSecondKeyEntry: entry},
     });

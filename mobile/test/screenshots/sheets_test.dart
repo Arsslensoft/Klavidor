@@ -3,21 +3,21 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' show readPrivateKey;
-import 'package:kemlock/crypto/keys/pkcs8.dart';
-import 'package:kemlock/crypto/keys/sshsig.dart';
-import 'package:kemlock/features/keys/generate_key_sheet.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/sign_sheet.dart';
-import 'package:kemlock/features/keys/verify_sheet.dart';
-import 'package:kemlock/features/lock/unlock_method_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' show readPrivateKey;
+import 'package:klavidor/crypto/keys/pkcs8.dart';
+import 'package:klavidor/crypto/keys/sshsig.dart';
+import 'package:klavidor/features/keys/generate_key_sheet.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/sign_sheet.dart';
+import 'package:klavidor/features/keys/verify_sheet.dart';
+import 'package:klavidor/features/lock/unlock_method_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
@@ -196,8 +196,8 @@ void main() {
 
     // openspec: add-post-quantum-pgp, task 8.5: the sheet of each new key type
     for (final (shot, path, title) in [
-      ('standard', 'kemlock/pgp-pq-standard.unprotected.asc', 'Ada, post-quantum'),
-      ('gnupg', 'kemlock/pgp-pq-gnupg.unprotected.asc', 'Ada, for GnuPG'),
+      ('standard', 'klavidor/pgp-pq-standard.unprotected.asc', 'Ada, post-quantum'),
+      ('gnupg', 'klavidor/pgp-pq-gnupg.unprotected.asc', 'Ada, for GnuPG'),
     ]) {
       testScreenshot('sheets: a post-quantum PGP key, $shot, $name', (tester) async {
         await keysFilter(tester, brightness);

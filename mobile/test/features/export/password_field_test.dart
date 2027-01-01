@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/transfer_widgets.dart';
+import 'package:klavidor/features/export/transfer_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

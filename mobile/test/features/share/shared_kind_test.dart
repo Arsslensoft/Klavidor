@@ -7,8 +7,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/share/shared_kind.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/features/share/shared_kind.dart';
+import 'package:klavidor/platform/shared_items.dart';
 
 Uint8List fixture(String path) => File('test/fixtures/$path').readAsBytesSync();
 

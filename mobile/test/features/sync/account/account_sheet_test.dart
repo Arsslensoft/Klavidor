@@ -1,9 +1,9 @@
 // The account area (Settings > Sync > Account and security): who the account is, and the places its settings are.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/account/account_sheet.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/platform/push.dart';
-import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:klavidor/features/sync/account/account_sheet.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/platform/push.dart';
+import 'package:klavidor/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../fakes/fake_push_tokens.dart';
@@ -19,27 +19,27 @@ void main() {
 
   testWidgets('lists the account areas for a password account', (tester) async {
     final routes = await _routes();
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
-    expect(find.text(t('kemlock.acct.body', {'email': accountEmail})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.body', {'email': accountEmail})), findsOneWidget);
     for (final key in ['password', 'email', 'two-step', 'passkeys', 'secret-key', 'rotation', 'emergency', 'breach', 'delete']) {
       expect(find.byKey(ValueKey('account-$key')), findsOneWidget, reason: key);
     }
-    expect(find.text(t('kemlock.acct.twoStep.off')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.secretKey.hintOff')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.off')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.hintOff')), findsOneWidget);
   });
 
   testWidgets('shows the Secret Key and second step as on when the profile says so', (tester) async {
     final routes = await _routes({'twoStep': true, 'secretKeyVersion': 1});
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
-    expect(find.text(t('kemlock.acct.twoStep.on')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.secretKey.hintOn')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.twoStep.on')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.hintOn')), findsOneWidget);
   });
 
   testWidgets('an account that signs in without a password has no password or address to change', (tester) async {
     final routes = await _routes({'sso': true, 'hasPassword': false});
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
     expect(find.byKey(const ValueKey('account-password')), findsNothing);
     expect(find.byKey(const ValueKey('account-email')), findsNothing);
@@ -48,14 +48,14 @@ void main() {
 
   testWidgets('says that an address change waits for its link', (tester) async {
     final routes = await _routes({'pendingEmail': 'new@example.com'});
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
-    expect(find.text(t('kemlock.acct.pendingEmail', {'email': 'new@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.pendingEmail', {'email': 'new@example.com'})), findsOneWidget);
   });
 
   testWidgets('a server that cannot be reached shows what failed', (tester) async {
     final routes = AccountRoutes();
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
     expect(find.byType(AppAlert), findsOneWidget);
     expect(find.byKey(const ValueKey('account-password')), findsNothing);
@@ -67,15 +67,15 @@ void main() {
     addTearDown(push.close);
     await openAccountPage(tester, routes, showSyncSheet, overrides: [pushTokensProvider.overrideWithValue(push)]);
 
-    await tapButton(tester, t('kemlock.acct.open'));
+    await tapButton(tester, t('klavidor.acct.open'));
 
-    expect(find.text(t('kemlock.acct.body', {'email': accountEmail})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.body', {'email': accountEmail})), findsOneWidget);
     expect(routes.count('GET /account/profile'), 1);
   });
 
   testWidgets('opens the password sheet and the delete sheet from their tiles', (tester) async {
     final routes = await _routes();
-    await openAccountPage(tester, routes, showKemlockAccount);
+    await openAccountPage(tester, routes, showKlavidorAccount);
 
     await tester.tap(find.byKey(const ValueKey('account-password')));
     await tester.pumpAndSettle();

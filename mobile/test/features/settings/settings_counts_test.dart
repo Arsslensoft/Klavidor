@@ -1,6 +1,6 @@
 // The line the health card says at the top of Settings.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/settings/vault_health_card.dart';
+import 'package:klavidor/features/settings/vault_health_card.dart';
 
 void main() {
   test('"one step left" is said only when one is', () {

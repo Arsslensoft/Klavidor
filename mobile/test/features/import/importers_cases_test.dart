@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/importers.dart';
+import 'package:klavidor/features/import/importers.dart';
 
 typedef Json = Map<String, Object?>;
 

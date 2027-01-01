@@ -1,14 +1,14 @@
 /// Which build this is, and what that build can do (openspec: add-fdroid-release): the
 /// store build, for the App Store and Google Play, or the free build, made only of
-/// free software for F-Droid and the releases page. `kemlock_parts` says, as
+/// free software for F-Droid and the releases page. `klavidor_parts` says, as
 /// tool/build/use_free.sh chose it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_parts/kemlock_parts.dart' as parts;
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/klavidor_parts.dart' as parts;
+import 'package:klavidor_ports/klavidor_ports.dart';
 
-export 'package:kemlock_ports/kemlock_ports.dart' show BuildKind;
+export 'package:klavidor_ports/klavidor_ports.dart' show BuildKind;
 
 /// Which build this is.
 const BuildKind buildKind = parts.buildKind;

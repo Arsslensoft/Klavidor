@@ -1,10 +1,10 @@
 // The items of a shared space that don't open: listed in its sheet for who may edit their collection, and deleted over the
 // revision they were read at. The deletion itself is the engine's, tested in Klavidor-core.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/server_space_sheet.dart';
-import 'package:kemlock/features/spaces/space_unopened.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock/features/sync/kemlock/km_unreadable.dart';
+import 'package:klavidor/features/spaces/server_space_sheet.dart';
+import 'package:klavidor/features/spaces/space_unopened.dart';
+import 'package:klavidor/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor/features/sync/klavidor/km_unreadable.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -48,7 +48,7 @@ void main() {
     await tester.tap(find.byKey(deleteUnopenedKey(item.id)));
     await tester.pumpAndSettle();
     expect(deleted, isEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, t('kemlock.rotate.unreadable.delete')));
+    await tester.tap(find.widgetWithText(FilledButton, t('klavidor.rotate.unreadable.delete')));
     await tester.pumpAndSettle();
   }
 
@@ -70,7 +70,7 @@ void main() {
 
     await delete(tester);
 
-    expect(find.text(t('kemlock.rotate.unreadable.problem.changed')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.unreadable.problem.changed')), findsOneWidget);
     expect(find.byKey(deleteUnopenedKey(item.id)), findsOneWidget);
   });
 

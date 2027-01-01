@@ -4,14 +4,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/pgp_error.dart';
-import 'package:kemlock/crypto/keys/openpgp/secret_key.dart';
-import 'package:kemlock/crypto/keys/openpgp/session_key.dart';
-import 'package:kemlock/crypto/keys/openpgp/signatures.dart';
-import 'package:kemlock/crypto/keys/openpgp/usable_keys.dart';
-import 'package:kemlock/features/keys/key_standing.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/pgp_error.dart';
+import 'package:klavidor/crypto/keys/openpgp/secret_key.dart';
+import 'package:klavidor/crypto/keys/openpgp/session_key.dart';
+import 'package:klavidor/crypto/keys/openpgp/signatures.dart';
+import 'package:klavidor/crypto/keys/openpgp/usable_keys.dart';
+import 'package:klavidor/features/keys/key_standing.dart';
 
 import 'fixtures.dart';
 import 'modes_test.dart' show packetBody;
@@ -101,8 +101,8 @@ void main() {
       for (final (key, algorithm) in [
         (Keys.edPublic, 'cv25519'),
         (Keys.rsaPublic, 'rsa3072'),
-        (Keys.kemlockEd, 'cv25519'),
-        (Keys.kemlockRsa, 'rsa4096'),
+        (Keys.klavidorEd, 'cv25519'),
+        (Keys.klavidorRsa, 'rsa4096'),
         (Keys.signingSubkey, 'cv25519'),
         (_expiry('never'), 'cv25519'),
         (_expiry('future'), 'cv25519'),
@@ -117,22 +117,22 @@ void main() {
 
     test('the newest valid encryption subkey is chosen', () async {
       final spare = (await _read(_expiry('never'))).subkeys.single.packet;
-      final older = (await _read(Keys.kemlockEd)).subkeys.single;
+      final older = (await _read(Keys.klavidorEd)).subkeys.single;
       // A subkey made a year after the key's own
       final later = older.info.created.add(const Duration(days: 365));
-      final withNewer = await _read(await withSubkey(Keys.kemlockEd, spare, created: later));
+      final withNewer = await _read(await withSubkey(Keys.klavidorEd, spare, created: later));
       expect(withNewer.valid, isTrue);
       expect(withNewer.subkeys, hasLength(2));
       expect(withNewer.encryptionKey(now).fingerprint, withNewer.subkeys[1].packet.fingerprint);
 
       // One made before it is not preferred
       final withOlder = await _read(
-        await withSubkey(Keys.kemlockEd, spare, created: older.info.created.subtract(const Duration(days: 30))),
+        await withSubkey(Keys.klavidorEd, spare, created: older.info.created.subtract(const Duration(days: 30))),
       );
       expect(withOlder.encryptionKey(now).fingerprint, older.packet.fingerprint);
 
       // The newest has expired: the older one is used again
-      final withExpired = await _read(await withSubkey(Keys.kemlockEd, spare, created: later, expiry: 60));
+      final withExpired = await _read(await withSubkey(Keys.klavidorEd, spare, created: later, expiry: 60));
       expect(withExpired.subkeys[1].troubleAt(later.add(const Duration(hours: 1))), PgpKeyTrouble.expired);
       expect(withExpired.encryptionKey(later.add(const Duration(seconds: 30))).fingerprint, withExpired.subkeys[1].packet.fingerprint);
       expect(withExpired.encryptionKey(later.add(const Duration(hours: 1))).fingerprint, older.packet.fingerprint);
@@ -210,7 +210,7 @@ void main() {
 
   group('to sign', () {
     test('the primary key when it may sign', () async {
-      for (final key in [Keys.ed, Keys.rsa, Keys.kemlockEd, Keys.kemlockRsa, Keys.edProtected]) {
+      for (final key in [Keys.ed, Keys.rsa, Keys.klavidorEd, Keys.klavidorRsa, Keys.edProtected]) {
         final certificate = await _read(key);
         expect(certificate.signingKey(now).fingerprint, certificate.primary.packet.fingerprint);
       }
@@ -294,7 +294,7 @@ void main() {
     Uint8List key(String path) => binaryKey('keys/$path');
 
     test('the standard key is written to with ML-KEM-768+X25519 and signs with ML-DSA-65+Ed25519', () async {
-      final certificate = await _read(key('kemlock/pgp-pq-standard.unprotected.asc'));
+      final certificate = await _read(key('klavidor/pgp-pq-standard.unprotected.asc'));
       expect(certificate.encryptionKey(now).algorithm, 35);
       expect(certificate.signingKey(now).algorithm, 30);
       expect(certificate.readsSeipd2, isTrue);
@@ -324,7 +324,7 @@ void main() {
     });
 
     test('the version 2 form only when every recipient reads it', () async {
-      final standard = await _read(key('kemlock/pgp-pq-standard.public.asc'));
+      final standard = await _read(key('klavidor/pgp-pq-standard.public.asc'));
       final a1 = await _read(key('rfc9980/a1-public.asc'));
       final kyber = await _read(key('gnupg/pqc/ky768-cv25519.public.asc'));
       final rsa = await _read(Keys.rsaPublic);

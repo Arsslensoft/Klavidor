@@ -12,7 +12,7 @@ credential's, the vault's inbox key, and the ephemeral key of the inbox file.
 The relying party is `webauthn.io` and the credential id the 16 bytes 0 to 15.
 
 - `registration`: the COSE key of the credential's public point, the
-  authenticator data (flags 0x5D: UP, UV, BE, BS, AT; counter 0; Kemlock's
+  authenticator data (flags 0x5D: UP, UV, BE, BS, AT; counter 0; Klavidor's
   AAGUID), and the attestation object (`fmt` `none`).
 - `assertion`: the client data, its SHA-256, the authenticator data (flags
   0x1D, counter 0), the bytes signed, and an ES256 signature of them made

@@ -5,9 +5,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/contacts/contact_keys.dart' as contacts;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/pgp/pgp_people.dart' as people;
+import 'package:klavidor/features/contacts/contact_keys.dart' as contacts;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/pgp/pgp_people.dart' as people;
 
 /// `userIdAddress` as the patterns read it.
 String? _addressByPattern(String userId) {

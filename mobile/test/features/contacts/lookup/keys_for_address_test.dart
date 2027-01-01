@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/contacts/lookup/keys_for_address.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/contacts/lookup/keys_for_address.dart';
 
 import '../contacts_kit.dart';
 import 'lookup_kit.dart';

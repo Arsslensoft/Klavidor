@@ -4,24 +4,24 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_move_read.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_api.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_move_read.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
 
 import '../contacts/contacts_kit.dart';
 import 'fake_webdav.dart';
 
-const dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const path = '/files/me/Kemlock/$syncFile';
+const dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const path = '/files/me/Klavidor/$syncFile';
 
 OtpAccount acct(String id) => OtpAccount(id: id, issuer: id, label: '', secret: 'S$id', addedAt: 1);
 
@@ -457,12 +457,12 @@ void main() {
           'modeChanged',
           'removals',
           'older',
-          'kemlockAddress',
+          'klavidorAddress',
           'sessionEnded',
           'sessionReused',
           'deviceKeyRefused',
           'deviceKeyBusy',
-          'kemlockOlder',
+          'klavidorOlder',
           'spaceCantBeChecked',
           'spaceKeysPending',
           'spaceRolledBack',

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
+import 'package:klavidor_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/encrypted_bar.dart';
@@ -52,7 +52,7 @@ import '../spaces/hidden_passwords.dart';
 import '../spaces/space_choices.dart';
 import '../spaces/space_policies_provider.dart';
 import '../sync/account/account_emergency_access.dart' show EmergencyRequestsNotice;
-import '../sync/account/account_rotation.dart' show KemlockRotationNotice;
+import '../sync/account/account_rotation.dart' show KlavidorRotationNotice;
 import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../trash/trash_page.dart' show TrashEntryRow;
@@ -478,7 +478,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             const EncryptedBar(),
             PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
             const SyncStoppedNotice(),
-            const KemlockRotationNotice(),
+            const KlavidorRotationNotice(),
             const LostInboxNotice(),
             const LeftSpacesNotice(),
             const EmergencyRequestsNotice(),

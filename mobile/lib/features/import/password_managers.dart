@@ -7,12 +7,12 @@
 // Nothing here reads a file's text by itself or keeps it.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/features/import/formats/generic_csv.dart' as core show csvMappingFields;
-import 'package:kemlock_core/features/import/import_file.dart'
+import 'package:klavidor_core/features/import/formats/generic_csv.dart' as core show csvMappingFields;
+import 'package:klavidor_core/features/import/import_file.dart'
     as core
     show ImportReadError, detectImport, foreignArchiveLeftOut, foreignArchiveText, leftOutSkips, openImportFile;
-import 'package:kemlock_core/features/import/importers.dart' as core show ForeignImport, ImportError, ImportSource;
-import 'package:kemlock_core/features/import/password_managers.dart' as core show csvColumnsOf, readPasswordManager;
+import 'package:klavidor_core/features/import/importers.dart' as core show ForeignImport, ImportError, ImportSource;
+import 'package:klavidor_core/features/import/password_managers.dart' as core show csvColumnsOf, readPasswordManager;
 
 import '../../core/ids.dart';
 import 'formats/import_extras.dart';

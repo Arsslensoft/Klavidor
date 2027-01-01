@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/formats/import_extras.dart';
-import 'package:kemlock/features/import/import_merge.dart';
-import 'package:kemlock/features/import/importers.dart' show ImportError, ImportErrorCode;
-import 'package:kemlock/features/import/password_managers.dart';
+import 'package:klavidor/features/import/formats/import_extras.dart';
+import 'package:klavidor/features/import/import_merge.dart';
+import 'package:klavidor/features/import/importers.dart' show ImportError, ImportErrorCode;
+import 'package:klavidor/features/import/password_managers.dart';
 
 String _fixture(String name) => File('test/fixtures/import/managers/$name').readAsStringSync();
 

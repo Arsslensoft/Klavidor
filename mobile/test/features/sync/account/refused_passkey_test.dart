@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/account/refused_passkey.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_webauthn_create.dart';
+import 'package:klavidor/features/sync/account/refused_passkey.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_webauthn_create.dart';
 import 'package:material_ui/material_ui.dart' show SizedBox;
 
 class _Creator implements KmPasskeyCreator {

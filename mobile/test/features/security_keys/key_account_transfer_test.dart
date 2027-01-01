@@ -3,11 +3,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/otp.dart';
-import 'package:kemlock/features/security_keys/key_account_transfer.dart';
-import 'package:kemlock/features/security_keys/key_codes.dart';
-import 'package:kemlock/models/custom_field.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/accounts/otp.dart';
+import 'package:klavidor/features/security_keys/key_account_transfer.dart';
+import 'package:klavidor/features/security_keys/key_codes.dart';
+import 'package:klavidor/models/custom_field.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../../fakes/fake_oath_key.dart';
 import 'key_codes_harness.dart';

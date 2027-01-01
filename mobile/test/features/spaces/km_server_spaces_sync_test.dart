@@ -3,15 +3,15 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/km_server_spaces.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/features/sync/kemlock/km_signed_writes.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/km_server_spaces.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
+import 'package:klavidor/features/sync/klavidor/km_signed_writes.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
 
 import 'chain_kit.dart';
 import 'fake_space_server.dart';
@@ -127,7 +127,7 @@ void main() {
 
       await sync.saveSignedOnly!();
 
-      expect(values[keyKemlockSignedWrites], {'space:$space': true});
+      expect(values[keyKlavidorSignedWrites], {'space:$space': true});
       expect(await sync.loadSignedOnly!(), isTrue);
       expect((await sync.loadCache()).extra[kmSignedOnlyKey], isTrue);
     });

@@ -3,7 +3,7 @@
 // Klavidor make of it (the add-cards-identities-and-websites plan, design
 // decision 8). The words are the copy's `websiteRules.*` messages, so the
 // functions take the translator and have no Flutter import.
-import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
+import 'package:klavidor_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
 
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';

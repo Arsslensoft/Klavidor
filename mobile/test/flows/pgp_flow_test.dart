@@ -6,14 +6,14 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/pgp/add_someone_sheet.dart';
-import 'package:kemlock/features/pgp/decrypt_sheet.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_controller.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/pgp/add_someone_sheet.dart';
+import 'package:klavidor/features/pgp/decrypt_sheet.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_controller.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/pgp/pgp_kit.dart';

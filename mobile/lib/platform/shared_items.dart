@@ -20,7 +20,7 @@ import '../i18n/messages.dart';
 sealed class SharedArrival {
   const SharedArrival();
 
-  /// Reads what the native side hands over on `com.kemlock.app/share`:
+  /// Reads what the native side hands over on `com.klavidor.app/share`:
   /// `{"text": …}` for a text, `{"path", "name", "size", "type"}` for a file
   /// it copied into the app's own `share/` directory, `{"error":
   /// "unreadable" | "noRoom"}` for one it could not take, each with an
@@ -129,7 +129,7 @@ class ChannelSharedItems implements SharedItems {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/share');
+  static const _channel = MethodChannel('com.klavidor.app/share');
   final _incoming = StreamController<SharedArrival>.broadcast();
 
   @override

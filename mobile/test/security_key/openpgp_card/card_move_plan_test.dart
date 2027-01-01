@@ -3,18 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/secret_key.dart';
-import 'package:kemlock/crypto/keys/pem.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/connection.dart';
-import 'package:kemlock/security_key/openpgp_card/card_commands.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/security_key/openpgp_card/card_move.dart';
-import 'package:kemlock/security_key/openpgp_card/card_session.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/secret_key.dart';
+import 'package:klavidor/crypto/keys/pem.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/connection.dart';
+import 'package:klavidor/security_key/openpgp_card/card_commands.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/security_key/openpgp_card/card_move.dart';
+import 'package:klavidor/security_key/openpgp_card/card_session.dart';
 
 import '../../fakes/fake_openpgp_card.dart';
 import '../../fakes/fake_security_keys.dart';
@@ -56,7 +56,7 @@ void main() {
   });
 
   test('a key Klavidor generated: its primary key signs, its subkey decrypts, and nothing authenticates', () async {
-    final key = _key('kemlock/pgp-ed25519.unprotected.asc');
+    final key = _key('klavidor/pgp-ed25519.unprotected.asc');
     final info = readPgpKeyInfo(key);
 
     final plan = cardMovePlan(key, await _snapshot(FakeOpenPgpCard()), now);
@@ -86,7 +86,7 @@ void main() {
   });
 
   test('a key the card does not list a place for cannot be held', () async {
-    final key = _key('kemlock/pgp-rsa4096.unprotected.asc');
+    final key = _key('klavidor/pgp-rsa4096.unprotected.asc');
 
     final plan = cardMovePlan(key, await _snapshot(FakeOpenPgpCard(algorithms: fakeCardAlgorithms(rsa: false))), now);
 
@@ -136,7 +136,7 @@ void main() {
             for (final place in CardPlace.values) place: [rsa],
           },
         );
-        final key = _key('kemlock/pgp-rsa4096.unprotected.asc');
+        final key = _key('klavidor/pgp-rsa4096.unprotected.asc');
 
         await move(card, key);
 
@@ -150,7 +150,7 @@ void main() {
     test('a card that does not show the key afterwards stops the move', () async {
       final card = FakeOpenPgpCard();
       card.ignoreFingerprints = true;
-      await expectLater(move(card, _key('kemlock/pgp-ed25519.unprotected.asc')), throwsA(isA<CardIncompleteMove>()));
+      await expectLater(move(card, _key('klavidor/pgp-ed25519.unprotected.asc')), throwsA(isA<CardIncompleteMove>()));
     });
   });
 }

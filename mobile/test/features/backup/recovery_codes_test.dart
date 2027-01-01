@@ -1,9 +1,9 @@
 // The recovery codes under the codes on the Codes tab (routes/backup.tsx was a tab of their own), in the whole app on a vault
 // in memory.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
-import 'package:kemlock/features/backup/recovery_codes.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/backup/add_backup_service_sheet.dart';
+import 'package:klavidor/features/backup/recovery_codes.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show goTo;

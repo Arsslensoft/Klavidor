@@ -5,9 +5,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/credential_exchange.dart';
+import 'package:klavidor/platform/credential_exchange.dart';
 
-const _channel = MethodChannel('com.kemlock.app/credential_exchange');
+const _channel = MethodChannel('com.klavidor.app/credential_exchange');
 const _codec = StandardMethodCodec();
 
 void main() {

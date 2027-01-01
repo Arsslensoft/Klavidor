@@ -15,7 +15,7 @@ import java.security.MessageDigest
 
 /**
  * What the SSO redirect to `kemlock://sso` has to be to count: this sign-in's own. Another app can claim the
- * `kemlock` scheme, and any app can start the activity with an intent, so a redirect is taken only when its `state`
+ * `klavidor` scheme, and any app can start the activity with an intent, so a redirect is taken only when its `state`
  * is the one Dart made for the sign-in in progress. The code it carries is useless without Dart's PKCE verifier and
  * the device key either way. The same callback also brings back a new security key or passkey made on the server's
  * connector page, and a state alone does not make that one safe: the state is in the address, so any app that can read the
@@ -79,7 +79,7 @@ object SsoCallback {
  * is kept process-wide so activity recreation while the Custom Tab is open does not lose the in-flight request.
  */
 class BrowserAuthChannel(private val activity: Activity, messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/browser_auth")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/browser_auth")
 
     init {
         channel.setMethodCallHandler { call, result ->

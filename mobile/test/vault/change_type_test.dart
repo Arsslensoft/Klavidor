@@ -2,29 +2,29 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/convert/change_type_sheet.dart';
-import 'package:kemlock/features/convert/convert.dart';
-import 'package:kemlock/features/export/space_export.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/custom_field.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_entry.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/biometrics.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/convert/change_type_sheet.dart';
+import 'package:klavidor/features/convert/convert.dart';
+import 'package:klavidor/features/export/space_export.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/custom_field.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_entry.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/biometrics.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import '../features/spaces/chain_kit.dart';
@@ -137,7 +137,7 @@ void main() {
     container.read(hiddenPasswordsProvider.notifier).remember(space, hold);
   }
 
-  test('every label kemlock-core asks for has a message, in every language', () {
+  test('every label klavidor-core asks for has a message, in every language', () {
     expect(convertLabelIds.keys.toSet(), convertLabelKeys.toSet());
     for (final locale in AppLocale.values) {
       for (final id in convertLabelIds.values) {

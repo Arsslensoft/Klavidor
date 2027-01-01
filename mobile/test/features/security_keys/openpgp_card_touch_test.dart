@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/keys/card_key_use.dart';
-import 'package:kemlock/features/security_keys/card_pin_forms.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/keys/card_key_use.dart';
+import 'package:klavidor/features/security_keys/card_pin_forms.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_openpgp_card.dart';

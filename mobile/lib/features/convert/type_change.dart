@@ -1,4 +1,4 @@
-// An item being changed into another type, as the target's create form holds it: the draft kemlock-core made of the item, the
+// An item being changed into another type, as the target's create form holds it: the draft klavidor-core made of the item, the
 // notice the form shows on top of it, and the save that takes the form's Add's place.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';

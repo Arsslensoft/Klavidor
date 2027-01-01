@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sync/sync_merge.dart';
+export 'package:klavidor_core/features/sync/sync_merge.dart';

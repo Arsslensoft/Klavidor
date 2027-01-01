@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock/features/pgp/pgp_job.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/features/pgp/pgp_job.dart';
 
 import '../../helpers/test_app.dart';
 import 'pgp_kit.dart';

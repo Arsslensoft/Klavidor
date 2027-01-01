@@ -6,7 +6,7 @@ import android.view.WindowManager
 import com.arsslensoft.klavidor.ObscuredTouches
 import com.arsslensoft.klavidor.autofill.AutofillChannel
 import com.arsslensoft.klavidor.callverify.CallVerifyChannel
-import com.arsslensoft.klavidor.engine.KemlockEngine
+import com.arsslensoft.klavidor.engine.KlavidorEngine
 import com.arsslensoft.klavidor.engine.SharedEngineActivity
 import com.arsslensoft.klavidor.securitykey.SecurityKeyChannel
 import com.arsslensoft.klavidor.unlock.UnlockKeyChannel
@@ -31,7 +31,7 @@ class MailRequestActivity : FlutterFragmentActivity() {
     private var closedByDart = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        KemlockEngine.obtain(this)
+        KlavidorEngine.obtain(this)
         // Read and validate requestId BEFORE super.onCreate(), which synchronously calls configureFlutterEngine()
         val id = intent.getStringExtra(PgpRequest.EXTRA_REQUEST)
         val valid = id != null && KemlockPgpService.pending.peek(id) != null
@@ -51,7 +51,7 @@ class MailRequestActivity : FlutterFragmentActivity() {
         }
     }
 
-    override fun getCachedEngineId(): String = KemlockEngine.ID
+    override fun getCachedEngineId(): String = KlavidorEngine.ID
 
     // Never read from the intent's extras, as Flutter does: the engine is the process's (MainActivity)
     override fun shouldDestroyEngineWithHost(): Boolean = false
@@ -68,11 +68,11 @@ class MailRequestActivity : FlutterFragmentActivity() {
         SecurityKeyChannel(this, messenger)
         val id = requestId ?: return
         val pending = KemlockPgpService.pending.peek(id) ?: return close(false)
-        KemlockEngine.channels(this).mail.front(id, pending.caller.toMap())
+        KlavidorEngine.channels(this).mail.front(id, pending.caller.toMap())
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        if (requestId != null) KemlockEngine.channels(this).mail.front(null, null)
+        if (requestId != null) KlavidorEngine.channels(this).mail.front(null, null)
         shared.released(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -89,7 +89,7 @@ class MailRequestActivity : FlutterFragmentActivity() {
             // Back, or the mail app's task went away: cancelled
             if (!closedByDart) {
                 KemlockPgpService.pending.take(id)
-                KemlockEngine.channels(this).mail.left(id)
+                KlavidorEngine.channels(this).mail.left(id)
             }
         }
         super.onDestroy()

@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/openpgp/edit.dart' show changePgpKey;
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart' show transferablePublicKey;
-import 'package:kemlock/crypto/keys/openpgp/packets.dart' show readPackets;
-import 'package:kemlock/features/contacts/contact_keys.dart' show withCheckedAddresses;
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/keys/key_standing.dart';
-import 'package:kemlock/models/contact.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/openpgp/edit.dart' show changePgpKey;
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart' show transferablePublicKey;
+import 'package:klavidor/crypto/keys/openpgp/packets.dart' show readPackets;
+import 'package:klavidor/features/contacts/contact_keys.dart' show withCheckedAddresses;
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/keys/key_standing.dart';
+import 'package:klavidor/models/contact.dart';
 
 import 'contacts_kit.dart';
 

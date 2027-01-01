@@ -3,13 +3,13 @@ import 'dart:typed_data';
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/mail/mail_apps.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/features/mail/mail_grants.dart';
-import 'package:kemlock/features/mail/mail_handler.dart';
-import 'package:kemlock/features/mail/mail_service.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/platform/mail_requests.dart';
+import 'package:klavidor/features/mail/mail_apps.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/features/mail/mail_grants.dart';
+import 'package:klavidor/features/mail/mail_handler.dart';
+import 'package:klavidor/features/mail/mail_service.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/platform/mail_requests.dart';
 
 import '../../fakes/fake_mail_requests.dart';
 import 'mail_kit.dart';

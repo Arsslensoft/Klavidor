@@ -2,28 +2,28 @@
 // opened and compared on the phone before any shows, a "Not duplicates" that another phone shared, and the answers a
 // phone shares and takes back.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/legacy_ids.dart';
-import 'package:kemlock/features/duplicates/dedup_cache.dart';
-import 'package:kemlock/features/duplicates/dedup_store.dart';
-import 'package:kemlock/features/duplicates/dedup_tagger.dart';
-import 'package:kemlock/features/duplicates/duplicate_matcher.dart';
-import 'package:kemlock/features/duplicates/duplicate_merge.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart';
-import 'package:kemlock/features/duplicates/duplicate_server.dart';
-import 'package:kemlock/features/duplicates/duplicates_provider.dart';
-import 'package:kemlock/features/sync/kemlock/km_dedup_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock_matching.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/secure_note.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/legacy_ids.dart';
+import 'package:klavidor/features/duplicates/dedup_cache.dart';
+import 'package:klavidor/features/duplicates/dedup_store.dart';
+import 'package:klavidor/features/duplicates/dedup_tagger.dart';
+import 'package:klavidor/features/duplicates/duplicate_matcher.dart';
+import 'package:klavidor/features/duplicates/duplicate_merge.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart';
+import 'package:klavidor/features/duplicates/duplicate_server.dart';
+import 'package:klavidor/features/duplicates/duplicates_provider.dart';
+import 'package:klavidor/features/sync/klavidor/km_dedup_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor_matching.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/secure_note.dart';
 
-import '../sync/kemlock/fake_dedup_server.dart';
-import '../sync/kemlock/fake_kemlock_accounts.dart';
-import '../sync/kemlock/fake_kemlock_server.dart';
-import '../sync/kemlock/km_phone_kit.dart';
+import '../sync/klavidor/fake_dedup_server.dart';
+import '../sync/klavidor/fake_klavidor_accounts.dart';
+import '../sync/klavidor/fake_klavidor_server.dart';
+import '../sync/klavidor/km_phone_kit.dart';
 import '../sync/sync_screen_kit.dart';
 
 const _account = '00000000-0000-4000-8000-000000000001';
@@ -304,15 +304,18 @@ void main() {
       await kit.pump(
         tester,
         (context) async {},
-        overrides: [kemlockHostProvider.overrideWith(() => KmHostHolder(host)), suffixListHashProvider.overrideWith((ref) async => 'none')],
+        overrides: [
+          klavidorHostProvider.overrideWith(() => KmHostHolder(host)),
+          suffixListHashProvider.overrideWith((ref) async => 'none'),
+        ],
       );
       await kit.save(
         SyncSettings(
-          kemlock: KemlockTarget(
+          klavidor: KlavidorTarget(
             accountId: _account,
             email: 'me@example.com',
-            servers: const [KemlockServer(url: 'https://kem.example.com')],
-            deviceId: FakeKemlockServer.deviceId,
+            servers: const [KlavidorServer(url: 'https://kem.example.com')],
+            deviceId: FakeKlavidorServer.deviceId,
             matching: matching,
           ),
         ),
@@ -331,13 +334,13 @@ void main() {
       expect(opened.kit.container.read(duplicatesProvider).groups, hasLength(1), reason: 'the phone finds it without a server');
 
       // The server read the groups after another phone said "Not duplicates": it lists none, and this phone has tagged both logins
-      opened.kit.container.read(kemlockHintsProvider.notifier).set(_hints(const [], tagged: {_a, _b}, at: 1 << 50));
+      opened.kit.container.read(klavidorHintsProvider.notifier).set(_hints(const [], tagged: {_a, _b}, at: 1 << 50));
       await duplicates.check();
       expect(opened.kit.container.read(duplicatesProvider).groups, isEmpty);
 
       // The dismissal was taken back, or a new login joined the group: the server lists it again
       opened.kit.container
-          .read(kemlockHintsProvider.notifier)
+          .read(klavidorHintsProvider.notifier)
           .set(
             _hints(
               [
@@ -353,7 +356,7 @@ void main() {
 
     testWidgets('a server that says nothing leaves what the phone found as it is, and matching off ignores the hints', (tester) async {
       final opened = await open(tester, matching: false);
-      opened.kit.container.read(kemlockHintsProvider.notifier).set(_hints(const [], tagged: {_a, _b}, at: 1 << 50));
+      opened.kit.container.read(klavidorHintsProvider.notifier).set(_hints(const [], tagged: {_a, _b}, at: 1 << 50));
 
       await opened.kit.container.read(duplicatesProvider.notifier).check();
 

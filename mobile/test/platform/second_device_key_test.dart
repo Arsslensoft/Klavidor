@@ -1,13 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/sync/kemlock/km_device_proof.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart' show KmFlushedValues, KmVaultValues;
-import 'package:kemlock/features/sync/kemlock/km_session.dart' show keyKemlockSession;
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/platform/second_device_key.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/sync/klavidor/km_device_proof.dart';
+import 'package:klavidor/features/sync/klavidor/km_host.dart' show KmFlushedValues, KmVaultValues;
+import 'package:klavidor/features/sync/klavidor/km_session.dart' show keyKlavidorSession;
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/platform/second_device_key.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 
 import '../fakes/fake_device_keys.dart';
 
@@ -47,7 +47,7 @@ class _Values implements KmVaultValues {
   Map<String, Object?>? session;
 
   @override
-  Future<Object?> load(String key) async => key == keyKemlockSession && session != null ? _copy(session!) : null;
+  Future<Object?> load(String key) async => key == keyKlavidorSession && session != null ? _copy(session!) : null;
 
   @override
   Future<void> save(String key, Object? value) async => session = _copy(value! as Map<String, Object?>);

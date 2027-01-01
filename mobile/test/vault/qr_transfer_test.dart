@@ -4,14 +4,14 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart' show vaultKeyOf;
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart' show vaultKeyOf;
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
 
 const _base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 final _random = Random.secure();
@@ -145,7 +145,7 @@ void main() {
 
     // openspec: add-post-quantum-pgp, task 8.6
     test('moves a vault holding a standard post-quantum key: its codes go in one QR code, and the key stays out', () async {
-      final parsed = await crypto.readPrivateKey(File('test/fixtures/keys/kemlock/pgp-pq-standard.unprotected.asc').readAsStringSync());
+      final parsed = await crypto.readPrivateKey(File('test/fixtures/keys/klavidor/pgp-pq-standard.unprotected.asc').readAsStringSync());
       final lists = Lists(
         accounts: small,
         backupServices: _services,

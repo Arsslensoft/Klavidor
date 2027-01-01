@@ -9,7 +9,7 @@ import android.view.WindowManager
 import com.arsslensoft.klavidor.autofill.AutofillChannel
 import com.arsslensoft.klavidor.browserauth.BrowserAuthChannel
 import com.arsslensoft.klavidor.callverify.CallVerifyChannel
-import com.arsslensoft.klavidor.engine.KemlockEngine
+import com.arsslensoft.klavidor.engine.KlavidorEngine
 import com.arsslensoft.klavidor.engine.SharedEngineActivity
 import com.arsslensoft.klavidor.platformpasskey.PlatformPasskeyChannel
 import com.arsslensoft.klavidor.securitykey.SecurityKeyChannel
@@ -25,8 +25,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var browserAuth: BrowserAuthChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The process's one engine, which the mail provider's service shares (KemlockEngine)
-        val channels = KemlockEngine.channels(this)
+        // The process's one engine, which the mail provider's service shares (KlavidorEngine)
+        val channels = KlavidorEngine.channels(this)
         super.onCreate(savedInstanceState)
         // Keeps codes and secrets out of screenshots, screen recordings and the recent-apps preview,
         // as the Capacitor app's MainActivity did.
@@ -45,7 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    override fun getCachedEngineId(): String = KemlockEngine.ID
+    override fun getCachedEngineId(): String = KlavidorEngine.ID
 
     // Flutter reads both of these from the intent's extras, which any app that starts this screen
     // writes. The engine is the process's, and the open vault with it: no intent ends it.
@@ -55,7 +55,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        KemlockEngine.channels(this).deviceKeys.activity = this
+        KlavidorEngine.channels(this).deviceKeys.activity = this
         AutofillChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         CallVerifyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         UnlockKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -63,7 +63,7 @@ class MainActivity : FlutterFragmentActivity() {
         PlatformPasskeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         SecurityKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // This app's page in the phone's settings, and nothing else: the call takes no argument
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kemlock/app_settings").setMethodCallHandler { call, result ->
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "klavidor/app_settings").setMethodCallHandler { call, result ->
             if (call.method != "open") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -78,7 +78,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        val deviceKeys = KemlockEngine.channels(this).deviceKeys
+        val deviceKeys = KlavidorEngine.channels(this).deviceKeys
         if (deviceKeys.activity === this) deviceKeys.activity = null
         shared.released(flutterEngine)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -91,13 +91,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         // Closed for good, with Back or from the recent apps: the engine stays, so Dart is told
-        if (isFinishing) KemlockEngine.channels(this).closed()
+        if (isFinishing) KlavidorEngine.channels(this).closed()
         super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val channels = KemlockEngine.channels(this)
+        val channels = KlavidorEngine.channels(this)
         intent.data?.let { channels.links.arrived(it.toString()) }
         // The SSO redirect goes to the sign-in that waits for it, and only one carrying its state
         intent.data?.let { browserAuth?.arrived(it.toString()) }

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/platform/network.dart';
 
 /// One socket of the fake server: what the server sends, and what the phone closed.
 class FakeLiveSocket implements LiveSocket {

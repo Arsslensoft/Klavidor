@@ -176,7 +176,7 @@ class ChannelCallVerifyPlatform implements CallVerifyPlatform {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/call_verify');
+  static const _channel = MethodChannel('com.klavidor.app/call_verify');
   final _incoming = StreamController<String>.broadcast();
 
   @override

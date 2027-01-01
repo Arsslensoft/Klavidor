@@ -7,10 +7,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/crypto/account/agent1.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart' show KmAccount;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockAccount;
+import 'package:klavidor_core/crypto/account/agent1.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart' show KmAccount;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorAccount;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -198,7 +198,7 @@ class _AgentPairingScreenState extends ConsumerState<AgentPairingScreen> {
     if (session == null) {
       throw StateError('Unlock your vault before pairing a computer.');
     }
-    final raw = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKemlockAccount, session);
+    final raw = await ref.read(vaultStoreProvider).loadEncryptedValue(keyKlavidorAccount, session);
     if (raw is! Map<String, Object?>) {
       throw StateError('Sign in to Klavidor Server before pairing a computer.');
     }

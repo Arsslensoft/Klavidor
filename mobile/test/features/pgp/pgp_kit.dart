@@ -4,18 +4,18 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/pgp/pgp_controller.dart';
-import 'package:kemlock/features/pgp/pgp_files.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/features/pgp/pgp_people.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/pgp/pgp_controller.dart';
+import 'package:klavidor/features/pgp/pgp_files.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/features/pgp/pgp_people.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';
@@ -43,15 +43,15 @@ const fixtureKeys = <String, (String, String)>{
   'rsa': ('keys/gnupg/rsa3072.secret.asc', 'Fixture RSA'),
   'ed-protected': ('keys/gnupg/ed25519-protected.secret.asc', 'Fixture Ed25519 Protected'),
   'rsa-protected': ('keys/gnupg/rsa3072-protected.secret.asc', 'Fixture RSA Protected'),
-  'kemlock-ed': ('keys/kemlock/pgp-ed25519.unprotected.asc', 'Ada Lovelace'),
+  'klavidor-ed': ('keys/klavidor/pgp-ed25519.unprotected.asc', 'Ada Lovelace'),
   'v6': ('keys/rfc9580/v6-secret.asc', 'RFC 9580 sample'),
   'expired': ('keys/gnupg/expiry/expired.secret.asc', 'Fixture Expired'),
   'revoked': ('keys/gnupg/expiry/revoked.secret.asc', 'Fixture Revoked'),
   'nistp256': ('pgp/gnupg/nistp256.secret.asc', 'Fixture NIST P-256'),
   'stub': ('pgp/gnupg/ed25519.stub.secret.gpg', 'Fixture stub'),
   // openspec: add-post-quantum-pgp
-  'pq-standard': ('keys/kemlock/pgp-pq-standard.unprotected.asc', 'Ada, post-quantum'),
-  'pq-gnupg': ('keys/kemlock/pgp-pq-gnupg.unprotected.asc', 'Ada, for GnuPG'),
+  'pq-standard': ('keys/klavidor/pgp-pq-standard.unprotected.asc', 'Ada, post-quantum'),
+  'pq-gnupg': ('keys/klavidor/pgp-pq-gnupg.unprotected.asc', 'Ada, for GnuPG'),
   'sq': ('keys/sequoia/pqc/standard.secret.asc', 'Fixture Sequoia'),
   'sq-protected': ('keys/sequoia/pqc/standard-protected.secret.asc', 'Fixture Sequoia'),
   'kyber-protected': ('keys/gnupg/pqc/ky768-cv25519-protected.secret.asc', 'Fixture Kyber Protected'),

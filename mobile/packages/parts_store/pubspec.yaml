@@ -2,7 +2,7 @@
 # the QR scanner of mobile_scanner, text recognition through picture_text (ML Kit
 # on Android, Vision on iOS), PDFium through pdfrx. These are the libraries the free build leaves out, so nothing else in
 # the app imports them.
-name: kemlock_parts
+name: klavidor_parts
 description: "Klavidor's store build parts: the scanner, text recognition and pdfrx."
 publish_to: "none"
 version: 1.0.0
@@ -13,8 +13,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  kemlock_ports:
-    path: ../kemlock_ports
+  klavidor_ports:
+    path: ../klavidor_ports
   # Android's Play services credential transfer; nothing else depends on it, so the free build has none.
   credential_transfer:
     path: ../credential_transfer

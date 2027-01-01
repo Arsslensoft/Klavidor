@@ -1,4 +1,4 @@
-import '../sync/kemlock/km_register.dart' show kmMasterPasswordMin, kmMasterPasswordMinScore;
+import '../sync/klavidor/km_register.dart' show kmMasterPasswordMin, kmMasterPasswordMinScore;
 
 /// The fewest characters a master password may have, the same as an account's. Someone with a copy of
 /// the phone's files guesses it offline, where only scrypt and the

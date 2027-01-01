@@ -25,15 +25,17 @@ void main(List<String> args) {
     final to = part.indexOf('-----END PGP $end-----') + '-----END PGP $end-----'.length;
     // The RFC indents its figures by three spaces; lines inside a
     // clear-signed text keep whatever follows those three.
-    final lines = [
-      for (final line in part.substring(from, to).split('\n'))
-        line.startsWith('   ') ? line.substring(3) : line,
-    ];
+    final lines = [for (final line in part.substring(from, to).split('\n')) line.startsWith('   ') ? line.substring(3) : line];
     return '${lines.join('\n')}\n';
   }
 
   final files = {
-    'a6-cleartext-signed.asc': block('A.6.  Sample Cleartext Signed Message', 'The Signature packet here is', 'SIGNED MESSAGE', 'SIGNATURE'),
+    'a6-cleartext-signed.asc': block(
+      'A.6.  Sample Cleartext Signed Message',
+      'The Signature packet here is',
+      'SIGNED MESSAGE',
+      'SIGNATURE',
+    ),
     'a7-inline-signed.asc': block('A.7.  Sample Inline-Signed Message', 'A.8.  Sample', 'MESSAGE', 'MESSAGE'),
     'a8-x25519-ocb.asc': block('A.8.5.  Complete', 'A.9.  Sample', 'MESSAGE', 'MESSAGE'),
     'a9-skesk6-eax.asc': block('A.9.5.  Complete', 'A.10.  Sample', 'MESSAGE', 'MESSAGE'),

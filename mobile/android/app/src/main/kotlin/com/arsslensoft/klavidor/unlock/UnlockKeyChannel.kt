@@ -98,7 +98,7 @@ object UnlockKeystore {
 }
 
 /**
- * The app's side of `com.kemlock.app/unlock` (lib/platform/unlock_keys.dart). The prompt is a
+ * The app's side of `com.klavidor.app/unlock` (lib/platform/unlock_keys.dart). The prompt is a
  * [BiometricPrompt] with a [BiometricPrompt.CryptoObject], Class 3 only, shown over the app's
  * activity: on Android it has to be the prompt that authorises the key, which local_auth can't
  * show. Making a StrongBox key can take seconds, so Keystore work runs off the main thread.
@@ -107,7 +107,7 @@ object UnlockKeystore {
  * counts idle time with.
  */
 class UnlockKeyChannel(private val activity: FragmentActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/unlock")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/unlock")
     private val main = Handler(Looper.getMainLooper())
 
     init {

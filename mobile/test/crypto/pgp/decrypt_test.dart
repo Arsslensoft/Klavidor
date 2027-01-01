@@ -6,8 +6,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/openpgp/stream.dart';
-import 'package:kemlock/crypto/keys/pgp.dart';
+import 'package:klavidor/crypto/keys/openpgp/stream.dart';
+import 'package:klavidor/crypto/keys/pgp.dart';
 
 import 'fixtures.dart';
 
@@ -78,8 +78,8 @@ void main() {
 
     test('the keys Klavidor generated open what GnuPG wrote to them', () async {
       for (final (fixture, key, algorithm) in [
-        ('gnupg/to-kemlock-ed25519.gpg', Keys.kemlockEd, 'cv25519'),
-        ('gnupg/to-kemlock-rsa4096.gpg', Keys.kemlockRsa, 'rsa4096'),
+        ('gnupg/to-klavidor-ed25519.gpg', Keys.klavidorEd, 'cv25519'),
+        ('gnupg/to-klavidor-rsa4096.gpg', Keys.klavidorRsa, 'rsa4096'),
       ]) {
         final result = await _decrypt(fixture, keys: [_key(key)]);
         expect(result.bytes, messageTxt, reason: fixture);
@@ -89,12 +89,12 @@ void main() {
     });
 
     test('the key is found among several', () async {
-      final result = await _decrypt('gnupg/to-rsa3072.seipd.gpg', keys: [_key(Keys.ed), _key(Keys.rsa), _key(Keys.kemlockEd)]);
+      final result = await _decrypt('gnupg/to-rsa3072.seipd.gpg', keys: [_key(Keys.ed), _key(Keys.rsa), _key(Keys.klavidorEd)]);
       expect(result.openedWithFingerprint, Keys.rsaFingerprint);
     });
 
     test('hidden recipients: each key is tried', () async {
-      final result = await _decrypt('gnupg/hidden.gpg', keys: [_key(Keys.rsa), _key(Keys.kemlockEd), _key(Keys.ed)]);
+      final result = await _decrypt('gnupg/hidden.gpg', keys: [_key(Keys.rsa), _key(Keys.klavidorEd), _key(Keys.ed)]);
       expect(result.bytes, messageTxt);
       expect(result.openedWithFingerprint, Keys.edFingerprint);
       await expectLater(_decrypt('gnupg/hidden.gpg', keys: [_key(Keys.rsa)]), throwsProblem(PgpProblem.noKeyOpensIt, keyIds: isEmpty));

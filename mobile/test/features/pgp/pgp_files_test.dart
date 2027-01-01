@@ -7,11 +7,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/pgp/decrypt_sheet.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_files.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/pgp/decrypt_sheet.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_files.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';

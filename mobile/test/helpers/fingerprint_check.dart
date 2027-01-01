@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/fingerprint_check.dart';
+import 'package:klavidor/features/spaces/fingerprint_check.dart';
 
 /// Types the four hidden groups of the check on screen.
 Future<void> typeAskedGroups(WidgetTester tester) async {

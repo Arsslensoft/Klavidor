@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/service_names.dart';
-import 'package:kemlock/features/backup/two_factor_directory.dart';
-import 'package:kemlock/features/breaches/breach_list.dart';
-import 'package:kemlock/features/security/security_report.dart';
-import 'package:kemlock_core/features/reports/report_lists.dart';
+import 'package:klavidor/features/accounts/service_names.dart';
+import 'package:klavidor/features/backup/two_factor_directory.dart';
+import 'package:klavidor/features/breaches/breach_list.dart';
+import 'package:klavidor/features/security/security_report.dart';
+import 'package:klavidor_core/features/reports/report_lists.dart';
 
 /// Breaches that share a name with a different service of the 2FA directory, each looked
 /// at by hand: `'<directory domain> <breach name>': why it stays`. A pair that isn't here

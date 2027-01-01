@@ -21,8 +21,8 @@ import '../../../crypto/account/encoding.dart';
 import '../../../crypto/bytes.dart' show randomBytes;
 import '../../../platform/browser_auth.dart';
 import '../../settings/auto_lock.dart';
-import '../kemlock/km_sso.dart';
-import '../kemlock/km_webauthn_create.dart';
+import '../klavidor/km_sso.dart';
+import '../klavidor/km_webauthn_create.dart';
 
 /// [KmPasskeyCreator] over the system's browser sheet.
 class BrowserPasskeyCreator implements KmPasskeyCreator {
@@ -64,6 +64,6 @@ class BrowserPasskeyCreator implements KmPasskeyCreator {
 }
 
 /// The creator the account sheets use. Tests put a fake browser in [browserAuthProvider].
-final kemlockPasskeyCreatorProvider = Provider<BrowserPasskeyCreator>(
+final klavidorPasskeyCreatorProvider = Provider<BrowserPasskeyCreator>(
   (ref) => BrowserPasskeyCreator(ref.watch(browserAuthProvider), holds: ref.watch(autoLockHoldsProvider)),
 );

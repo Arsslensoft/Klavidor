@@ -214,7 +214,7 @@ class AppLinks(
         // The answers being fetched, by key, for every instance: each fill request makes its own
         private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private const val PREFERENCES = "CapacitorStorage"
-        private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable -> Thread(runnable, "kemlock-app-links").apply { isDaemon = true } }
+        private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable -> Thread(runnable, "klavidor-app-links").apply { isDaemon = true } }
 
         // Words every package starts or ends with, which say nothing of whose app it is
         private val genericWords = setOf(

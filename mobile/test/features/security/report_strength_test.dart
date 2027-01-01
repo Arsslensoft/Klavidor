@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security/report_strength.dart';
-import 'package:kemlock_core/features/reports/report_engine.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:klavidor/features/security/report_strength.dart';
+import 'package:klavidor_core/features/reports/report_engine.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/models/health_ignore.dart';
 
 import '../../helpers/test_app.dart';
 
