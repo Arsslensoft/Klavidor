@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../../platform/device_keys.dart';
+import '../../platform/native_ml_dsa.dart' show signsWithDartMlDsa;
+import '../../platform/second_device_key.dart';
 import '../../vault/attachment_store.dart';
 import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/vault_store.dart';
@@ -14,6 +16,7 @@ import '../spaces/space_head_store.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_auth_api.dart' show KmPushToken;
 import 'kemlock/km_dedup_api.dart' show KmHints;
+import 'kemlock/km_device_proof.dart' show kmDeviceProofFeature;
 import 'kemlock/km_failover.dart' show KmAway, KmHomeChange;
 import 'kemlock/km_files.dart';
 import 'kemlock/km_host.dart';
@@ -67,8 +70,12 @@ class VaultKmValues implements KmFlushedValues {
   Future<Object?> load(String key) async {
     // What an earlier host is renewing is read once it is saved, rather than renewed a second time
     if (key == keyKemlockSession) await earlier?.call();
-    return vault.loadEncryptedValue(key, _for(key));
+    return loadNow(key);
   }
+
+  /// [load] with no wait for an earlier host: for what is read in the middle of a request, which an earlier host's
+  /// renewal may be waiting behind in turn.
+  Future<Object?> loadNow(String key) => vault.loadEncryptedValue(key, _for(key));
 
   @override
   Future<void> flush() => vault.flush();
@@ -84,11 +91,20 @@ class VaultKmValues implements KmFlushedValues {
   }
 }
 
+/// What this app tells a server it supports. ML-DSA passkeys only where the library that signs them loaded: the
+/// phone's passkey provider signs with that and nothing else.
+List<String> get kmPhoneClientFeatures => ['opaque2', if (!signsWithDartMlDsa) 'passkey-mldsa', kmDeviceProofFeature];
+
 /// The proofs a session's device key signs, found again by its reference (a hardware key's tag, or the software key
-/// sealed with the session). Null when the phone lost the key.
-Future<KmProofs?> kmProofsFor(DeviceKeys keys, KmSession session) async {
+/// sealed with the session). Null when the phone lost the key. With [values], where the session is stored, the second
+/// key signs beside them; without, the requests made with these are ones that take none.
+Future<KmProofs?> kmProofsFor(DeviceKeys keys, KmSession session, {KmVaultValues? values}) async {
   final choice = await openDeviceKey(keys, session.deviceKey);
-  return choice == null ? null : kmServerNonces.proofs(choice.key);
+  if (choice == null) return null;
+  final second = values == null
+      ? null
+      : PhoneSecondKeyStore(keys, choice.reference, values: values, load: values is VaultKmValues ? values.loadNow : null);
+  return kmServerNonces.proofs(choice.key, second: second);
 }
 
 /// The hosts of each vault that are in use or still renewing, oldest first, by the vault's public key, which a lock and
@@ -145,11 +161,13 @@ KmHost makeKmHost({
     if (at > 0) await kmSettled(made.sublist(0, at));
   }
 
+  final values = VaultKmValues(vault, session, sameVault: sameVault, earlier: earlier);
   host = KmHost(
-    values: VaultKmValues(vault, session, sameVault: sameVault, earlier: earlier),
+    values: values,
     flush: flush,
     clientFor: (pin) => OneRenewalClient(clientFor(pin)),
-    proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
+    proofsFor: (stored) => kmProofsFor(deviceKeys, stored, values: values),
+    clientFeatures: kmPhoneClientFeatures,
     fileStore: files,
     anchors: anchors,
     clock: clock,

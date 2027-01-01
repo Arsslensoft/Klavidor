@@ -75,6 +75,7 @@ import '../platform/call_verify.dart';
 import '../platform/credential_exchange.dart';
 import '../platform/device_keys.dart';
 import '../platform/push.dart';
+import '../platform/second_device_key.dart' show kmSecondKeyTag;
 import '../platform/secret_clipboard.dart';
 import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
@@ -906,9 +907,11 @@ class VaultController extends Notifier<VaultState> {
         attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
         attempt(() => ref.read(callVerifyPlatformProvider).removeVault(id)),
         attemptKey(() => deviceKeys.delete(kmDeviceKeyTag(id))),
+        // Only the hardware keeps a second key under a name of its own; elsewhere it goes with the session
+        if (deviceKeys is SecondDeviceKeys) attemptKey(() => deviceKeys.delete(kmSecondKeyTag(id))),
         for (final tag in agentHwTags) attemptKey(() => deviceKeys.delete(tag)),
         if (accountId != null)
-          // Core keeps the trusted-device key under one of two tags, and both go
+          // Core keeps the trusted-device key under one of several tags, and all go
           for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attemptKey(() => deviceKeys.delete(tag)),
       ] else ...[
         attempt(() => ref.read(pendingShareProvider.notifier).wipe()),

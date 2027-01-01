@@ -48,6 +48,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // libklavidor_mldsa, ML-DSA on mldsa-native (mobile/native/mldsa), for every ABI the app is built for.
+    externalNativeBuild {
+        cmake {
+            path = file("../../native/mldsa/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     signingConfigs {
         if (!releaseKey.isEmpty) {
             create("release") {
@@ -92,6 +100,15 @@ gradle.taskGraph.whenReady {
             },
         )
     }
+}
+
+// A JVM can't load the Android libraries, so MlDsaTest loads the build machine's own libklavidor_mldsa, built first with
+// -DKLAVIDOR_MLDSA_JNI=ON (mobile/native/mldsa/CMakeLists.txt). Without it the test fails.
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "java.library.path",
+        providers.environmentVariable("KLAVIDOR_MLDSA_HOST_DIR").orNull ?: rootProject.file("../build/mldsa-host").absolutePath,
+    )
 }
 
 kotlin {

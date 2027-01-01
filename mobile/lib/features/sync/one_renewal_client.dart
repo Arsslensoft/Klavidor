@@ -3,6 +3,7 @@
 // the token, so it is one account's session on one server.
 
 import 'dart:async';
+import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -29,7 +30,7 @@ class OneRenewalClient extends http.BaseClient {
     if (request is! http.Request || !request.url.path.endsWith('/auth/token') || !request.body.contains('"refresh_token"')) {
       return inner.send(request);
     }
-    final key = '${request.url}\n${request.body}';
+    final key = _renewal(request);
     final answer = await (_out[key] ?? _first(key, request));
     return http.StreamedResponse(
       Stream.value(answer.body),
@@ -38,6 +39,18 @@ class OneRenewalClient extends http.BaseClient {
       headers: answer.headers,
       request: request,
     );
+  }
+
+  /// What makes two requests the same renewal: the address and the body, without the second key's proof, which is signed
+  /// anew each time and covers the same token.
+  static String _renewal(http.Request request) {
+    try {
+      final body = jsonDecode(request.body);
+      if (body is Map<String, Object?>) return '${request.url}\n${jsonEncode({...body}..remove('deviceProof'))}';
+    } on FormatException {
+      // Sent as it is, and joined only with its like
+    }
+    return '${request.url}\n${request.body}';
   }
 
   Future<_Answer> _first(String key, http.Request request) {

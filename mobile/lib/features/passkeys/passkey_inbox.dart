@@ -62,6 +62,7 @@ class InboxRecord {
     required this.userName,
     this.userDisplayName,
     required this.privateKey,
+    this.algorithm = coseEs256,
     required this.createdAt,
   });
 
@@ -77,6 +78,7 @@ class InboxRecord {
       userName: json['userName'] is String ? json['userName']! as String : '',
       userDisplayName: optional('userDisplayName'),
       privateKey: text('privateKey'),
+      algorithm: (json['algorithm'] as num?)?.toInt() ?? coseEs256,
       createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
     );
   }
@@ -94,6 +96,10 @@ class InboxRecord {
   /// PKCS#8 DER, base64.
   final String privateKey;
 
+  /// The key's COSE algorithm. A record without the member is ES256, as every record before it, and an ES256 record is written
+  /// without it.
+  final int algorithm;
+
   /// Epoch ms the passkey was made.
   final int createdAt;
 
@@ -105,6 +111,7 @@ class InboxRecord {
     'userName': userName,
     'userDisplayName': ?userDisplayName,
     'privateKey': privateKey,
+    if (algorithm != coseEs256) 'algorithm': algorithm,
     'createdAt': createdAt,
   };
 
@@ -118,6 +125,7 @@ class InboxRecord {
     userName: userName,
     userDisplayName: userDisplayName,
     privateKey: privateKey,
+    algorithm: algorithm,
     addedAt: createdAt,
   );
 }

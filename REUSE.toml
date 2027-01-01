@@ -38,6 +38,20 @@ precedence = "override"
 SPDX-FileCopyrightText = "Klavidor Server contributors"
 SPDX-License-Identifier = "CC0-1.0"
 
+# mldsa-native's sources and licence, byte for byte (mobile/native/mldsa/SOURCE names the commit).
+[[annotations]]
+path = "mobile/native/mldsa/upstream/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["The mldsa-native project authors", "The mlkem-native project authors"]
+SPDX-License-Identifier = "Apache-2.0 OR ISC OR MIT"
+
+# mldsa-native's notice, shown on the app's licence page.
+[[annotations]]
+path = "mobile/assets/licenses/mldsa-native.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["The mldsa-native project authors", "The mlkem-native project authors"]
+SPDX-License-Identifier = "MIT"
+
 # AES-GCM test vectors of Project Wycheproof, kept with their field names.
 [[annotations]]
 path = "mobile/test/fixtures/account/aes-gcm-aad-wycheproof.json"

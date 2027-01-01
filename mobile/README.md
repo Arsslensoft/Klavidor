@@ -61,13 +61,21 @@ flutter analyze
 flutter test
 ```
 
-Both run on the Flutter SDK alone, so they also run in Docker, without the
+The tests load the ML-DSA library (`native/mldsa`) built for your machine,
+and fail without it. CMake 3.22.1 or later and a C compiler build it:
+
+```sh
+cmake -S native/mldsa -B build/mldsa-host
+cmake --build build/mldsa-host
+```
+
+Beyond that they need the Flutter SDK alone, so they also run in Docker, without the
 Android SDK or Xcode. Where Flutter isn't installed, `tool/docker/flutter.sh`
 builds an image with Flutter 3.50.4 and runs a command on a copy of
 `mobile/`:
 
 ```sh
-tool/docker/flutter.sh 'flutter analyze && flutter test'
+tool/docker/flutter.sh 'cmake -S native/mldsa -B build/mldsa-host && cmake --build build/mldsa-host && flutter analyze && flutter test'
 tool/docker/flutter.sh --write 'dart format lib test'
 tool/docker/flutter.sh --clean   # removes containers a cut-short run left
 ```

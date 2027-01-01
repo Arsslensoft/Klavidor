@@ -92,6 +92,20 @@ class DeviceKeyFormatTest {
     }
 
     @Test
+    fun trust3_is_never_made_without_a_prompt() {
+        for (tag in listOf("trust3.main.account", "trust3.main.account.2")) {
+            assertTrue(DeviceKeyFormat.asksForPresence(tag))
+            assertTrue(DeviceKeyFormat.asksForAuth(tag))
+            // Android can't make these keys yet
+            assertTrue(DeviceKeyFormat.isRefused(tag))
+        }
+        assertTrue(DeviceKeyFormat.isRefused("trust4.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("trust2.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("trust.main.account"))
+        assertFalse(DeviceKeyFormat.isRefused("dpop.main.account"))
+    }
+
+    @Test
     fun agentBioTagsRequireDedicatedStrongBiometricProtection() {
         assertTrue(DeviceKeyFormat.asksForStrongBiometric("agentbio.agent.main.approver-1"))
         assertTrue(DeviceKeyFormat.asksForAuth("agentbio.agent.main.approver-1"))
@@ -176,5 +190,19 @@ class DeviceKeyFormatTest {
         val nothing: () -> Any? = { }
         assertNull(DeviceKeyFormat.reply(nothing()))
         assertEquals("point", DeviceKeyFormat.reply("point"))
+    }
+
+    @Test
+    fun readsTheRawKeyOfAnMlDsa87PublicKeyAndOfNothingElse() {
+        // The head of an ML-DSA-87 SubjectPublicKeyInfo (RFC 9881), then 2592 bytes of key
+        val head = "30820a32300b060960864801650304031303820a2100".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val key = ByteArray(2592) { it.toByte() }
+
+        assertArrayEquals(key, DeviceKeyFormat.secondPublicKey(head + key))
+        assertNull(DeviceKeyFormat.secondPublicKey(head + key.copyOfRange(0, 2591)))
+        // ML-DSA-65 ends its name with 0x12
+        assertNull(DeviceKeyFormat.secondPublicKey(head.clone().also { it[16] = 0x12 } + key))
+        assertFalse(DeviceKeyFormat.asksForSecondKey(36))
+        assertTrue(DeviceKeyFormat.asksForSecondKey(37))
     }
 }

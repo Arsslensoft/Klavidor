@@ -379,6 +379,8 @@ void main() {
               if (twoStepOn) {'method': 'totp', 'enabled': true},
             ],
           )
+          // Read before the page is opened, for the seal it is asked for
+          ..on('GET /config', configJson(const []))
           ..on('POST /account/two-factor/webauthn', {
             'options': {
               'challenge': 'Y2g',

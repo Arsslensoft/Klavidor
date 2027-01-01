@@ -1,0 +1,4 @@
+{
+  "about": "An inbox record of an ML-DSA-87 passkey as Dart, Kotlin and Swift write it: compact JSON, `algorithm` after `privateKey`. A record without the member, such as the one in passkeys.json, is ES256. The key is the ML-DSA-87 one of mldsa.json.",
+  "record": "{\"credentialId\":\"AAECAwQFBgcICQoLDA0ODw\",\"rpId\":\"webauthn.io\",\"rpName\":\"WebAuthn.io\",\"userHandle\":\"dXNlci1maXh0dXJlLTE\",\"userName\":\"fixture@example.org\",\"userDisplayName\":\"Fixture User\",\"privateKey\":\"MDQCAQAwCwYJYIZIAWUDBAMTBCKAIEBBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5f\",\"algorithm\":-50,\"createdAt\":1763200000000}"
+}

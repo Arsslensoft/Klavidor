@@ -10,6 +10,10 @@
 # SOURCE.json with the repo, the commit and its date. The vectors are only
 # ever refreshed by this script; test/crypto/account/vectors_checksum_test.dart
 # fails on a file that was edited by hand.
+#
+# The vectors of the agent access formats (the agent1/ lines) are left out, with
+# their lines: no test here reads them from this folder. A vector listed in any
+# other folder stops the script.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -35,12 +39,19 @@ fi
 
 (cd "$source_dir" && check_sums >/dev/null)
 
+# Only the files SHA256SUMS lists: the server keeps other vectors (federation-*.json, with their own
+# federation-SHA256SUMS) for server-to-server formats, which no client speaks. Its agent1/ lines are
+# left out too. Checked before anything is deleted.
+listed="$(awk '{ name = $2; sub(/^\*/, "", name) } name !~ /^agent1\//' "$source_dir/SHA256SUMS")"
+if awk '{ print $2 }' <<<"$listed" | grep -q /; then
+  echo "$source_dir/SHA256SUMS lists a vector in a folder this script doesn't know" >&2
+  exit 1
+fi
+
 mkdir -p "$dest"
 find "$dest" -maxdepth 1 -type f \( -name '*.json' -o -name SHA256SUMS \) -delete
-# Only the files SHA256SUMS lists: the server keeps other vectors (federation-*.json, with their own
-# federation-SHA256SUMS) for server-to-server formats, which no client speaks.
-cp "$source_dir/SHA256SUMS" "$dest/"
-awk '{ name = $2; sub(/^\*/, "", name); print name }' "$source_dir/SHA256SUMS" | while read -r name; do
+printf '%s\n' "$listed" > "$dest/SHA256SUMS"
+awk '{ name = $2; sub(/^\*/, "", name); print name }' "$dest/SHA256SUMS" | while read -r name; do
   cp "$source_dir/$name" "$dest/"
 done
 (cd "$dest" && check_sums >/dev/null)

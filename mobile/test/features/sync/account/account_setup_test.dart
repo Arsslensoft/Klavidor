@@ -1,9 +1,13 @@
 // The sync sheet's first steps with the account features: the Secret Key an account asks for at sign-in, and making an account.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
+import 'package:kemlock/crypto/account/sig2.dart';
 import 'package:kemlock/features/sync/account/account_signup.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
@@ -388,6 +392,59 @@ void main() {
         expect(find.text(t('kemlock.acct.register.signInInstead')), kept ? findsOneWidget : findsNothing);
       });
     }
+
+    testWidgets('a server set up again is said, and only the second button accepts it and asks for the account again', (tester) async {
+      final routes = closed()
+        ..on('GET /config', {
+          'signupsAllowed': true,
+          'features': ['opaque2'],
+        })
+        // Another identity than the one the phone holds the address to
+        ..on('POST /auth/prelogin', {
+          'opaqueEpoch': 1,
+          'authProtocolVersion': 2,
+          'signIn': 2,
+          'serverIdentityPublic': b64urlEncode(Uint8List(Sig2.publicKeyLength)..[0] = 1),
+          'serverKeys': [
+            {
+              'epoch': 1,
+              'kx1Public': b64urlEncode(Uint8List(Kx1.publicKeyLength)),
+              'signature': b64urlEncode(Uint8List(Sig2.signatureLength)),
+            },
+          ],
+        });
+      final kit = await openSignUp(tester, routes);
+      final store = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
+      final server = Uri.parse(_address);
+      await store.pinOpaque2ServerKey(server, Uint8List(Sig2.publicKeyLength));
+      await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+      await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+      await tester.pump();
+      await register(tester, routes, call: 'POST /auth/prelogin');
+
+      expect(find.text(t('kemlock.acct.register.problem.serverChanged')), findsOneWidget);
+      expect(routes.count('POST /accounts/register/start'), 0);
+      await tester.ensureVisible(find.byKey(const ValueKey('kemlock-setUpAgain')));
+      await tester.tap(find.byKey(const ValueKey('kemlock-setUpAgain')));
+      await tester.pumpAndSettle();
+      expect(await store.identityKey(server, const []), isNotNull, reason: 'the first button only asks');
+
+      // The server it is now signs in the older way, which the fake registration answers
+      routes.on('POST /auth/prelogin', {'opaqueEpoch': 1});
+      await tester.ensureVisible(find.byKey(const ValueKey('kemlock-setUpAgain-confirm')));
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('kemlock-setUpAgain-confirm')));
+        for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pumpAndSettle();
+
+      expect(await store.identityKey(server, const []), isNull);
+      expect(routes.count('POST /accounts/register/finish'), 1);
+      expect(find.text(t('kemlock.acct.register.ready', {'email': accountEmail})), findsOneWidget);
+    });
 
     testWidgets('an address that has an account says so', (tester) async {
       final routes = AccountRoutes()

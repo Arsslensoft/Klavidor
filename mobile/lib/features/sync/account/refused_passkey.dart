@@ -45,11 +45,11 @@ class RecordingPasskeyCreator implements KmPasskeyCreator {
   static String _plain(String id) => id.replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
 
   @override
-  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async {
+  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, required bool seal2}) async {
     made = null;
     this.server = server;
     _before = {for (final id in held()) _plain(id)};
-    final answer = await inner.create(options, server, prf: prf);
+    final answer = await inner.create(options, server, prf: prf, seal2: seal2);
     final id = answer?.credential['rawId'];
     final wrapped = options['publicKey'];
     final rp = (wrapped is Map<String, Object?> ? wrapped : options)['rp'];

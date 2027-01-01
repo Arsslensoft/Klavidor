@@ -113,6 +113,8 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
               subtitle: context.t('kemlock.acct.passkeys.hint'),
               onTap: () => _open(context.t('kemlock.acct.passkeys.title'), (_) => const KemlockPasskeysSheet()),
             ),
+            if (profile.hasPassword && profile.secretKeyVersion < 2)
+              AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.secretKey.stronger'))),
             AccountTile(
               key: const ValueKey('account-secret-key'),
               icon: Icons.vpn_key_outlined,

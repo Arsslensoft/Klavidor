@@ -2,6 +2,7 @@ package com.arsslensoft.klavidor.autofill
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.arsslensoft.klavidor.passkeys.PasskeyBytes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Base64
@@ -43,7 +44,8 @@ data class IndexAccount(val vault: String, val id: String, val issuer: String, v
  * without. [credentialId] and [userHandle] are base64url without padding. A passkey of a shared space
  * carries the space's [spaceId] and [spaceName] (`autofillPasskey` in autofill_copy.dart): the app
  * only writes the ones the member may sign in with, and the phone labels them with the space so
- * they are told apart from the person's own. A copy from before spaces has neither.
+ * they are told apart from the person's own. A copy from before spaces has neither. [algorithm] is
+ * the key's COSE algorithm, ES256 where the copy or index names none.
  */
 class PasskeyEntry(
     val vault: String,
@@ -56,6 +58,7 @@ class PasskeyEntry(
     val privateKey: String? = null,
     val spaceId: String? = null,
     val spaceName: String? = null,
+    val algorithm: Int = PasskeyBytes.ES256,
 ) {
     /** The name the phone shows for it: the user name, else the display name, else the site. */
     val name: String get() = userName.ifEmpty { userDisplayName ?: rpId }
@@ -260,6 +263,7 @@ object CopyFormat {
                 privateKey = optional("privateKey"),
                 spaceId = optional("spaceId"),
                 spaceName = optional("spaceName"),
+                algorithm = p.optInt("algorithm", PasskeyBytes.ES256),
             )
         }
     }

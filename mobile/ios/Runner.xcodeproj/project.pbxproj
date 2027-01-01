@@ -45,6 +45,8 @@
 		FCEE7BB282158507E38AEA6F /* PasskeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AC6A7FCC0190EA3B278E34 /* PasskeyTests.swift */; };
 		01EC75BED115049BF46AD4C8 /* PasskeyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF30195B883752AB5EE1E024 /* PasskeyProvider.swift */; };
 		B22707230517A48A81D43E74 /* PasskeyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF30195B883752AB5EE1E024 /* PasskeyProvider.swift */; };
+		7B3E9C21D4A8F6051E2C9A02 /* PasskeyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3E9C21D4A8F6051E2C9A01 /* PasskeyKey.swift */; };
+		7B3E9C21D4A8F6051E2C9A03 /* PasskeyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B3E9C21D4A8F6051E2C9A01 /* PasskeyKey.swift */; };
 		E2D580D8EE6C871A7723FD61 /* PasskeyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0C7F961E8C1B4E64C43982B /* PasskeyViews.swift */; };
 		B1A330D1E8CF81F598476DF0 /* AutofillChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE1C6FA76A2FB80CAC0693B /* AutofillChannelTests.swift */; };
 		833AF614F131307B6A135C90 /* UnlockKeyChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2C5208F3D8B522FED76D6D /* UnlockKeyChannel.swift */; };
@@ -90,6 +92,13 @@
 		C4110000000000000000000B /* OpenCallVerifyIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4110000000000000000010C /* OpenCallVerifyIntent.swift */; };
 		C41100000000000000000502 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000501 /* Localizable.strings */; };
 		C41100000000000000000512 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C41100000000000000000511 /* Localizable.strings */; };
+		D5A100000000000000000001 /* MlDsa.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000101 /* MlDsa.swift */; };
+		D5A100000000000000000002 /* MlDsa.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000101 /* MlDsa.swift */; };
+		D5A100000000000000000003 /* kmldsa.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000102 /* kmldsa.c */; };
+		D5A100000000000000000004 /* kmldsa.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000102 /* kmldsa.c */; };
+		D5A100000000000000000005 /* mldsa_all.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000103 /* mldsa_all.c */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../native/mldsa/upstream/mldsa\""; }; };
+		D5A100000000000000000006 /* mldsa_all.c in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000103 /* mldsa_all.c */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../native/mldsa/upstream/mldsa\""; }; };
+		D5A100000000000000000007 /* MlDsaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A100000000000000000105 /* MlDsaTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -191,6 +200,7 @@
 		06ECDB2ACA4CAC3D49751ED5 /* PasskeyInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyInbox.swift; sourceTree = "<group>"; };
 		25AC6A7FCC0190EA3B278E34 /* PasskeyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyTests.swift; sourceTree = "<group>"; };
 		FF30195B883752AB5EE1E024 /* PasskeyProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyProvider.swift; sourceTree = "<group>"; };
+		7B3E9C21D4A8F6051E2C9A01 /* PasskeyKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyKey.swift; sourceTree = "<group>"; };
 		C0C7F961E8C1B4E64C43982B /* PasskeyViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyViews.swift; sourceTree = "<group>"; };
 		5FE1C6FA76A2FB80CAC0693B /* AutofillChannelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillChannelTests.swift; sourceTree = "<group>"; };
 		6F2C5208F3D8B522FED76D6D /* UnlockKeyChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UnlockKeyChannel.swift; sourceTree = "<group>"; };
@@ -239,6 +249,11 @@
 		C41100000000000000000504 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		C41100000000000000000513 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		C41100000000000000000514 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		D5A100000000000000000101 /* MlDsa.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MlDsa.swift; sourceTree = "<group>"; };
+		D5A100000000000000000102 /* kmldsa.c */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.c; name = kmldsa.c; path = ../native/mldsa/kmldsa.c; sourceTree = SOURCE_ROOT; };
+		D5A100000000000000000103 /* mldsa_all.c */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.c; name = mldsa_all.c; path = ../native/mldsa/mldsa_all.c; sourceTree = SOURCE_ROOT; };
+		D5A100000000000000000104 /* MlDsaBridge.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MlDsaBridge.h; sourceTree = "<group>"; };
+		D5A100000000000000000105 /* MlDsaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MlDsaTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -300,6 +315,7 @@
 				E36B58D2A7C1049F8B3E6A15 /* CredentialExchangeTests.swift */,
 				A636BE4C48ADF5A817CD5C3D /* GeneratorTests.swift */,
 				C41100000000000000000104 /* SafeCodeOtpTests.swift */,
+				D5A100000000000000000105 /* MlDsaTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -360,12 +376,17 @@
 				80AA28752989C14F444AB465 /* PasskeyBytes.swift */,
 				06ECDB2ACA4CAC3D49751ED5 /* PasskeyInbox.swift */,
 				FF30195B883752AB5EE1E024 /* PasskeyProvider.swift */,
+				7B3E9C21D4A8F6051E2C9A01 /* PasskeyKey.swift */,
 				BE86DDD1C8403EA0D3527F58 /* SharedItemFile.swift */,
 				266AC342B43EF92C65B3BDD0 /* LoginProvider.swift */,
 				CFF3A5C143E2EC4AACABDC9F /* Generator.swift */,
 				C41100000000000000000101 /* SafeCodeOtp.swift */,
 				C41100000000000000000102 /* CallVerifyStore.swift */,
 				C4110000000000000000010C /* OpenCallVerifyIntent.swift */,
+				D5A100000000000000000101 /* MlDsa.swift */,
+				D5A100000000000000000102 /* kmldsa.c */,
+				D5A100000000000000000103 /* mldsa_all.c */,
+				D5A100000000000000000104 /* MlDsaBridge.h */,
 			);
 			name = Shared;
 			path = Shared;
@@ -696,6 +717,7 @@
 				9A4F27C1E0D83B65F2A71D90 /* CredentialExchangeTests.swift in Sources */,
 				D9C6D8B482D5A0647834CECC /* GeneratorTests.swift in Sources */,
 				C41100000000000000000006 /* SafeCodeOtpTests.swift in Sources */,
+				D5A100000000000000000007 /* MlDsaTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -738,6 +760,7 @@
 				C777B93A97E86EB4D343E515 /* PasskeyBytes.swift in Sources */,
 				89281B9305DAE6BEF849822B /* PasskeyInbox.swift in Sources */,
 				01EC75BED115049BF46AD4C8 /* PasskeyProvider.swift in Sources */,
+				7B3E9C21D4A8F6051E2C9A02 /* PasskeyKey.swift in Sources */,
 				833AF614F131307B6A135C90 /* UnlockKeyChannel.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E01 /* DeviceKeyChannel.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E21 /* PushChannel.swift in Sources */,
@@ -754,6 +777,9 @@
 				C41100000000000000000003 /* CallVerifyStore.swift in Sources */,
 				C41100000000000000000005 /* CallVerifyChannel.swift in Sources */,
 				C4110000000000000000000A /* OpenCallVerifyIntent.swift in Sources */,
+				D5A100000000000000000001 /* MlDsa.swift in Sources */,
+				D5A100000000000000000003 /* kmldsa.c in Sources */,
+				D5A100000000000000000005 /* mldsa_all.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -773,9 +799,13 @@
 				83941B981C9E98E1A4966A5B /* PasskeyBytes.swift in Sources */,
 				9A5427E3F5011D4CC3EE0FD4 /* PasskeyInbox.swift in Sources */,
 				B22707230517A48A81D43E74 /* PasskeyProvider.swift in Sources */,
+				7B3E9C21D4A8F6051E2C9A03 /* PasskeyKey.swift in Sources */,
 				E2D580D8EE6C871A7723FD61 /* PasskeyViews.swift in Sources */,
 				881865B660C18F33E6AE365B /* LoginProvider.swift in Sources */,
 				A7DE4E34359A992E21AF6546 /* Generator.swift in Sources */,
+				D5A100000000000000000002 /* MlDsa.swift in Sources */,
+				D5A100000000000000000004 /* kmldsa.c in Sources */,
+				D5A100000000000000000006 /* mldsa_all.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -882,6 +912,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Shared/MlDsaBridge.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -958,6 +989,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.arsslensoft.kemlock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRIP_STYLE = "non-global";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -1163,6 +1195,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.arsslensoft.kemlock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRIP_STYLE = "non-global";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -1188,6 +1221,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Shared/MlDsaBridge.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1213,6 +1247,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Shared/MlDsaBridge.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

@@ -3,9 +3,11 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/kemlock_live_host.dart';
+import 'package:kemlock/features/sync/account/account_rotation.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_live.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_rotation.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -43,6 +45,15 @@ class _ReadyHost extends Fake implements KmHost {
       KmLiveUpgrade(url: Uri.parse('wss://kem.example.com/kem/v1/live'), headers: const {});
 }
 
+/// A replacement of the vault key that isn't over.
+class _Unfinished extends KemlockRotations {
+  const _Unfinished();
+
+  @override
+  Future<KmRotationPending?> pending(KmVaultValues values) async =>
+      (fromVersion: 1, toVersion: 2, createdAt: DateTime(2027), unreadable: false, otherAccount: false);
+}
+
 void main() {
   testWidgets('a trust key that stopped working is made again, with a new copy for the server', (tester) async {
     final account = (await tester.runAsync(() => KmTestAccount.create(_target.accountId)))!;
@@ -73,6 +84,79 @@ void main() {
 
     expect(server.keyCopy!['wrappedKey'], isNot('AAAA'));
     expect(await keys.usable('$tag.2'), isTrue);
+  });
+
+  for (final unfinished in [false, true]) {
+    testWidgets(
+      unfinished
+          ? 'no trusted key is moved while a replacement of the vault key is unfinished'
+          : 'an iPhone trusted with an earlier key is moved to a trust3 one, asking nothing',
+      (tester) async {
+        final account = (await tester.runAsync(() => KmTestAccount.create(_target.accountId)))!;
+        final server = FakeKemlockAccountServer(userId: account.userId)..keyCopy = {'wrappedKey': 'AAAA', 'protection': 'secure-enclave'};
+        final host = await signedInHost(server, account);
+        final keys = FakeDeviceKeys();
+        final tag = 'trust2.main.${_target.accountId}';
+        final newest = 'trust3.main.${_target.accountId}';
+        await keys.create(tag, DeviceKeyUse.wrapping);
+        final kit = SyncSheetKit();
+        await kit.pump(
+          tester,
+          (context) => showDialog<void>(
+            context: context,
+            builder: (_) => const KemlockLiveHost(child: SizedBox()),
+          ),
+          overrides: [
+            deviceKeysProvider.overrideWithValue(keys),
+            kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'))),
+            if (unfinished) kemlockRotationsProvider.overrideWithValue(const _Unfinished()),
+          ],
+        );
+        await kit.save(const SyncSettings(kemlock: _target));
+        kit.container.read(kemlockHostProvider.notifier).set(host);
+
+        await kit.open(tester);
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await tester.pump();
+
+        expect(await keys.usable(newest), !unfinished);
+        expect(await keys.usable(tag), unfinished);
+        expect(server.keyCopy!['wrappedKey'] == 'AAAA', unfinished);
+        expect(keys.calls.where((call) => call.startsWith('unwrap')), isEmpty);
+      },
+    );
+  }
+
+  testWidgets('an iPhone whose stored copy no key here opens gets a new one', (tester) async {
+    final account = (await tester.runAsync(() => KmTestAccount.create(_target.accountId)))!;
+    // As a server restored from an older backup holds one
+    final server = FakeKemlockAccountServer(userId: account.userId)..keyCopy = {'wrappedKey': 'AAAA', 'protection': 'secure-enclave'};
+    final host = await signedInHost(server, account);
+    final keys = FakeDeviceKeys();
+    final first = 'trust3.main.${_target.accountId}';
+    await keys.create(first, DeviceKeyUse.wrapping);
+    final kit = SyncSheetKit();
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+      overrides: [
+        deviceKeysProvider.overrideWithValue(keys),
+        kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'))),
+      ],
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+
+    await kit.open(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+
+    expect(server.keyCopy!['wrappedKey'], isNot('AAAA'));
+    expect(await keys.usable('$first.2'), isTrue);
+    expect(keys.calls.where((call) => call.startsWith('unwrap')), isEmpty);
   });
 
   testWidgets('opens the socket on a resume that follows no show', (tester) async {

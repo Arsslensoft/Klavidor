@@ -9,7 +9,8 @@
 /// The answer is sealed. Any app on Android can claim the `kemlock` scheme and so read the callback, and the answer holds the
 /// attestation and the PRF output that opens the vault: so each request makes a one-time P-256 key pair ([KmConnectorKey]),
 /// sends its public half in the address (`rk`), and only the sealed answer the page made for it comes back. The private half
-/// never leaves this object, and is wiped when the request ends.
+/// never leaves this object, and is wiped when the request ends. For a server with the second seal the address also carries a
+/// one-time secret (`rs`), wiped with it: the address is never logged or put in an error.
 library;
 
 import 'dart:typed_data';
@@ -25,7 +26,7 @@ import '../kemlock/km_webauthn_create.dart';
 
 /// [KmPasskeyCreator] over the system's browser sheet.
 class BrowserPasskeyCreator implements KmPasskeyCreator {
-  BrowserPasskeyCreator(this.browser, {this._random = randomBytes, this.holds, KmConnectorKey Function()? makeKey})
+  BrowserPasskeyCreator(this.browser, {this._random = randomBytes, this.holds, KmConnectorKey Function({bool seal2})? makeKey})
     : _makeKey = makeKey ?? KmConnectorKey.new;
 
   final KmBrowserAuth browser;
@@ -33,12 +34,12 @@ class BrowserPasskeyCreator implements KmPasskeyCreator {
   /// The auto-lock holds: the browser sheet hides the app, and the vault must not lock behind it while a key is being made.
   final AutoLockHolds? holds;
   final Uint8List Function(int length) _random;
-  final KmConnectorKey Function() _makeKey;
+  final KmConnectorKey Function({bool seal2}) _makeKey;
 
   @override
-  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async {
+  Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, required bool seal2}) async {
     final state = b64urlEncode(_random(24));
-    final key = _makeKey();
+    final key = _makeKey(seal2: seal2);
     try {
       final address = kmCreationAddress(server, options, state, prf: prf, key: key);
       final Uri? redirect;

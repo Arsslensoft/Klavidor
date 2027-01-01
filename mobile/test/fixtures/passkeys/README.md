@@ -57,3 +57,30 @@ ECDH secret followed by the 32-byte binder (salt: ephemeral point then recipient
 point; info: the case's `purpose`). The file's outer JSON is `v`, `kind` (login,
 card, identity), `bid`, `epk`, `nonce`, `ct`, in that order. Kotlin, Swift and
 Dart must build and open these bytes. The version 1 files above are still opened.
+
+## ML-DSA passkeys
+
+`mldsa.json` holds ML-DSA-44, -65 and -87 passkey keys and what a provider builds from them, written once by
+`python3 tool/fixtures/passkey_mldsa_openssl.py` with OpenSSL 4.0.4 and never regenerated. The Dart, Kotlin and
+Swift tests read it, and each must build the same bytes.
+
+The seeds are fixed (32 counting bytes from 0x00, 0x20 and 0x40). The relying party, credential id, AAGUID and
+client data are those of `passkeys.json`, so the bytes signed are its `signedBytes`. Binary values are standard
+base64.
+
+- `pkcs8`: the key as the vault keeps it, the seed alone (54 bytes). `pkcs8SeedAndExpanded` and `pkcs8Expanded`
+  are OpenSSL's `seed-priv` and `priv-only` forms of the same key, for the importers.
+- `publicKey`, `spki`: the public key and its SubjectPublicKeyInfo, both OpenSSL's.
+- `coseKey`: `{1: 7, 3: alg, -1: public key}` (RFC 9964), then `authData` (flags 0x5D, counter 0) and
+  `attestationObject` (`fmt` `none`). These three are put together by the script, apart from the code under test.
+- `signature`: OpenSSL's deterministic signature of `signedBytes` (`-pkeyopt deterministic:1`: 32 zero bytes of
+  randomness), pure ML-DSA with an empty context. It was verified with `openssl pkeyutl -verify`. Providers sign
+  hedged; a test gives the zero randomness to get these bytes.
+
+`mldsa.json` here is Klavidor-core's, byte for byte.
+
+## A passkey's algorithm
+
+A record, and a passkey of the autofill copy and index, may name the key's COSE algorithm in `algorithm`; without it the
+passkey is ES256, as every one before, and an ES256 passkey is written without it. `algorithm.json` holds one ML-DSA-87
+record as the text Dart, Kotlin and Swift must each read and write back unchanged.

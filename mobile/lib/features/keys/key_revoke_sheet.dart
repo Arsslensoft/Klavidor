@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
@@ -51,7 +52,7 @@ Future<String> _makeInBackground(
   required String note,
   required DateTime now,
 }) => Isolate.run(
-  () => crypto.revocationCertificate(secretKey, passphrase: passphrase, reason: reason, note: note, now: now),
+  withMlDsa(() => crypto.revocationCertificate(secretKey, passphrase: passphrase, reason: reason, note: note, now: now)),
   debugName: 'revocationCertificate',
 );
 

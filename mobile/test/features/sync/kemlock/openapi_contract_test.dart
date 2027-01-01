@@ -3,7 +3,8 @@
 // commit in SOURCE.json, never edited).
 //
 // - The checker itself (openapi_checker.dart): what it reports on made-up exchanges.
-// - The client's flows through the fakes with the checker on: sign-in, a second step, SSO, passkeys,
+// - The client's flows through the fakes with the checker on: the combined sign-in of `/kem/v2/auth/`, the move that may
+//   follow it, the sign-up, the second device key's proof wherever it goes, a second step, SSO, passkeys,
 //   approvals, devices, the account's keys, sync with files and the manifest, the trusted-device copy, the duplicate cleaner,
 //   Sends, and the space routes. Every request the app sends and every answer a fake gives is checked, and no violation is
 //   left but the known gaps of the spec below (told to the server session).
@@ -38,7 +39,9 @@ import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_dedup_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
+import 'package:kemlock/features/sync/kemlock/km_device_proof.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
+import 'package:kemlock/features/sync/kemlock/km_register.dart';
 import 'package:kemlock/features/sync/kemlock/km_rotation.dart';
 import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
@@ -79,20 +82,43 @@ OpenApiChecker _checkerOn(Json? spec) {
   return checker;
 }
 
-/// No violation is left but the known gaps, and the flow reached [routes] (`METHOD /kem/v1/template`).
+/// No violation is left but the known gaps, and the flow reached [routes] (`METHOD /kem/v1/template`, or `/kem/v2/`).
 void _expectClean(OpenApiChecker checker, List<String> routes) {
   expect([for (final violation in checker.unexpected(_gaps)) '$violation'], isEmpty, reason: 'the spec and the code disagree');
   expect(checker.operations, containsAll(routes), reason: 'the flow went through each of these routes');
 }
 
-({KmSignIn signIn, KmApi api}) _signIn(FakeKemlockAccountServer server) {
+/// A second device key kept in memory, as a client's store keeps one.
+class _SecondKey implements KmSecondKeyStore {
+  final _seed = KmSoftwarePqDeviceKey.newSeed();
+
+  @override
+  Future<KmPqDeviceKey?> read() async => KmSoftwarePqDeviceKey(Uint8List.fromList(_seed));
+
+  @override
+  Future<KmPqDeviceKey?> readOrMake() => read();
+}
+
+/// The paths of the requests [server] got whose body carried the second key's proof. The spec leaves `deviceProof` out
+/// of what a route requires, so the checker alone would pass a flow that never sent one.
+Set<String> _proven(FakeKemlockServer server) => {
+  for (final request in server.requests)
+    if (request.body.contains('"deviceProof"')) request.url.path,
+};
+
+/// The JSON body of the one request [server] got at [path].
+Map<String, Object?> _body(FakeKemlockServer server, String path) =>
+    jsonDecode(server.requests.singleWhere((request) => request.url.path == path).body) as Map<String, Object?>;
+
+({KmSignIn signIn, KmApi api}) _signIn(FakeKemlockAccountServer server, {KmSecondKeyStore? second}) {
   final key = SoftwareDeviceKey.generate();
-  final api = KmApi(server.client, proofs: KmDpop(key));
+  final api = KmApi(server.client, proofs: KmDpop(key, second: second));
   final signIn = KmSignIn(
     api: api,
     server: _server,
     device: _device,
     opaque: FakeKmOpaque(),
+    opaque2: FakeKmOpaque2(),
     deviceKey: const {'protection': 'software'},
     argon2: cheapArgon2,
   );
@@ -186,6 +212,9 @@ Future<({FakeKemlockServer server, KmPhone phone})> _syncWithFile() async {
 }
 
 void main() {
+  late FakeServerKeys serverKeys;
+
+  setUpAll(() async => serverKeys = await FakeServerKeys.create());
   tearDown(() => OpenApiChecker.active = null);
 
   group('the checker', () {
@@ -303,11 +332,18 @@ void main() {
       account = await KmTestAccount.create(_userId);
     });
 
+    /// A server as it is now: it signs in with both protocols at once, takes the second device key and
+    /// `clientFeatures`, and hands out base64url values.
+    FakeKemlockAccountServer current() => FakeKemlockAccountServer(userId: _userId)
+      ..serverKeys = serverKeys
+      ..features.addAll(['device-proof-2', 'client-features'])
+      ..base64Values = true;
+
     test('config, the ways in, OPAQUE, a second step and the account keys', () async {
       final checker = _checkerOn(null);
-      final server = FakeKemlockAccountServer(userId: _userId)..secondStep = ['totp'];
+      final server = current()..secondStep = ['totp'];
       await server.registerOpaque(_password, account);
-      final (:signIn, api: _) = _signIn(server);
+      final (:signIn, api: _) = _signIn(server, second: _SecondKey());
 
       await signIn.ways(_email);
       expect(await signIn.password(_email, _password), isA<KmSecondStep>());
@@ -317,11 +353,167 @@ void main() {
         'GET /kem/v1/config',
         'POST /kem/v1/auth/methods',
         'POST /kem/v1/auth/prelogin',
-        'POST /kem/v1/auth/opaque/start',
-        'POST /kem/v1/auth/opaque/finish',
+        'POST /kem/v2/auth/sign-in/start',
+        'POST /kem/v2/auth/sign-in/finish',
         'POST /kem/v1/auth/two-factor',
         'GET /kem/v1/account/keys',
       ]);
+      expect(_proven(server), {'/kem/v2/auth/sign-in/finish', '/kem/v1/auth/two-factor'});
+      final finish = _body(server, '/kem/v2/auth/sign-in/finish');
+      expect(finish['protocol'], 1);
+      expect(finish, isNot(contains('epoch')));
+      expect(finish['device'], containsPair('clientFeatures', kmClientFeatures));
+    });
+
+    test('an opaque2 account signs in with the part of its epoch', () async {
+      final checker = _checkerOn(null);
+      final server = current();
+      await server.registerOpaque2(_password, account);
+      final (:signIn, api: _) = _signIn(server, second: _SecondKey());
+
+      await signIn.ways(_email);
+      expect(await signIn.password(_email, _password), isA<KmSignedIn>());
+
+      _expectClean(checker, [
+        'POST /kem/v1/auth/prelogin',
+        'POST /kem/v2/auth/sign-in/start',
+        'POST /kem/v2/auth/sign-in/finish',
+        'GET /kem/v1/account/keys',
+      ]);
+      expect(_proven(server), {'/kem/v2/auth/sign-in/finish'});
+      final finish = _body(server, '/kem/v2/auth/sign-in/finish');
+      expect(finish['protocol'], 2);
+      expect(finish['epoch'], 1);
+    });
+
+    test('a sign-in that may move the account proves a new record and has it kept', () async {
+      final checker = _checkerOn(null);
+      final server = current()..offerMove = true;
+      await server.registerOpaque(_password, account);
+      final (:signIn, api: _) = _signIn(server, second: _SecondKey());
+
+      await signIn.ways(_email);
+      expect(await signIn.password(_email, _password), isA<KmSignedIn>());
+
+      // The client says nothing of a move that failed, so the fake's account says whether it was made
+      expect(server.accountProtocol, 2);
+      _expectClean(checker, [
+        'POST /kem/v2/auth/sign-in/finish',
+        'POST /kem/v2/account/sign-in/start',
+        'POST /kem/v2/account/sign-in/prove',
+        'POST /kem/v2/account/sign-in/commit',
+      ]);
+    });
+
+    test('a sign-up makes an opaque2 account', () async {
+      final checker = _checkerOn(null);
+      final server = current()..features.addAll(['opaque2', 'secret-key']);
+
+      final made = await registerKmAccount(
+        api: KmApi(server.client),
+        server: _server,
+        email: _email,
+        name: 'Me',
+        password: _password,
+        secretKey: KmSecretKeyV2.generate(),
+        strength: (password, userInputs) => 4,
+        inviteToken: 'invite-token',
+        opaque2: FakeKmOpaque2(),
+        argon2: cheapArgon2,
+        newId: () => _userId,
+      );
+
+      expect(made.userId, _userId);
+      _expectClean(checker, [
+        'GET /kem/v1/config',
+        'POST /kem/v1/auth/prelogin',
+        'POST /kem/v2/auth/register/start',
+        'POST /kem/v2/auth/register/finish',
+      ]);
+    });
+
+    test('the second key proves every other request that starts or renews a session, or hands the vault on', () async {
+      final checker = _checkerOn(null);
+      final server = current()..phraseOverride = 'alpha bravo charlie delta echo';
+      server.ssoCode = server.handedOut('code-1');
+      await server.registerOpaque(_password, account);
+      await server.registerOpaque2(_password, account);
+      final api = KmApi(server.client, proofs: KmDpop(SoftwareDeviceKey.generate(), second: _SecondKey()));
+      final auth = KmAuthApi(api);
+      // What the server takes is read from its config
+      await api.config(_server);
+
+      // The sign-in of `opaque1` alone, which released clients make, and `opaque2`'s own first step, which a pinned device
+      // re-checks its password with. Its `/kem/v2/auth/login/finish` is not sent here: the client ends a sign-in with it only
+      // on a server without `signIn: 2`, without the `deviceMac` a current server requires, so that server's description
+      // doesn't describe the request (`docs/opaque2-pq-spec.md` of the server, 4.8 and 4.11).
+      final master = await deriveMasterKey(_password, fakeSalt, runner: cheapArgon2);
+      final started = await auth.opaqueStart(_server, _email, FakeKmOpaque.record(master));
+      final finalization = FakeKmOpaque.finalization(FakeKmOpaque.record(master));
+      final signedIn = await auth.opaqueFinish(_server, _email, started.loginState, finalization, _device);
+      final opaque2 = FakeKmOpaque2();
+      final part = await opaque2.start(master, credentialId: Uint8List(32), epoch: 1, serverKx1Public: Uint8List(0));
+      await auth.opaque2LoginStart(_server, _email, part.request);
+
+      final challenge = server.handedOut('challenge-1');
+      await auth.twoFactor(_server, challenge, 'totp', server.totpCode);
+      await auth.sendEmailCode(_server, challenge);
+      await auth.twoFactor(_server, challenge, 'email', server.emailCode);
+      await auth.twoFactor(_server, challenge, 'recovery', server.recoveryCode);
+      await auth.securityKeyOptions(_server, challenge);
+      const credential = {
+        'id': FakeKemlockAccountServer.securityKeyId,
+        'rawId': FakeKemlockAccountServer.securityKeyId,
+        'type': 'public-key',
+      };
+      await auth.securityKeyStep(_server, challenge, credential);
+
+      final options = await auth.passkeyOptions(_server);
+      await auth.passkeyVerify(_server, options.sealedChallenge, {'id': 'AAAA', 'rawId': 'AAAA', 'type': 'public-key'}, _device);
+
+      final verifier = b64urlEncode(List.generate(32, (i) => i + 1));
+      await auth.ssoStart(_server, b64urlEncode(sha256.convert(utf8.encode(verifier)).bytes), 'state-0123456789abcdef');
+      await auth.ssoFinish(_server, server.ssoCode, verifier, _device);
+
+      final tokens = await api.refresh(_server, signedIn.grant!.tokens.refresh);
+      final ticket = await auth.approvalRequest(_server, _email, Uint8List.fromList(List.filled(1600, 7)), _device);
+      await auth.answerApproval(_server, tokens.access, ticket.id, sealedKey: Uint8List(80));
+      await auth.deviceVerify(_server, await auth.deviceChallenge(_server, ticket.id));
+
+      server.knownDevices.add(FakeKemlockServer.deviceId);
+      await auth.replicaVerify(_server, await auth.replicaChallenge(_server, FakeKemlockServer.deviceId));
+
+      _expectClean(checker, [
+        'POST /kem/v1/auth/opaque/start',
+        'POST /kem/v1/auth/opaque/finish',
+        'POST /kem/v2/auth/login/start',
+        'POST /kem/v1/auth/two-factor',
+        'POST /kem/v1/auth/two-factor/email/send',
+        'POST /kem/v1/auth/two-factor/email',
+        'POST /kem/v1/auth/two-factor/recovery',
+        'POST /kem/v1/auth/two-factor/webauthn/options',
+        'POST /kem/v1/auth/two-factor/webauthn',
+        'POST /kem/v1/auth/passkey/verify',
+        'POST /kem/v1/auth/sso/finish',
+        'POST /kem/v1/auth/token',
+        'POST /kem/v1/devices/approvals/{id}',
+        'POST /kem/v1/auth/device/verify',
+        'POST /kem/v1/auth/device-key/verify',
+      ]);
+      // With the combined sign-in above, this is every route of `kmDeviceProofAsk` that a current server is asked on
+      expect(_proven(server), {
+        '/kem/v1/auth/opaque/finish',
+        '/kem/v1/auth/two-factor',
+        '/kem/v1/auth/two-factor/email',
+        '/kem/v1/auth/two-factor/recovery',
+        '/kem/v1/auth/two-factor/webauthn',
+        '/kem/v1/auth/passkey/verify',
+        '/kem/v1/auth/sso/finish',
+        '/kem/v1/auth/token',
+        '/kem/v1/devices/approvals/${ticket.id}',
+        '/kem/v1/auth/device/verify',
+        '/kem/v1/auth/device-key/verify',
+      });
     });
 
     test('config with the vaults asked for, as repeated ?vault= the spec lists', () async {
@@ -625,6 +817,7 @@ void main() {
       'allowWebVault': true,
       'authProtocolVersion': 1,
       'canSetFirstPassword': false,
+      'devicesSupport': ['opaque2'],
       'hasPassword': true,
       'mail': true,
       'opaqueEpoch': 1,
@@ -711,10 +904,8 @@ void main() {
         'PUT /manifests/user:$_userId': (_) => manifest,
         'POST /auth/prelogin': (_) => {
           'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
-          'authProtocolVersion': 1,
-          'opaqueEpoch': 1,
-          'oprfSuite': 1,
           'secretKeyVersion': 0,
+          ...serverKeys.prelogin(),
         },
         'POST /auth/opaque/start': (_) => {
           'response': b64urlEncode(FakeKmOpaque.response(FakeKmOpaque.record(master))),
@@ -1068,8 +1259,8 @@ void main() {
   });
 
   group('the routes the client calls', () {
-    /// Each route the client code names, as it writes it (`{}` for an interpolation), with the method and where it comes
-    /// from. A route the code gets without a literal path (the live socket) is marked in [_notLiteral].
+    /// Each route the client code names, as it writes it (`{}` for an interpolation; a `/kem/v2/` one by its whole path),
+    /// with the method and where it comes from. A route the code gets without a literal path (the live socket) is marked in [_notLiteral].
     const routes = <(String, String, String)>[
       ('GET', '/config', 'km_api.dart, KmApi.config'),
       ('POST', '/auth/token', 'km_api.dart, KmApi.refresh'),
@@ -1091,6 +1282,15 @@ void main() {
       ('POST', '/auth/prelogin', 'km_auth_api.dart, KmAuthApi.prelogin'),
       ('POST', '/auth/opaque/start', 'km_auth_api.dart, KmAuthApi.opaqueStart'),
       ('POST', '/auth/opaque/finish', 'km_auth_api.dart, KmAuthApi.opaqueFinish'),
+      ('POST', '/kem/v2/auth/register/start', 'km_auth_api.dart, KmAuthApi.opaque2RegisterStart'),
+      ('POST', '/kem/v2/auth/register/finish', 'km_auth_api.dart, KmAuthApi.opaque2RegisterFinish'),
+      ('POST', '/kem/v2/auth/sign-in/start', 'km_auth_api.dart, KmAuthApi.signInStart'),
+      ('POST', '/kem/v2/auth/sign-in/finish', 'km_auth_api.dart, KmAuthApi.signInFinish'),
+      ('POST', '/kem/v2/account/sign-in/start', 'km_auth_api.dart, KmAuthApi.accountMoveStart'),
+      ('POST', '/kem/v2/account/sign-in/prove', 'km_auth_api.dart, KmAuthApi.accountMoveProve'),
+      ('POST', '/kem/v2/account/sign-in/commit', 'km_auth_api.dart, KmAuthApi.accountMoveCommit'),
+      ('POST', '/kem/v2/auth/login/start', 'km_auth_api.dart, KmAuthApi.opaque2LoginStart'),
+      ('POST', '/kem/v2/auth/login/finish', 'km_auth_api.dart, KmAuthApi.opaque2LoginFinish'),
       ('POST', '/auth/two-factor', 'km_auth_api.dart, KmAuthApi.twoFactor'),
       ('POST', '/auth/two-factor/email', 'km_auth_api.dart, KmAuthApi.twoFactor'),
       ('POST', '/auth/two-factor/recovery', 'km_auth_api.dart, KmAuthApi.twoFactor'),
@@ -1215,7 +1415,8 @@ void main() {
     /// interpolation, which the literal scan stops at.
     const stems = {'/account/passkeys', '/account/two-factor', '/emergency/grants', '/reports'};
 
-    /// The route literals of the client code: a string that starts with `/` and a first segment of the spec's paths.
+    /// The route literals of the client code: a string that starts with `/` and a first segment of the spec's paths, or
+    /// with `/kem/v2/`.
     Set<String> scanned(OpenApiSpec spec) {
       final firsts = {for (final path in (spec.json['paths']! as Json).keys) path.split('/')[3]};
       final literal = RegExp(r"'(/[^'\s]*)'");
@@ -1232,7 +1433,7 @@ void main() {
             }
             for (final match in literal.allMatches(line)) {
               final route = match.group(1)!.replaceAll(interpolation, '{}');
-              if (firsts.contains(route.split('/')[1])) {
+              if (route.startsWith('/kem/v2/') || firsts.contains(route.split('/')[1])) {
                 found.add(route);
               }
             }
@@ -1246,9 +1447,10 @@ void main() {
       final spec = OpenApiSpec.fixture();
       final missing = <String>[];
       for (final (method, path, from) in routes) {
-        final found = spec.find('/kem/v1${path.replaceAll('{}', 'x')}', method);
+        final whole = path.startsWith('/kem/') ? path : '/kem/v1$path';
+        final found = spec.find(whole.replaceAll('{}', 'x'), method);
         if (found == null || !found.item.containsKey(method.toLowerCase())) {
-          missing.add('$method /kem/v1$path ($from)');
+          missing.add('$method $whole ($from)');
         }
       }
       expect(missing, isEmpty, reason: 'the spec has no such operation');

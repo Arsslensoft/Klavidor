@@ -460,6 +460,8 @@ void main() {
           'kemlockAddress',
           'sessionEnded',
           'sessionReused',
+          'deviceKeyRefused',
+          'deviceKeyBusy',
           'kemlockOlder',
           'spaceCantBeChecked',
           'spaceKeysPending',

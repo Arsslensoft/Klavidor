@@ -38,4 +38,5 @@ for abi in armeabi-v7a arm64-v8a x86_64; do
   cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$out/klavidor-$version-$abi-unsigned.apk"
 done
 dart run tool/release/check_free.dart "$out"/klavidor-*.apk
+dart run tool/release/check_mldsa.dart "$out"/klavidor-*.apk
 (cd "$out" && sha256sum klavidor-*.apk > SHA256SUMS && cat SHA256SUMS)

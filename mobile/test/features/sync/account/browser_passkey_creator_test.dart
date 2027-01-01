@@ -33,6 +33,16 @@ class _StrangerBrowser implements KmBrowserAuth {
   Future<void> cancel() async {}
 }
 
+/// A page that ignores `v` and `rs`, and seals to the request's own `rk` as a server without the second seal does.
+class _FirstSealBrowser implements KmBrowserAuth {
+  @override
+  Future<Uri?> authenticate(Uri url, {required String state}) =>
+      sealedConnectorAnswer(Uri.splitQueryString(url.fragment)['rk']!, state, {'state': state, 'credential': newCredentialJson()});
+
+  @override
+  Future<void> cancel() async {}
+}
+
 /// A page that ignores `rk` and answers in the clear.
 class _PlainBrowser implements KmBrowserAuth {
   @override
@@ -54,7 +64,7 @@ BrowserPasskeyCreator _creator(FakeConnectorBrowser browser) =>
 void main() {
   test('opens the connector page for the server, with a fresh state the sheet is told to expect', () async {
     final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-    final made = await _creator(browser).create(_options, _server, prf: true);
+    final made = await _creator(browser).create(_options, _server, prf: true, seal2: false);
 
     expect(made, isNotNull);
     expect(made!.credential['rawId'], isA<String>());
@@ -68,26 +78,26 @@ void main() {
 
   test('the request names a one-time key, and only an answer sealed to it is read (M6)', () async {
     final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))});
-    final made = await _creator(browser).create(_options, _server, prf: true);
+    final made = await _creator(browser).create(_options, _server, prf: true, seal2: false);
 
     expect(b64urlDecode(browser.lastRk!), hasLength(65), reason: 'an uncompressed P-256 point');
     expect(made!.prfOutput, List.filled(32, 3));
     // Each request has its own key
     final other = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-    await _creator(other).create(_options, _server, prf: true);
+    await _creator(other).create(_options, _server, prf: true, seal2: false);
     expect(other.lastRk, isNot(browser.lastRk));
   });
 
   test('an answer sealed to another key, or in the clear, is not read (M6)', () async {
     final stranger = _StrangerBrowser();
     await expectLater(
-      _creator2(stranger).create(_options, _server, prf: true),
+      _creator2(stranger).create(_options, _server, prf: true, seal2: false),
       throwsA(isA<KmWebauthnError>().having((e) => e.issue, 'issue', KmWebauthnIssue.failed)),
     );
 
     final plain = _PlainBrowser();
     await expectLater(
-      _creator2(plain).create(_options, _server, prf: true),
+      _creator2(plain).create(_options, _server, prf: true, seal2: false),
       throwsA(isA<KmWebauthnError>().having((e) => e.issue, 'issue', KmWebauthnIssue.connectorOld)),
     );
   });
@@ -101,7 +111,11 @@ void main() {
       return {'credential': newCredentialJson()};
     });
 
-    await BrowserPasskeyCreator(browser, holds: holds, makeKey: () => key).create(_options, _server, prf: true);
+    await BrowserPasskeyCreator(
+      browser,
+      holds: holds,
+      makeKey: ({bool seal2 = false}) => key,
+    ).create(_options, _server, prf: true, seal2: false);
 
     expect(duringSheet, isTrue, reason: 'the browser sheet hides the app; the auto-lock is held meanwhile');
     expect(holds.isHeld, isFalse, reason: 'and let go after');
@@ -110,18 +124,44 @@ void main() {
     await expectLater(kmReadCreationAnswer(afterwards, 'state', key), throwsA(isA<KmWebauthnError>()));
   });
 
+  test('for a server with the second seal the request names a secret, and the answer sealed with it is read', () async {
+    final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))});
+    final made = await _creator(browser).create(_options, _server, prf: true, seal2: true);
+
+    final params = Uri.splitQueryString(browser.opened.single.fragment);
+    expect(params['v'], '2');
+    expect(b64urlDecode(params['rs']!), hasLength(32));
+    expect(made!.prfOutput, List.filled(32, 3));
+  });
+
+  test('for a server without it the request names neither a version nor a secret', () async {
+    final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+    await _creator(browser).create(_options, _server, prf: true, seal2: false);
+
+    final params = Uri.splitQueryString(browser.opened.single.fragment);
+    expect(params.containsKey('v'), isFalse);
+    expect(params.containsKey('rs'), isFalse);
+  });
+
+  test('an answer under the first seal to a request for the second is not read', () async {
+    await expectLater(
+      _creator2(_FirstSealBrowser()).create(_options, _server, prf: true, seal2: true),
+      throwsA(isA<KmWebauthnError>().having((e) => e.issue, 'issue', KmWebauthnIssue.connectorOld)),
+    );
+  });
+
   test('a page that says the key is already registered is told apart (exists)', () async {
     final browser = FakeConnectorBrowser((page) => {'error': 'exists'});
 
     await expectLater(
-      _creator(browser).create(_options, _server, prf: true),
+      _creator(browser).create(_options, _server, prf: true, seal2: false),
       throwsA(isA<KmWebauthnError>().having((e) => e.issue, 'issue', KmWebauthnIssue.exists)),
     );
   });
 
   test('a security key asks the page for no PRF output', () async {
     final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-    await _creator(browser).create(_options, _server, prf: false);
+    await _creator(browser).create(_options, _server, prf: false, seal2: false);
 
     expect(Uri.splitQueryString(browser.opened.single.fragment)['prf'], '0');
   });
@@ -129,18 +169,18 @@ void main() {
   test('a sheet closed without an answer is a dismissed prompt', () async {
     final browser = FakeConnectorBrowser((page) => null);
 
-    expect(await _creator(browser).create(_options, _server, prf: true), isNull);
+    expect(await _creator(browser).create(_options, _server, prf: true, seal2: false), isNull);
   });
 
   test('a page that says cancelled is a dismissed prompt too', () async {
     final browser = FakeConnectorBrowser((page) => {'error': 'cancelled'});
 
-    expect(await _creator(browser).create(_options, _server, prf: true), isNull);
+    expect(await _creator(browser).create(_options, _server, prf: true, seal2: false), isNull);
   });
 
   test('a sheet that cannot open is unavailable', () async {
     await expectLater(
-      BrowserPasskeyCreator(_FailingBrowser()).create(_options, _server, prf: true),
+      BrowserPasskeyCreator(_FailingBrowser()).create(_options, _server, prf: true, seal2: false),
       throwsA(isA<KmWebauthnError>().having((e) => e.issue, 'issue', KmWebauthnIssue.unavailable)),
     );
   });
@@ -148,7 +188,10 @@ void main() {
   test('a server that is not https is refused before any sheet opens', () async {
     final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
 
-    await expectLater(_creator(browser).create(_options, Uri.parse('http://kemlock.example/'), prf: true), throwsA(isA<Object>()));
+    await expectLater(
+      _creator(browser).create(_options, Uri.parse('http://kemlock.example/'), prf: true, seal2: false),
+      throwsA(isA<Object>()),
+    );
     expect(browser.opened, isEmpty);
   });
 

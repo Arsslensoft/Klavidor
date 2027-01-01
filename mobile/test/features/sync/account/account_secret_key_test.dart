@@ -1,11 +1,13 @@
 // The Secret Key on this phone and the Emergency Sheet: entered typed or scanned, kept sealed in the vault, shown with its QR,
 // saved and printed, and removed.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
+import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_secret_key.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
@@ -23,6 +25,7 @@ import '../../../fakes/fake_owner_check.dart';
 import '../../../fakes/fake_printer.dart';
 import '../../../helpers/test_app.dart';
 import '../../recovery/pdf_text.dart';
+import '../kemlock/fake_kemlock_accounts.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -40,6 +43,21 @@ Future<void> _tap(WidgetTester tester, String key) async {
 
 void main() {
   setUpAll(makeAccountOwner);
+  setUpAll(() => useStrengthData(testStrengthData));
+
+  for (final (version, offered) in [(0, true), (1, true), (2, false)]) {
+    testWidgets('a stronger Secret Key is offered for versions 0 and 1: version $version', (tester) async {
+      await openAccountWidget(
+        tester,
+        AccountRoutes(),
+        () => KemlockSecretKeySheet(
+          profile: KmProfile(userId: accountUserId, email: accountEmail, secretKeyVersion: version),
+        ),
+      );
+
+      expect(find.text(t('kemlock.acct.secretKey.stronger')), offered ? findsOneWidget : findsNothing);
+    });
+  }
 
   testWidgets('an account with no Secret Key has nothing to enter or show', (tester) async {
     await openAccountWidget(
@@ -465,4 +483,54 @@ void main() {
     expect(find.text(t('kemlock.secretKeyNotice.replaced')), findsOneWidget);
     expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), copy.format());
   });
+
+  for (final taken in [true, false]) {
+    testWidgets('a 128-bit key replaced with a lost answer, which the server ${taken ? 'had' : 'had not'} taken', (tester) async {
+      final older = KmSecretKey.generate();
+      Object? sent;
+      final routes = takingKeys()
+        ..on('GET /account/profile', (_) => profileJson({'secretKeyVersion': taken && sent != null ? 2 : 1}))
+        ..on('GET /account/keys', (_) => {...accountOwner.material(), 'sealedSecretKey': ?(taken ? sent : null)})
+        ..on('POST /auth/prelogin', {
+          'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+          'secretKeyVersion': 1,
+          'authProtocolVersion': 1,
+          'opaqueEpoch': 1,
+        })
+        ..on('POST /auth/opaque/start', (http.Request request) {
+          final asked = (jsonDecode(request.body) as Map<String, Object?>)['request']! as String;
+          return {'loginState': 'LS', 'response': b64urlEncode(FakeKmOpaque.response(b64urlDecode(asked)))};
+        })
+        ..on('POST /account/credentials/start', {'response': b64urlEncode(Uint8List(32)), 'ticket': 'AQID'})
+        ..on('PUT /account/password', (http.Request request) {
+          sent = (jsonDecode(request.body) as Map<String, Object?>)['sealedSecretKey'];
+          return problemResponse(500, 'internal');
+        });
+      final kit = await openAccountWidget(
+        tester,
+        routes,
+        () => const KemlockSecretKeySheet(profile: _profile),
+        before: (kit) async {
+          await _store(kit).saveSecretKey(_server, accountUserId, older);
+          await _store(kit).forgetServerProof(_server, accountEmail);
+        },
+      );
+
+      await _tap(tester, 'secret-key-add');
+      await tester.enterText(find.byKey(const ValueKey('secret-key-add-password')), 'a long enough password');
+      await tester.pump();
+      await _tap(tester, 'secret-key-add-continue');
+      final key = tester.widget<Text>(find.byKey(const ValueKey('emergency-sheet-key'))).data!;
+      await tester.enterText(find.byKey(const ValueKey('emergency-sheet-group')), key.split('-').last);
+      await tester.pump();
+      await _tap(tester, 'emergency-sheet-done');
+
+      expect(routes.count('PUT /account/password'), 1);
+      expect((await _store(kit).loadSecretKey(_server, accountUserId))!.format(), older.format(), reason: 'never dropped');
+      expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))?.format(), taken ? key : null);
+      expect(await keptAside(kit), taken ? isEmpty : [key]);
+      expect(await _store(kit).restored(_server, accountEmail), !taken);
+      expect(await _store(kit).minSecretKeyVersion(_server, accountEmail), taken ? 2 : 1);
+    });
+  }
 }

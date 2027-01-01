@@ -9,6 +9,7 @@ import '../../core/build_kind.dart';
 import '../../core/project_links.dart';
 import '../../i18n/messages.dart';
 import '../../platform/links.dart';
+import '../../platform/native_ml_dsa.dart';
 import '../../ui/ui.dart';
 import 'app_version.dart';
 
@@ -314,7 +315,8 @@ class _TechnicalDetailsState extends State<_TechnicalDetails> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 12,
                   children: [
-                    for (final part in _technical)
+                    // The last one only on a phone whose ML-DSA library did not load
+                    for (final part in [..._technical, if (signsWithDartMlDsa) 'signer'])
                       MergeSemantics(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

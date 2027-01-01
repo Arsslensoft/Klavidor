@@ -10,11 +10,20 @@ import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/router.dart';
+import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
 import '../backup/backup_test_kit.dart' show FakeLinks;
+
+/// Stands for the phone's library: any provider that is not the Dart code. The page asks it nothing.
+final class _Library implements MlDsaProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+MlDsaProvider _library() => _Library();
 
 /// The whole app, unlocked, on a screen tall enough for all of [location].
 Future<TestApp> _open(WidgetTester tester, String location, {List<Override> overrides = const []}) async {
@@ -80,6 +89,31 @@ void main() {
       expect(algorithms, findsNothing);
     });
 
+    Future<void> openTechnicalDetails(WidgetTester tester) async {
+      await _open(tester, '/about');
+      await tester.ensureVisible(find.text(t('about.tech.title')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('about.tech.title')));
+      await tester.pumpAndSettle();
+      expect(find.text(t('about.tech.transfer.title')), findsOneWidget);
+    }
+
+    testWidgets('says in Technical details when this phone signs with the Dart ML-DSA', (tester) async {
+      // No app start here, so no library was named: the Dart code, as on a phone whose library does not load
+      await openTechnicalDetails(tester);
+
+      expect(find.text(t('about.tech.signer.title')), findsOneWidget);
+      expect(find.text(t('about.tech.signer.body')), findsOneWidget);
+    });
+
+    testWidgets('says nothing of it on a phone that signs with its library', (tester) async {
+      mlDsaFactory = _library;
+      addTearDown(() => mlDsaFactory = dartMlDsa);
+      await openTechnicalDetails(tester);
+
+      expect(find.text(t('about.tech.signer.title')), findsNothing);
+    });
+
     // openspec: add-passwords, task 3.5
     testWidgets('credits the word list and the Public Suffix List', (tester) async {
       await _open(tester, '/about');
@@ -134,6 +168,7 @@ void main() {
       expect(notices['noble-post-quantum and noble-hashes'], contains('Paul Miller'));
       expect(notices['OpenBSD bcrypt_pbkdf and Blowfish'], allOf(contains('Ted Unangst'), contains('Niels Provos')));
       expect(notices['zxcvbn'], contains('Dan Wheeler'));
+      expect(notices['mldsa-native'], contains('The mldsa-native project authors'));
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"

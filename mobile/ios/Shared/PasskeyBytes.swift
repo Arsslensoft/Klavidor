@@ -2,22 +2,22 @@ import CryptoKit
 import Foundation
 
 /// The bytes a passkey provider hands a site (WebAuthn Level 3, CTAP 2.1),
-/// built as lib/features/passkeys/passkey_bytes.dart builds them and pinned
+/// built as Klavidor-core's features/passkeys/passkey_bytes.dart builds them and pinned
 /// by the fixtures in mobile/test/fixtures/passkeys:
 ///
 /// - registration: authenticator data with the flags user present, user
 ///   verified, backup eligible, backup state and attested credential data
 ///   (0x5D), a signature counter of 0, Klavidor's AAGUID, the credential id
-///   and the ES256 public key as a COSE key; and the attestation object
+///   and the public key as a COSE key; and the attestation object
 ///   `{"fmt": "none", "attStmt": {}, "authData": …}` in canonical CBOR;
 /// - assertion: authenticator data with user present, user verified, backup
-///   eligible and backup state (0x1D) and a counter of 0, signed with ES256
-///   after the client data's SHA-256.
+///   eligible and backup state (0x1D) and a counter of 0, signed with the
+///   client data's SHA-256 after it.
 enum PasskeyBytes {
   /// Klavidor's AAGUID, which says which provider made a passkey.
   static let aaguid = UUID(uuidString: "f85899be-d2db-4b3b-9b10-9b48e146dc1c")!
 
-  /// The COSE identifier of ES256, the only algorithm Klavidor makes passkeys with.
+  /// The COSE identifier of ES256; `PasskeyAlgorithm` has the other kinds Klavidor signs with.
   static let es256 = -7
 
   /// UP, UV, BE, BS and AT.
@@ -49,14 +49,14 @@ enum PasskeyBytes {
   }
 
   /// A registration's authenticator data for a new passkey.
-  static func registrationAuthData(rpId: String, credentialId: Data, point: Data) -> Data {
+  static func registrationAuthData(rpId: String, credentialId: Data, coseKey: Data) -> Data {
     var out = rpIdHash(rpId)
     out.append(registrationFlags)
     out.append(contentsOf: [0, 0, 0, 0])
     out.append(aaguidBytes)
     out.append(contentsOf: [UInt8(credentialId.count >> 8 & 0xff), UInt8(credentialId.count & 0xff)])
     out.append(credentialId)
-    out.append(coseKey(point: point))
+    out.append(coseKey)
     return out
   }
 

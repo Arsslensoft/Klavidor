@@ -46,6 +46,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 /// What every build holds, by the asset with its licence.
 const _bundled = {
   'Geist': 'assets/fonts/OFL.txt',
+  'mldsa-native': 'assets/licenses/mldsa-native.txt',
   'noble-post-quantum and noble-hashes': 'assets/licenses/noble.txt',
   'OpenBSD bcrypt_pbkdf and Blowfish': 'assets/licenses/openbsd-bcrypt.txt',
   'zxcvbn': 'assets/licenses/zxcvbn.txt',

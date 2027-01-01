@@ -14,10 +14,12 @@ KemlockTarget _target({String account = 'a', String device = 'd1', String url = 
 
 void main() {
   test('a session that is over offers a new sign-in, another problem does not', () {
-    for (final problem in [SyncProblem.sessionEnded, SyncProblem.sessionReused]) {
+    for (final problem in [SyncProblem.sessionEnded, SyncProblem.sessionReused, SyncProblem.deviceKeyRefused]) {
       expect(needsSignIn(problem), isTrue);
     }
     expect(needsSignIn(SyncProblem.network), isFalse);
+    // A key that is busy is tried again later
+    expect(needsSignIn(SyncProblem.deviceKeyBusy), isFalse);
     expect(needsSignIn(null), isFalse);
   });
 

@@ -170,7 +170,7 @@ class OpenApiChecker {
   final operations = <String>{};
   final answers = <String>{};
 
-  /// How many exchanges were checked, and how many were of a path outside `/kem/v1`, which are not.
+  /// How many exchanges were checked, and how many were of a path outside `/kem/v1` and `/kem/v2`, which are not.
   var checked = 0;
   var skipped = 0;
 
@@ -178,7 +178,7 @@ class OpenApiChecker {
   /// proof (the sync kit's) turns it off; the proof itself is `KmApi`'s one place and has its own tests.
   var requireProof = true;
 
-  static const _apiPrefix = '/kem/v1/';
+  static const _apiPrefixes = ['/kem/v1/', '/kem/v2/'];
 
   /// Headers that go with every request to a Klavidor server and that the spec names in its description, not per route,
   /// with the value each must have: `x-kemlock-answers` names the newer answers this app reads (`KmApi.answersHeader`).
@@ -229,7 +229,7 @@ class OpenApiChecker {
   _Route? _route(http.Request request) {
     final path = request.url.path;
     final method = request.method.toUpperCase();
-    if (!path.startsWith(_apiPrefix)) {
+    if (!_apiPrefixes.any(path.startsWith)) {
       skipped++;
       return null;
     }

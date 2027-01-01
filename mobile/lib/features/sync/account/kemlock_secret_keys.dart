@@ -11,7 +11,9 @@
 /// "Turn off" removes the keys ([keyKemlockSecretKeys]) but leaves the downgrade pins ([keyKemlockPins]), so a server that
 /// later answers with a weaker protocol than this phone saw for the account is still refused. The pins include the `sig2`
 /// identity key of the server's `opaque2` handshake, which the first verified sign-in leaves ([pinOpaque2ServerKey]): a server
-/// that later advertises another identity is refused as a downgrade, in a sign-in and in a password change alike.
+/// that later advertises another identity is refused, in a sign-in and in a password change alike. Nothing drops a pin by
+/// itself. The person does: [VaultKmSecretKeyStore.forgetServerProof] after a server was restored from a backup, and
+/// [VaultKmSecretKeyStore.forgetServerIdentity] after one was set up again.
 library;
 
 import 'dart:async';
@@ -80,8 +82,25 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   });
 
   @override
-  Future<KmSecretKey?> loadSecretKey(Uri server, String userId) async {
-    final text = await _loadText('v1', server, userId);
+  Future<KmSecretKey?> loadSecretKey(Uri server, String userId) => _loadKey('v1', server, userId);
+
+  /// The account's 128-bit key that [setAsideSecretKey] moved aside, if any.
+  Future<KmSecretKey?> asideSecretKey(Uri server, String userId) => _loadKey('aside', server, userId);
+
+  /// Moves the account's 128-bit key aside, for an account the password alone opens, as one on a restored server may: the key
+  /// stays on this phone, where a sign-in after a restore still tries it, but no proof of the password uses it.
+  Future<void> setAsideSecretKey(Uri server, String userId) => _change(keyKemlockSecretKeys, (record) {
+    final slot = _slot(server, userId);
+    final keys = _section(record, 'v1');
+    final text = keys.remove(slot);
+    if (text == null) return false;
+    record['v1'] = keys;
+    record['aside'] = _section(record, 'aside')..[slot] = text;
+    return true;
+  });
+
+  Future<KmSecretKey?> _loadKey(String section, Uri server, String userId) async {
+    final text = await _loadText(section, server, userId);
     if (text == null) return null;
     try {
       return KmSecretKey.parse(text);
@@ -179,6 +198,58 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
     record['authChange'] = _section(record, 'authChange')..remove(slot);
     return true;
   });
+
+  /// Drops what this phone requires of a sign-in of [email] at [server], for a person who said the server was restored from
+  /// a backup: the protocol pin and the Secret Key version pin, those waiting on a change of address too, and those kept
+  /// under the account's other addresses ([listed] and where its keys are), which [carry] would bring back. The identity key
+  /// and the Secret Keys stay. The address is noted as [restored].
+  Future<void> forgetServerProof(Uri server, String email, {Iterable<KemlockServer> listed = const []}) async {
+    final mail = email.trim().toLowerCase();
+    final origins = {server.origin, for (final other in listed) ?Uri.tryParse(other.url)?.origin};
+    final ids = _section(await _read(keyKemlockSecretKeys), 'ids');
+    final id = ids[_pinSlot(server, email)];
+    if (id != null) {
+      for (final MapEntry(:key, :value) in ids.entries) {
+        if (value == id && key.endsWith('|$mail')) origins.add(key.substring(0, key.lastIndexOf('|')));
+      }
+    }
+    await _change(keyKemlockPins, (record) {
+      for (final name in const ['secretKey', 'auth', 'secretKeyChange', 'authChange']) {
+        record[name] = _section(record, name)..removeWhere((slot, _) => origins.any((origin) => slot == '$origin|$mail'));
+      }
+      record['restored'] = _section(record, 'restored')..[_pinSlot(server, email)] = true;
+      return true;
+    });
+  }
+
+  /// Whether the person said [server] was restored from a backup and [email] has not signed in with its newest Secret Key
+  /// since: a sign-in then also tries the older key this phone holds, and the password alone.
+  Future<bool> restored(Uri server, String email) async =>
+      _section(await _read(keyKemlockPins), 'restored')[_pinSlot(server, email)] == true;
+
+  Future<void> clearRestored(Uri server, String email) => _change(keyKemlockPins, (record) {
+    final entries = _section(record, 'restored');
+    if (entries.remove(_pinSlot(server, email)) == null) return false;
+    record['restored'] = entries;
+    return true;
+  });
+
+  /// Forgets the identity key of [server], for every account on it, for a person who said the server was set up again. The
+  /// one the vault's list of servers names is not taken in its place ([identityKey]). Nothing else is dropped.
+  Future<void> forgetServerIdentity(Uri server) => _change(keyKemlockPins, (record) {
+    record['opaque2Key'] = _section(record, 'opaque2Key')..remove(server.origin);
+    record['setUpAgain'] = _section(record, 'setUpAgain')..[server.origin] = true;
+    return true;
+  });
+
+  /// The identity key a server at [server] has to prove: the one a sign-in left, else the one the vault's own list of
+  /// servers, [listed], names, unless the person said the server was set up again.
+  Future<Uint8List?> identityKey(Uri server, Iterable<KemlockServer> listed) async {
+    final pinned = await opaque2ServerKey(server);
+    if (pinned != null) return pinned;
+    if (_section(await _read(keyKemlockPins), 'setUpAgain')[server.origin] == true) return null;
+    return listedIdentityKey(listed, server);
+  }
 
   /// The server's `opaque2` identity key (2,624 bytes) the first verified sign-in saw, or null when none was seen.
   Future<Uint8List?> opaque2ServerKey(Uri server) async {
@@ -333,7 +404,7 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
   /// Forgets the account's keys on this phone, those still kept under an address it had before too; the pins stay.
   Future<void> forget(Uri server, {required String userId, required String email}) async {
     await _change(keyKemlockSecretKeys, (record) {
-      for (final name in const ['v1', 'v2', 'version']) {
+      for (final name in const ['v1', 'v2', 'version', 'aside']) {
         record[name] = _section(record, name)..removeWhere((slot, _) => slot.endsWith('|$userId'));
       }
       // What was noted as brought from an older address holds keys of the account too

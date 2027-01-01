@@ -15,6 +15,7 @@ import 'package:kemlock/features/agent_access/agent_models.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -2444,6 +2445,70 @@ void main() {
           throwsA(isA<UnauthorizedAgentRequestException>()),
           reason: '${kind.name} must never export raw secure note',
         );
+      }
+    });
+
+    test('agent access keeps refusing passkeys, of every kind: no agent signs with one', () async {
+      final kv = KeyValueStore.memory();
+      final vaults = VaultRegistry(kv);
+      final vaultStore = VaultStore(kv, vaults, deriveKey: fastKdf);
+      final session = await vaultStore.setupVault('secret');
+      final passkeys = [
+        for (final algorithm in const [-7, -48, -49, -50])
+          Passkey(
+            id: _uuid.v4(),
+            credentialId: 'cred$algorithm',
+            rpId: 'github.com',
+            userHandle: 'dXNlcg',
+            userName: 'octocat',
+            privateKey: 'PRIVATE-KEY',
+            algorithm: algorithm,
+            addedAt: 1700000000,
+          ),
+      ];
+      final vaultState = VaultState(
+        phase: VaultPhase.unlocked,
+        session: session,
+        vault: VaultInfo(id: vaults.active),
+        passkeys: passkeys,
+      );
+      final resolver = VaultAgentSecretResolver(() => vaultState);
+
+      for (final passkey in passkeys) {
+        // Refused for what it is asked to do, whatever class the request claims
+        for (final securityClass in SecurityClass.values) {
+          final request = PendingApprovalRequest(
+            requestId: _uuid.v4(),
+            accountId: accountId,
+            runnerId: _uuid.v4(),
+            runnerLabel: 'Host',
+            agentId: _uuid.v4(),
+            agentName: 'Agent',
+            grantHandle: 'h',
+            itemId: passkey.id,
+            verifiedTarget: 'github.com',
+            actionKind: ActionKind.passkeyAssert,
+            securityClass: securityClass,
+            isFirstTime: false,
+            sandboxVerified: true,
+            rawCdpRequested: false,
+            wysiwysPresent: true,
+            summaryFields: const [],
+            agentReason: '',
+            actionDigest: Uint8List(32),
+            requestBodyHash: Uint8List(32),
+            oneTimeKx1PublicKey: Uint8List(1600),
+            requestedDurationSec: 60,
+            runnerApproverEpoch: 1,
+            createdAt: fakeNow,
+            expiresAt: fakeNow.add(const Duration(minutes: 5)),
+          );
+          await expectLater(
+            resolver.resolvePayload(request: request, grant: null, now: fakeNow),
+            throwsA(isA<UnauthorizedAgentRequestException>()),
+            reason: 'algorithm ${passkey.algorithm}, ${securityClass.name}',
+          );
+        }
       }
     });
 

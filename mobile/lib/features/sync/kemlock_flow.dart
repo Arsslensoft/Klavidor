@@ -21,10 +21,12 @@ import '../../crypto/account/prf_wrap.dart' show prfEvalInput;
 import '../../crypto/account/secret_key.dart';
 import '../../i18n/messages.dart';
 import '../../platform/device_keys.dart';
+import '../../platform/second_device_key.dart';
 import '../settings/auto_lock.dart';
 import 'account/kemlock_marks.dart';
 import 'account/kemlock_replace_note.dart';
 import 'account/kemlock_secret_keys.dart';
+import 'account/rotation_trust.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_account_changes.dart' show KmHeldSecretKey;
 import 'kemlock/km_api.dart';
@@ -41,6 +43,7 @@ import 'kemlock/km_session.dart';
 import 'kemlock/km_signin.dart';
 import 'kemlock/km_sso.dart';
 import 'kemlock/km_trust.dart';
+import 'kemlock_host_factory.dart' show kmPhoneClientFeatures;
 
 /// What setup needs beside the vault: OPAQUE and the key derivations (tests give cheap ones), and how this
 /// phone names itself to the server.
@@ -142,6 +145,9 @@ class KmSetupFlow {
   KmHeldSecretKey? _held;
   String? _heldAccount;
 
+  /// The 128-bit key this phone set aside, which a sign-in after a restore tries too.
+  KmSecretKey? _aside;
+
   /// Keys the server may or may not have taken: an unfinished replacement's, and those kept aside for the address.
   KmSecretKeyV2? _replacing;
 
@@ -153,6 +159,12 @@ class KmSetupFlow {
 
   /// The password alone went through, with no Secret Key.
   var _passwordAlone = false;
+
+  /// The server was restored from a backup, by the person's word ([VaultKmSecretKeyStore.restored]).
+  var _restored = false;
+
+  /// The password went through without the newest Secret Key this phone holds: with the older one, or with none.
+  var _olderKey = false;
 
   /// The pinned Secret Key version of the address: above 0, the password alone is never sent.
   var _pinnedSecretKey = 0;
@@ -207,19 +219,22 @@ class KmSetupFlow {
     if (keys != null && accountId != null && servers.any((listed) => Uri.tryParse(listed.url)?.origin == url.origin)) {
       await keys.carry(url, userId: accountId, email: _email, listed: servers);
     }
-    final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url) ?? VaultKmSecretKeyStore.listedIdentityKey(servers, url);
+    final pinnedIdentity = keys == null ? null : await keys.identityKey(url, servers);
+    _restored = keys != null && await keys.restored(url, _email);
     final id = keys == null ? null : accountId ?? await keys.accountIdFor(url, _email);
     final held = keys == null || id == null ? null : await keys.held(url, id);
     _held = held;
     _heldAccount = held?.v1 != null || held?.v2 != null ? id : null;
+    _aside = !_restored || keys == null || id == null ? null : await keys.asideSecretKey(url, id);
     _replacing = keys == null ? null : await KmRotation.pendingSecretKey(keys.values, email: _email);
     _pending = keys == null ? const [] : await keys.pending(url, _email);
     _pinnedSecretKey = keys == null ? 0 : await keys.minSecretKeyVersion(url, _email);
     final signIn = _signIn = KmSignIn(
       api: KmApi(
         client,
-        proofs: KmDpop(choice.key, clock: clock),
+        proofs: KmDpop(choice.key, clock: clock, second: PhoneSecondKeyStore(deviceKeys, choice.reference)),
         clock: clock,
+        clientFeatures: kmPhoneClientFeatures,
       ),
       server: url,
       // What this phone has seen of the account: a server that answers with older keys is refused
@@ -247,6 +262,25 @@ class KmSetupFlow {
     return signIn.ways(_email);
   }
 
+  /// The person said the server was restored from a backup: what this phone requires of the account's sign-ins there is
+  /// dropped ([VaultKmSecretKeyStore.forgetServerProof]), and the attempt starts over.
+  Future<void> serverRestored() async {
+    final keys = secretKeys;
+    final url = _server;
+    if (keys == null || url == null) return;
+    await keys.forgetServerProof(url, _email, listed: _servers);
+    await connect(url.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
+  }
+
+  /// The person said the server was set up again: its identity key is forgotten, and the attempt starts over.
+  Future<void> serverSetUpAgain() async {
+    final keys = secretKeys;
+    final url = _server;
+    if (keys == null || url == null) return;
+    await keys.forgetServerIdentity(url);
+    await connect(url.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
+  }
+
   /// Whether this phone keeps a Secret Key for the address, so the sheet asks for one only when the person has another.
   bool get holdsSecretKey => _held?.v1 != null || _held?.v2 != null;
 
@@ -260,13 +294,17 @@ class KmSetupFlow {
       await connect(server.toString(), _email, pin: _pin, accountId: _accountId, servers: _servers);
     }
     _passwordAlone = false;
+    _olderKey = false;
     if (secretKey != null) {
       _dropEntry();
       _entry = secretKey;
     }
     if (_entry case final typed?) {
       try {
-        return await signIn.password(_email, password, secretKey: typed.v1, secretKeyV2: typed.v2);
+        final step = await signIn.password(_email, password, secretKey: typed.v1, secretKeyV2: typed.v2);
+        // A 128-bit key opened it: a newer one held here isn't what the account uses
+        _olderKey = typed.v1 != null;
+        return step;
       } catch (_) {
         // It opened nothing, so it is never kept
         _dropEntry();
@@ -276,31 +314,46 @@ class KmSetupFlow {
 
     // Null stands for what the sign-in was built with: the kept key, or none
     final pending = _pending.reversed.where((key) => key != _held?.v2 && key != _replacing).toList();
-    final attempts = <KmSecretKeyV2?>[
-      ?_replacing,
-      if (holdsSecretKey) null,
-      ...pending,
-      if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) null,
+    final attempts = <({KmSecretKey? v1, KmSecretKeyV2? v2, bool alone})>[
+      if (_replacing case final replacing?) (v1: null, v2: replacing, alone: false),
+      if (holdsSecretKey) (v1: null, v2: null, alone: false),
+      for (final key in pending) (v1: null, v2: key, alone: false),
+      if (!holdsSecretKey && (_pinnedSecretKey == 0 || (_replacing == null && pending.isEmpty))) (v1: null, v2: null, alone: false),
+      // A restored server may have the account as it was: with an older key this phone holds, or with none. Never once a
+      // version is pinned that such a try falls short of: a sign-in or a key added since has shown the account has one
+      if (_restored) ...[
+        if (_held case KmHeldSecretKey(:final v1?, v2: _?) when _pinnedSecretKey <= 1) (v1: v1, v2: null, alone: false),
+        if (holdsSecretKey && _pinnedSecretKey == 0) (v1: null, v2: null, alone: true),
+        if (_aside case final aside? when _pinnedSecretKey <= 1) (v1: aside, v2: null, alone: false),
+      ],
     ];
     // Keys the person never typed and this phone never kept: a refusal has to say that a Secret Key may be wanted
-    final unseen = !holdsSecretKey && !attempts.contains(null);
-    const wanted = KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true);
+    final unseen = !holdsSecretKey && !attempts.any((attempt) => attempt.v2 == null);
     // What the kept key was refused with, which is what is said when nothing else goes through either
     KmSignInError? keptRefused;
     for (var i = 0; ; i++) {
-      final key = attempts[i];
+      final (:v1, :v2, :alone) = attempts[i];
       final last = i == attempts.length - 1;
       try {
-        final step = await signIn.password(_email, password, secretKeyV2: key);
-        _passwordAlone = key == null && !holdsSecretKey;
+        final step = await signIn.password(_email, password, secretKey: v1, secretKeyV2: v2, withoutSecretKey: alone);
+        _passwordAlone = alone || (v1 == null && v2 == null && !holdsSecretKey);
+        _olderKey = alone || v1 != null;
+        if (v1 != null && identical(v1, _aside)) {
+          // The account has it after all: it is held again
+          _held = KmHeldSecretKey(v1: v1, v2: _held?.v2);
+          _aside = null;
+        }
         return step;
       } on KmSignInError catch (e) {
         if (e.issue != KmSignInIssue.wrongPassword) rethrow;
         if (e.usedHeldSecretKey) keptRefused = e;
-        if (last) throw unseen ? wanted : keptRefused ?? e;
+        if (last) {
+          if (!unseen) throw keptRefused ?? e;
+          throw KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true, offerServerRestored: e.offerServerRestored);
+        }
       } on KmError catch (e) {
         if (e.problem != KmProblem.auth) rethrow;
-        if (last) throw unseen ? wanted : keptRefused ?? e;
+        if (last) throw unseen ? const KmSignInError(KmSignInIssue.wrongPassword, secretKeyMayBeMissing: true) : keptRefused ?? e;
       }
     }
   }
@@ -402,7 +455,13 @@ class KmSetupFlow {
   Future<KmAccount?> openWithTrust(KmSession session) async {
     trustCancelled = false;
     try {
-      return await signIn.openWithTrust(session, trust, kmTrustTag(vaultId, session.userId));
+      return await signIn.openWithTrust(
+        session,
+        trust,
+        kmTrustTag(vaultId, session.userId),
+        // The copy isn't moved to another key while a replacement of the account's keys may still need its own
+        mayMove: () => rotationTrustFree(values, () => KmRotation.pending(values)),
+      );
     } on KmTrustUnreadable {
       return null;
     } on KmTrustCancelled {
@@ -437,6 +496,8 @@ class KmSetupFlow {
     await _keepSecretKey(session, signed);
     var trusted = false;
     if (trustPhone) {
+      // What a replacement noted about the trusted keys says nothing of the ones this makes
+      values.remove(keyRotationTrust);
       try {
         await signIn.trustThisPhone(session, account, trust, kmTrustTag(vaultId, session.userId));
         trusted = true;
@@ -504,9 +565,25 @@ class KmSetupFlow {
       v2: store ? key : null,
       keyVersion: store ? version : null,
     );
-    if (key != null) await keys.pinSecretKeyVersion(server, _email, 2);
-    // An account the password alone opens has none of the keys kept aside for it
-    if (key == null && _passwordAlone) await keys.forgetPending(server, _email);
+    if (key != null) {
+      await keys.pinSecretKeyVersion(server, _email, 2);
+      // The account has its newest key again: a sign-in no longer tries older ones
+      await keys.clearRestored(server, _email);
+    }
+    // An account the password alone opens has none of the keys kept aside for it. A restored one may get its own back
+    if (key == null && _passwordAlone && !_restored) await keys.forgetPending(server, _email);
+    // A restored account doesn't use the newer key: that one is set aside, not dropped, so that the account's own changes
+    // don't prove the password with it
+    if (key == null && _restored && _olderKey) {
+      final newer = await keys.loadSecretKeyV2(server, session.userId);
+      if (newer != null) {
+        await keys.savePending(server, _email, newer);
+        await keys.deleteSecretKeyV2(server, session.userId);
+        newer.wipeKey();
+      }
+      // With the password alone, the account has no 128-bit key either
+      if (_passwordAlone) await keys.setAsideSecretKey(server, session.userId);
+    }
   }
 
   /// Ends a sign-in that opened the account and can't be kept: wipes its keys and ends the session on the server.
@@ -528,6 +605,8 @@ class KmSetupFlow {
     _held?.wipeKeys();
     _held = null;
     _heldAccount = null;
+    _aside?.wipeKey();
+    _aside = null;
     _replacing?.wipeKey();
     _replacing = null;
     for (final key in _pending) {
@@ -535,6 +614,8 @@ class KmSetupFlow {
     }
     _pending = const [];
     _passwordAlone = false;
+    _restored = false;
+    _olderKey = false;
     _pinnedSecretKey = 0;
     _signIn?.close();
     _signIn = null;
