@@ -10,6 +10,7 @@ import 'features/accounts/accounts_page.dart';
 import 'features/agent_access/agent_access_flag.dart';
 import 'features/agent_access/agent_home_screen.dart';
 import 'features/agent_access/agent_pairing_screen.dart';
+import 'features/convert/type_change.dart';
 import 'features/generator/generator_page.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/lock/setup_screen.dart';
@@ -116,7 +117,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (_, state) {
                   final id = state.pathParameters['id']!;
                   // A page of its own for each note, so going from one note to another shows the other
-                  return _over(state, NotePage(key: ValueKey(id), noteId: id));
+                  // A change of type hands its draft over with the path
+                  final extra = state.extra;
+                  return _over(state, NotePage(key: ValueKey(id), noteId: id, change: extra is TypeChange ? extra : null));
                 },
               ),
             ],

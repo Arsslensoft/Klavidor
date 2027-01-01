@@ -27,8 +27,22 @@ String algorithmName(String algorithm) => algorithm.replaceFirst('SHA', 'SHA-');
 /// The text fields' controllers live here; the sheet listens to it to keep
 /// the live preview up to date.
 class ManualForm extends ChangeNotifier {
-  ManualForm() {
-    for (final field in [issuer, label, name, secret, period, counter]) {
+  /// Empty, or filled in [from] a code: the draft of an item being changed into one.
+  ManualForm([OtpAccount? from]) : websites = WebsitesDraft(from?.rules ?? const []), showsNote = from?.note != null {
+    if (from != null) {
+      issuer.text = from.issuer;
+      label.text = from.label;
+      name.text = from.name ?? '';
+      note.text = from.note ?? '';
+      secret.text = from.secret;
+      period.text = '${from.period}';
+      counter.text = '${from.counter ?? 0}';
+      fields = from.fields;
+      _type = from.type ?? OtpType.totp;
+      _algorithm = from.algorithm;
+      _digits = from.digits;
+    }
+    for (final field in [issuer, label, name, note, secret, period, counter]) {
       field.addListener(notifyListeners);
     }
     websites.addListener(notifyListeners);
@@ -40,8 +54,12 @@ class ManualForm extends ChangeNotifier {
   /// What the code is called, when it is called anything but its issuer and account.
   final name = TextEditingController();
 
+  /// The note of the draft, shown to be checked when it has one ([showsNote]); a code added by hand has none.
+  final note = TextEditingController();
+  final bool showsNote;
+
   /// The websites the code is used on, typed as a login's are.
-  final websites = WebsitesDraft();
+  final WebsitesDraft websites;
 
   /// Kept as normalised Base32 as it is typed (see [SecretFormatter]).
   final secret = TextEditingController();
@@ -154,12 +172,18 @@ class ManualForm extends ChangeNotifier {
     };
     final name = this.name.text.trim();
     final made = websitesOf(websites.rules);
-    return account.copyWith(name: name.isEmpty ? unset : name, websites: made.websites ?? unset, uris: made.uris ?? unset);
+    final note = this.note.text.trim();
+    return account.copyWith(
+      name: name.isEmpty ? unset : name,
+      note: note.isEmpty ? unset : note,
+      websites: made.websites ?? unset,
+      uris: made.uris ?? unset,
+    );
   }
 
   @override
   void dispose() {
-    for (final field in [issuer, label, name, secret, period, counter]) {
+    for (final field in [issuer, label, name, note, secret, period, counter]) {
       field.dispose();
     }
     websites.dispose();

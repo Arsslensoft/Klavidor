@@ -20,6 +20,7 @@ import '../accounts/tag_input.dart';
 import '../autofill/website_hints.dart';
 import '../autofill/website_rule_fields.dart';
 import '../backup/two_factor_directory.dart';
+import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
 import '../generator/generator_sheet.dart';
@@ -37,7 +38,8 @@ import 'login_sites.dart';
 /// Opens the sheet that adds a login, or edits [login]. A new login can be
 /// started with [accountId] as its code and [name], as the account sheet does,
 /// and with a [password] or [username] in place, as the Generator tab does.
-/// True once the login was saved.
+/// With [change], an item of another type is being changed into a login: the
+/// new login starts from its draft. True once the login was saved.
 Future<bool> showLoginEditSheet(
   BuildContext context, {
   Login? login,
@@ -45,13 +47,15 @@ Future<bool> showLoginEditSheet(
   String? name,
   String? password,
   String? username,
+  TypeChange? change,
 }) async =>
     await showAppBottomSheet<bool>(
       context,
       label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
       // A drag would close it without asking about what was typed
       enableDrag: false,
-      builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
+      builder: (_) =>
+          LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username, change: change),
     ) ??
     false;
 
@@ -62,7 +66,7 @@ Future<bool> showLoginEditSheet(
 /// until the person picks another. Save needs a name and a username or a
 /// password, and every website field empty or holding a website its rule can take.
 class LoginEditSheet extends ConsumerStatefulWidget {
-  const LoginEditSheet({super.key, this.login, this.accountId, this.name, this.password, this.username});
+  const LoginEditSheet({super.key, this.login, this.accountId, this.name, this.password, this.username, this.change});
 
   final Login? login;
   final String? accountId;
@@ -74,36 +78,42 @@ class LoginEditSheet extends ConsumerStatefulWidget {
   final String? password;
   final String? username;
 
+  /// The change of type this form finishes; its draft is what a new login starts from.
+  final TypeChange? change;
+
   @override
   ConsumerState<LoginEditSheet> createState() => _LoginEditSheetState();
 }
 
 class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
-  late final _name = TextEditingController(text: widget.login?.name ?? widget.name ?? '');
-  late final _username = TextEditingController(text: widget.username ?? widget.login?.username ?? '');
+  /// What the form starts from: the login being edited, or the draft of a change of type.
+  late final Login? _initial = widget.login ?? widget.change?.draft<Login>();
+  late final _name = TextEditingController(text: _initial?.name ?? widget.name ?? '');
+  late final _username = TextEditingController(text: widget.username ?? _initial?.username ?? '');
   // A password hidden from this member by a space's grant never reaches the field
-  late final _password = TextEditingController(text: _hidden ? '' : widget.password ?? widget.login?.password ?? '');
-  late final _note = TextEditingController(text: widget.login?.note ?? '');
+  late final _password = TextEditingController(text: _hidden ? '' : widget.password ?? _initial?.password ?? '');
+  late final _note = TextEditingController(text: _initial?.note ?? '');
 
   /// The websites, one row each, always at least one.
   late final _rows = <WebsiteRuleController>[
-    for (final rule in widget.login?.rules ?? const <WebsiteRule>[]) WebsiteRuleController(rule),
-    if (widget.login?.rules.isEmpty ?? true) WebsiteRuleController(),
+    for (final rule in _initial?.rules ?? const <WebsiteRule>[]) WebsiteRuleController(rule),
+    if (_initial?.rules.isEmpty ?? true) WebsiteRuleController(),
   ];
 
   /// The row added last, which takes the focus.
   WebsiteRuleController? _fresh;
-  late var _tags = <String>[...?widget.login?.tags];
-  late var _spaceId = widget.login?.spaceId;
+  late var _tags = <String>[...?_initial?.tags];
+  late var _spaceId = _initial?.spaceId;
 
   /// The collection picked in [_spaceId], passed with the save of this item alone.
   CollectionPick? _collection;
 
   /// The custom fields, as the editor last gave them.
-  late var _fields = <CustomField>[...?widget.login?.fields];
+  late var _fields = <CustomField>[...?_initial?.fields];
 
-  /// The account the person picked, '' for none; null while it hasn't been picked.
-  late String? _picked = widget.login != null ? (widget.login!.accountId ?? '') : widget.accountId;
+  /// The account the person picked, '' for none; null while it hasn't been picked. A change of type offers none: the code it
+  /// would find may be the item being changed.
+  late String? _picked = _initial != null ? (_initial.accountId ?? '') : widget.accountId;
   late var _show = !_hidden && widget.password != null;
   var _saving = false;
 
@@ -170,7 +180,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   Login _draft(String? found) {
     String? text(TextEditingController field) => field.text.trim().isEmpty ? null : field.text.trim();
     final websites = websitesOf(_rules);
-    final base = widget.login ?? Login(id: newUuid(), name: '', addedAt: 0);
+    final base = _initial ?? Login(id: newUuid(), name: '', addedAt: 0);
     final edited = base.copyWith(
       name: _name.text.trim(),
       username: text(_username) ?? unset,
@@ -235,16 +245,18 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   }
 
   Future<void> _pickCode(String? current) async {
-    final picked = await showCodePicker(context, selected: current);
+    final picked = await showCodePicker(context, selected: current, without: widget.change?.source.id);
     if (picked != null) setState(() => _picked = picked);
   }
 
   Future<void> _save(Login draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.login == null
-        ? await controller.addLogin(draft, collection: _collection)
-        : await controller.updateLogin(draft, from: widget.login, opened: _opened, collection: _collection);
+    final saved = switch ((widget.change, widget.login)) {
+      (final change?, _) => await saveTypeChange(context, ref, change, draft, collection: _collection),
+      (null, null) => await controller.addLogin(draft, collection: _collection),
+      (null, final login) => await controller.updateLogin(draft, from: login, opened: _opened, collection: _collection),
+    };
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop(true);
@@ -296,10 +308,11 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
               children: [
+                if (widget.change case final change?) TypeChangeNotice(change: change),
                 TextField(
                   enableIMEPersonalizedLearning: false,
                   controller: _name,
-                  autofocus: widget.login == null,
+                  autofocus: _initial == null,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(labelText: context.t('logins.field.name')),
                 ),

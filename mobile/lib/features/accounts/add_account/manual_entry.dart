@@ -126,6 +126,17 @@ class ManualEntry extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
+        if (form.showsNote) ...[
+          TextField(
+            enableIMEPersonalizedLearning: false,
+            controller: form.note,
+            minLines: 2,
+            maxLines: 6,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: context.t('accountSheet.note'), alignLabelWithHint: true),
+          ),
+          const SizedBox(height: 14),
+        ],
         CustomFieldsEditor(kind: KmKind.otp, fields: form.fields, onChanged: (next) => form.fields = next),
       ],
     );

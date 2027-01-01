@@ -9,23 +9,26 @@ import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/service_tile.dart';
 
 /// Asks which of the vault's accounts holds a login's code, [selected] ticked:
-/// its id, '' for no code, or null when the sheet is dismissed.
-Future<String?> showCodePicker(BuildContext context, {String? selected}) => showAppBottomSheet<String>(
+/// its id, '' for no code, or null when the sheet is dismissed. The account [without] names is not offered: the item being changed
+/// into the login.
+Future<String?> showCodePicker(BuildContext context, {String? selected, String? without}) => showAppBottomSheet<String>(
   context,
   label: context.t('logins.code.pick.title'),
-  builder: (_) => _CodePicker(selected: selected),
+  builder: (_) => _CodePicker(selected: selected, without: without),
 );
 
 class _CodePicker extends ConsumerWidget {
-  const _CodePicker({this.selected});
+  const _CodePicker({this.selected, this.without});
 
   final String? selected;
+  final String? without;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = context.bmc;
     final accounts = ref
         .watch(vaultControllerProvider.select((state) => state.accounts))
+        .where((account) => account.id != without)
         .sortedBy((account) => displayName(account).toLowerCase());
     final tick = Icon(Icons.check_rounded, color: b.accentText);
     return Column(

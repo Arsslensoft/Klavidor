@@ -12,6 +12,7 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
+import '../convert/type_change.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
@@ -23,13 +24,14 @@ import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'card_number.dart';
 
-/// Opens the sheet that adds a card, or edits [card].
-Future<void> showCardEditSheet(BuildContext context, {PaymentCard? card}) => showAppBottomSheet<void>(
+/// Opens the sheet that adds a card, or edits [card]. With [change], an item of another type is being changed into a card: the
+/// new card starts from its draft.
+Future<void> showCardEditSheet(BuildContext context, {PaymentCard? card, TypeChange? change}) => showAppBottomSheet<void>(
   context,
   label: context.t(card == null ? 'cards.new.title' : 'cards.edit.title'),
   // A drag would close it without asking about what was typed
   enableDrag: false,
-  builder: (_) => CardEditSheet(card: card),
+  builder: (_) => CardEditSheet(card: card, change: change),
 );
 
 /// Whether [text] is an expiry or "valid from" date people may have typed:
@@ -48,35 +50,40 @@ bool cardDateOk(String text) {
 /// a cardholder, a number of 8 to 19 digits, and dates that read. A number that
 /// fails the Luhn check is warned about and still saves.
 class CardEditSheet extends ConsumerStatefulWidget {
-  const CardEditSheet({super.key, this.card});
+  const CardEditSheet({super.key, this.card, this.change});
 
   final PaymentCard? card;
+
+  /// The change of type this form finishes; its draft is what a new card starts from.
+  final TypeChange? change;
 
   @override
   ConsumerState<CardEditSheet> createState() => _CardEditSheetState();
 }
 
 class _CardEditSheetState extends ConsumerState<CardEditSheet> {
-  late final _name = TextEditingController(text: widget.card?.name ?? '');
-  late final _holder = TextEditingController(text: widget.card?.cardholder ?? '');
-  late final _number = TextEditingController(text: groupedCardNumber(widget.card?.number ?? ''));
-  late final _expiry = TextEditingController(text: monthYearText(widget.card?.expMonth, widget.card?.expYear) ?? '');
-  late final _validFrom = TextEditingController(text: monthYearText(widget.card?.validFromMonth, widget.card?.validFromYear) ?? '');
-  late final _code = TextEditingController(text: widget.card?.code ?? '');
-  late final _pin = TextEditingController(text: widget.card?.pin ?? '');
-  late final _note = TextEditingController(text: widget.card?.note ?? '');
-  late var _tags = <String>[...?widget.card?.tags];
-  late var _spaceId = widget.card?.spaceId;
+  /// What the form starts from: the card being edited, or the draft of a change of type.
+  late final PaymentCard? _initial = widget.card ?? widget.change?.draft<PaymentCard>();
+  late final _name = TextEditingController(text: _initial?.name ?? '');
+  late final _holder = TextEditingController(text: _initial?.cardholder ?? '');
+  late final _number = TextEditingController(text: groupedCardNumber(_initial?.number ?? ''));
+  late final _expiry = TextEditingController(text: monthYearText(_initial?.expMonth, _initial?.expYear) ?? '');
+  late final _validFrom = TextEditingController(text: monthYearText(_initial?.validFromMonth, _initial?.validFromYear) ?? '');
+  late final _code = TextEditingController(text: _initial?.code ?? '');
+  late final _pin = TextEditingController(text: _initial?.pin ?? '');
+  late final _note = TextEditingController(text: _initial?.note ?? '');
+  late var _tags = <String>[...?_initial?.tags];
+  late var _spaceId = _initial?.spaceId;
 
   /// The collection picked in [_spaceId], passed with the save of this item alone.
   CollectionPick? _collection;
 
   /// The custom fields, as the editor last gave them.
-  late var _customFields = <CustomField>[...?widget.card?.fields];
+  late var _customFields = <CustomField>[...?_initial?.fields];
 
   /// The brand the person picked; until they pick one, the brand follows the number.
-  late String? _brand = widget.card?.brand;
-  late var _brandPicked = widget.card?.brand != null;
+  late String? _brand = _initial?.brand;
+  late var _brandPicked = _initial?.brand != null;
   var _showCode = false;
   var _showPin = false;
   var _saving = false;
@@ -115,7 +122,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     String? text(TextEditingController field) => field.text.trim().isEmpty ? null : field.text.trim();
     final expiry = parseCardExpiry(_expiry.text);
     final from = parseCardExpiry(_validFrom.text);
-    final base = widget.card ?? PaymentCard(id: newUuid(), name: '', addedAt: 0);
+    final base = _initial ?? PaymentCard(id: newUuid(), name: '', addedAt: 0);
     return base.copyWith(
       name: _name.text.trim(),
       spaceId: _spaceId ?? unset,
@@ -151,9 +158,11 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   Future<void> _save(PaymentCard draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.card == null
-        ? await controller.addCard(draft, collection: _collection)
-        : await controller.updateCard(draft, from: widget.card, opened: _opened, collection: _collection);
+    final saved = switch ((widget.change, widget.card)) {
+      (final change?, _) => await saveTypeChange(context, ref, change, draft, collection: _collection),
+      (null, null) => await controller.addCard(draft, collection: _collection),
+      (null, final card) => await controller.updateCard(draft, from: card, opened: _opened, collection: _collection),
+    };
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -212,10 +221,11 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
               children: [
+                if (widget.change case final change?) TypeChangeNotice(change: change),
                 TextField(
                   enableIMEPersonalizedLearning: false,
                   controller: _name,
-                  autofocus: widget.card == null,
+                  autofocus: _initial == null,
                   textCapitalization: TextCapitalization.words,
                   decoration: InputDecoration(labelText: context.t('cards.field.name')),
                 ),

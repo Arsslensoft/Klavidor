@@ -29,6 +29,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/custom_field.dart';
 import '../../models/login.dart';
 import '../../models/passkey.dart';
 import '../../models/safe_code.dart';
@@ -116,6 +117,31 @@ class HiddenPasswords {
       return true;
     }
     return mine.every((id) => hold.chain.accessOf(hold.account, id)?.hidePasswords ?? true);
+  }
+
+  /// Whether anybody of [entry]'s space may be kept from reading a secret it holds (a login's password, a Safe Code's secret, any
+  /// item's hidden custom fields): a member's grants on its collection hide passwords, or the space's chain or the entry's
+  /// collection isn't known. Never for an entry with no such secret, nor for the vault's own entries or a WebDAV space's, which have
+  /// no grants.
+  bool hiddenFromSome(VaultEntry<Object?> entry) {
+    final space = entry.spaceId;
+    if (space == null || space.isEmpty) {
+      return false;
+    }
+    final masked =
+        entry is Login || entry is SafeCode || readFields(entry.toJson()['fields']).any((field) => field.kind == CustomFieldKind.hidden);
+    if (!masked) {
+      return false;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    if (hold == null) {
+      return !(webDavSpaces?.contains(space) ?? false);
+    }
+    final collection = hold.collections[entry.id];
+    if (collection == null || !hold.chain.collections.containsKey(collection)) {
+      return true;
+    }
+    return hold.chain.members.keys.any((member) => hold.chain.accessOf(member, collection)?.hidePasswords ?? false);
   }
 
   /// Whether this account may change [entry]: an entry of the vault's own always, one of a WebDAV space that has not moved (it
