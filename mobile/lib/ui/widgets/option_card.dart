@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 /// One choice of a column of cards, as the generate sheet's key types are
-/// offered (`.opt` in `kemlock.css`): a bordered card with a radio mark, a
+/// offered (`.opt` in `klavidor.css`): a bordered card with a radio mark, a
 /// [title], an optional [tag] beside it (the shape of [AccentTag]) and
 /// a [caption]. The [selected] card has the accent's border and ground and
 /// a filled mark. A screen reader hears a radio button named by the title,

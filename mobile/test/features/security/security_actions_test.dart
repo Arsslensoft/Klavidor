@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security/security_actions.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/website_rule.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor/features/security/security_actions.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/website_rule.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 Finding _twoStep(Object? documentation) =>
     Finding(kind: FindingKind.noTwoStep, itemIds: const ['l'], detail: {'domain': 'example.com', 'documentation': documentation});

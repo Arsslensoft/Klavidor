@@ -18,25 +18,25 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../lock/password_strength.dart';
-import '../kemlock/km_account.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_fresh_proof.dart';
-import '../kemlock/km_models.dart' show KemlockTarget;
-import '../kemlock/km_register.dart' show kmMasterPasswordMin;
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock/km_two_step_api.dart';
+import '../klavidor/km_account.dart';
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_fresh_proof.dart';
+import '../klavidor/km_models.dart' show KlavidorTarget;
+import '../klavidor/km_register.dart' show kmMasterPasswordMin;
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_rotation.dart';
 import 'account_support.dart';
 import 'emergency_sheet_step.dart';
-import 'kemlock_secret_keys.dart';
+import 'klavidor_secret_keys.dart';
 
 /// Whether [text] looks like an address the server may take: something before and after one `@`, and a dot after it.
 bool looksLikeEmail(String text) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text.trim());
 
-/// What is wrong with the new password, as the end of a `kemlock.acct.password.problem.*` message id, or `unchecked` when
+/// What is wrong with the new password, as the end of a `klavidor.acct.password.problem.*` message id, or `unchecked` when
 /// it can't be judged yet, or null. [email], the
 /// account's, and [words], such as its name and the server's host, count as easy to guess: what the change itself refuses
 /// is said before there is anything to keep.
@@ -63,16 +63,16 @@ String emailTokenOf(String pasted) {
   return token != null && token.isNotEmpty ? token : text;
 }
 
-class KemlockPasswordSheet extends ConsumerStatefulWidget {
-  const KemlockPasswordSheet({super.key, required this.profile});
+class KlavidorPasswordSheet extends ConsumerStatefulWidget {
+  const KlavidorPasswordSheet({super.key, required this.profile});
 
   final KmProfile profile;
 
   @override
-  ConsumerState<KemlockPasswordSheet> createState() => _KemlockPasswordSheetState();
+  ConsumerState<KlavidorPasswordSheet> createState() => _KlavidorPasswordSheetState();
 }
 
-class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> with AccountRun<KemlockPasswordSheet> {
+class _KlavidorPasswordSheetState extends ConsumerState<KlavidorPasswordSheet> with AccountRun<KlavidorPasswordSheet> {
   final _current = TextEditingController();
   final _next = TextEditingController();
   final _again = TextEditingController();
@@ -113,7 +113,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
 
   String? get _problem {
     if (_next.text.isEmpty) return null;
-    final target = kemlockTargetOf(ref);
+    final target = klavidorTargetOf(ref);
     final words = [_profile.name ?? '', if (target != null) Uri.parse(target.home.url).host];
     return passwordProblem(_current.text, _next.text, _again.text, email: _profile.email, words: words);
   }
@@ -125,13 +125,13 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
       (_first || (_current.text.isNotEmpty && (!_profile.twoStep || _proof.text.trim().isNotEmpty)));
 
   Future<void> _mailCode() async {
-    final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
+    final sent = await run((connection, account) => klavidorAccountChanges(ref, connection).mailProofCode().then((_) => true));
     if (sent == true && mounted) setState(() => _sent = true);
   }
 
   Future<void> _change() async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     if (keys == null || target == null) return;
     final server = Uri.parse(target.home.url);
     final held = await keys.held(server, _profile.userId);
@@ -142,7 +142,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     try {
       changed = await run((connection, account) async {
         if (_first) return _setFirst(connection, account, keys, server, held);
-        await kemlockAccountChanges(ref, connection).changePassword(
+        await klavidorAccountChanges(ref, connection).changePassword(
           profile: _profile,
           account: account,
           current: _current.text,
@@ -161,7 +161,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     if (changed == true && mounted) {
       setState(() {
         _done = true;
-        notice = context.t(_first ? 'kemlock.acct.password.first.done' : 'kemlock.acct.password.done');
+        notice = context.t(_first ? 'klavidor.acct.password.first.done' : 'klavidor.acct.password.done');
         for (final controller in [_current, _next, _again, _proof]) {
           controller.clear();
         }
@@ -179,7 +179,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
       return false;
     }
     if (!mounted) return false;
-    final changes = kemlockAccountChanges(ref, connection);
+    final changes = klavidorAccountChanges(ref, connection);
     KmSecretKeyV2? copied;
     try {
       copied = await changes.accountSecretKey(account);
@@ -249,7 +249,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     // The button follows the estimator, whose data may still be on its way
     ref.watch(strengthDataProvider);
     final problem = _problem;
-    final target = kemlockTargetOf(ref);
+    final target = klavidorTargetOf(ref);
     if (_newKey case final key? when !_sheetKept && target != null) {
       return EmergencySheetStep(
         sheet: KmEmergencySheetText(
@@ -272,40 +272,40 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.password_rounded),
-        title: context.t(_first ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
+        title: context.t(_first ? 'klavidor.acct.password.first.title' : 'klavidor.acct.password.title'),
         actions: [
           accountClose(context, busy: busy),
           if (!_done)
             FilledButton(
               key: const ValueKey('account-password-change'),
               onPressed: _ready ? _change : null,
-              child: Text(context.t(_first ? 'kemlock.acct.password.first.set' : 'kemlock.acct.password.change')),
+              child: Text(context.t(_first ? 'klavidor.acct.password.first.set' : 'klavidor.acct.password.change')),
             ),
         ],
         children: [
-          SheetText(context.t(_first ? 'kemlock.acct.password.first.body' : 'kemlock.acct.password.body')),
+          SheetText(context.t(_first ? 'klavidor.acct.password.first.body' : 'klavidor.acct.password.body')),
           ?alert,
           // A new password alone leaves a copy made before it open to whoever cracks the old one
           if (_done && !_first) ...[
-            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.rotate.afterPassword'))),
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.rotate.afterPassword'))),
             FilledButton.tonal(
               key: const ValueKey('account-password-rotate'),
               onPressed: () {
                 final navigator = Navigator.of(context);
                 navigator.pop();
-                unawaited(showKemlockRotation(navigator.context));
+                unawaited(showKlavidorRotation(navigator.context));
               },
-              child: Text(context.t('kemlock.rotate.title')),
+              child: Text(context.t('klavidor.rotate.title')),
             ),
           ],
           if (!_done) ...[
             if (_needsPasskey)
-              AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.password.first.needsPasskey'))),
+              AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.password.first.needsPasskey'))),
             if (!_first)
               accountField(
                 context,
                 controller: _current,
-                label: context.t('kemlock.acct.password.current'),
+                label: context.t('klavidor.acct.password.current'),
                 enabled: !busy,
                 obscure: true,
                 autofill: const [AutofillHints.password],
@@ -314,17 +314,17 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
             accountField(
               context,
               controller: _next,
-              label: context.t('kemlock.acct.password.next'),
+              label: context.t('klavidor.acct.password.next'),
               enabled: !busy,
               obscure: true,
               autofill: const [AutofillHints.newPassword],
-              helper: context.t('kemlock.acct.password.nextHelper', {'min': kmMasterPasswordMin}),
+              helper: context.t('klavidor.acct.password.nextHelper', {'min': kmMasterPasswordMin}),
               fieldKey: const ValueKey('account-password-next'),
             ),
             accountField(
               context,
               controller: _again,
-              label: context.t('kemlock.acct.password.again'),
+              label: context.t('klavidor.acct.password.again'),
               enabled: !busy,
               obscure: true,
               autofill: const [AutofillHints.newPassword],
@@ -335,19 +335,19 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
             else if (problem != null)
               AppAlert(
                 severity: AlertSeverity.warning,
-                child: Text(context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin})),
+                child: Text(context.t('klavidor.acct.password.problem.$problem', {'min': kmMasterPasswordMin})),
               ),
             if (!_first)
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: _signOutOthers,
                 onChanged: busy ? null : (on) => setState(() => _signOutOthers = on),
-                title: Text(context.t('kemlock.acct.password.signOutOthers')),
-                subtitle: Text(context.t('kemlock.acct.password.signOutOthersHint')),
+                title: Text(context.t('klavidor.acct.password.signOutOthers')),
+                subtitle: Text(context.t('klavidor.acct.password.signOutOthersHint')),
               ),
             if (!_first && _profile.twoStep)
               ProofField(controller: _proof, enabled: !busy, onSend: _mailCode, sent: _sent, canSend: _profile.mail),
-            if (_profile.hasSecretKey) SheetText(context.t('kemlock.acct.password.secretKey')),
+            if (_profile.hasSecretKey) SheetText(context.t('klavidor.acct.password.secretKey')),
             if (busy) const LinearProgressIndicator(),
           ],
         ],
@@ -356,16 +356,16 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
   }
 }
 
-class KemlockEmailSheet extends ConsumerStatefulWidget {
-  const KemlockEmailSheet({super.key, required this.profile});
+class KlavidorEmailSheet extends ConsumerStatefulWidget {
+  const KlavidorEmailSheet({super.key, required this.profile});
 
   final KmProfile profile;
 
   @override
-  ConsumerState<KemlockEmailSheet> createState() => _KemlockEmailSheetState();
+  ConsumerState<KlavidorEmailSheet> createState() => _KlavidorEmailSheetState();
 }
 
-class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with AccountRun<KemlockEmailSheet> {
+class _KlavidorEmailSheetState extends ConsumerState<KlavidorEmailSheet> with AccountRun<KlavidorEmailSheet> {
   final _email = TextEditingController();
   final _current = TextEditingController();
   final _proof = TextEditingController();
@@ -401,13 +401,13 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
       (!_profile.twoStep || _proof.text.trim().isNotEmpty);
 
   Future<void> _mailCode() async {
-    final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
+    final sent = await run((connection, account) => klavidorAccountChanges(ref, connection).mailProofCode().then((_) => true));
     if (sent == true && mounted) setState(() => _sent = true);
   }
 
   Future<void> _request() async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
     // Closed while the keys were read: there is no sheet left to say anything on
@@ -415,7 +415,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final KmEmailChange? change;
     try {
       change = await run((connection, account) {
-        return kemlockAccountChanges(ref, connection).requestEmailChange(
+        return klavidorAccountChanges(ref, connection).requestEmailChange(
           profile: _profile,
           account: account,
           newEmail: _email.text,
@@ -431,7 +431,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     if (done != null && mounted) {
       setState(() {
         _pending = done.pendingEmail;
-        notice = context.t('kemlock.acct.email.sent', {'email': done.pendingEmail});
+        notice = context.t('klavidor.acct.email.sent', {'email': done.pendingEmail});
         _current.clear();
         _proof.clear();
         _email.clear();
@@ -440,12 +440,12 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
   }
 
   Future<void> _cancel() async {
-    final done = await run((connection, account) => kemlockAccountChanges(ref, connection).cancelEmailChange().then((_) => true));
+    final done = await run((connection, account) => klavidorAccountChanges(ref, connection).cancelEmailChange().then((_) => true));
     if (done == true && mounted) setState(() => _pending = null);
   }
 
   Future<void> _confirm() async {
-    final target = kemlockTargetOf(ref);
+    final target = klavidorTargetOf(ref);
     if (target == null) return;
     final token = emailTokenOf(_token.text);
     final email = await run((connection, account) => KmAccountChanges.confirmEmail(connection.api, connection.server, token));
@@ -457,7 +457,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
         _confirmed = true;
         _pending = null;
         _token.clear();
-        notice = context.t('kemlock.acct.email.confirmedSignIn', {'email': email});
+        notice = context.t('klavidor.acct.email.confirmedSignIn', {'email': email});
       });
     }
   }
@@ -465,9 +465,9 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
   /// Makes the phone's own record follow the address: the downgrade pins (kept by server and address) are copied to the new
   /// address, so a server can't answer the new sign-in with less than this phone saw for the account, and the stored target names
   /// it, so signing in again offers it.
-  Future<void> _moveTo(KemlockTarget target, String email) async {
+  Future<void> _moveTo(KlavidorTarget target, String email) async {
     final server = Uri.parse(target.home.url);
-    final keys = kemlockSecretKeysOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
     if (keys != null) {
       // The new address's pins count what was pinned for it while the change waited, which is then its own
       final secretKey = math.max(await keys.minSecretKeyVersion(server, target.email), await keys.minSecretKeyVersion(server, email));
@@ -482,9 +482,9 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     if (session == null) return;
     final store = ref.read(syncProvider.notifier);
     final settings = store.snapshot.settings ?? noSync;
-    final current = settings.kemlock;
+    final current = settings.klavidor;
     if (current == null) return;
-    await store.saveSettings(settings.copyWith(kemlock: current.copyWith(email: email.trim().toLowerCase())), session);
+    await store.saveSettings(settings.copyWith(klavidor: current.copyWith(email: email.trim().toLowerCase())), session);
   }
 
   @override
@@ -494,37 +494,37 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.alternate_email_rounded),
-        title: context.t('kemlock.acct.email.title'),
+        title: context.t('klavidor.acct.email.title'),
         actions: [
           accountClose(context, busy: busy),
           if (!_confirmed)
             FilledButton(
               key: const ValueKey('account-email-change'),
               onPressed: _ready ? _request : null,
-              child: Text(context.t('kemlock.acct.email.change')),
+              child: Text(context.t('klavidor.acct.email.change')),
             ),
         ],
         children: [
-          SheetText(context.t('kemlock.acct.email.body', {'email': _profile.email})),
+          SheetText(context.t('klavidor.acct.email.body', {'email': _profile.email})),
           ?alert,
-          if (!_profile.mail) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.email.mailOff'))),
+          if (!_profile.mail) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.email.mailOff'))),
           if (_pending != null) ...[
-            AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.email.pending', {'email': _pending!}))),
+            AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.email.pending', {'email': _pending!}))),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 key: const ValueKey('account-email-cancel'),
                 style: TextButton.styleFrom(foregroundColor: p.error),
                 onPressed: busy ? null : _cancel,
-                child: Text(context.t('kemlock.acct.email.cancel')),
+                child: Text(context.t('klavidor.acct.email.cancel')),
               ),
             ),
             accountField(
               context,
               controller: _token,
-              label: context.t('kemlock.acct.email.token'),
+              label: context.t('klavidor.acct.email.token'),
               enabled: !busy,
-              helper: context.t('kemlock.acct.email.tokenHelper'),
+              helper: context.t('klavidor.acct.email.tokenHelper'),
               fieldKey: const ValueKey('account-email-token'),
             ),
             Align(
@@ -532,7 +532,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
               child: OutlinedButton(
                 key: const ValueKey('account-email-confirm'),
                 onPressed: busy || _token.text.trim().isEmpty ? null : _confirm,
-                child: Text(context.t('kemlock.acct.email.confirm')),
+                child: Text(context.t('klavidor.acct.email.confirm')),
               ),
             ),
           ],
@@ -540,7 +540,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
             accountField(
               context,
               controller: _email,
-              label: context.t('kemlock.acct.email.new'),
+              label: context.t('klavidor.acct.email.new'),
               enabled: !busy,
               keyboard: TextInputType.emailAddress,
               fieldKey: const ValueKey('account-email-new'),
@@ -548,7 +548,7 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
             accountField(
               context,
               controller: _current,
-              label: context.t('kemlock.acct.password.current'),
+              label: context.t('klavidor.acct.password.current'),
               enabled: !busy,
               obscure: true,
               autofill: const [AutofillHints.password],

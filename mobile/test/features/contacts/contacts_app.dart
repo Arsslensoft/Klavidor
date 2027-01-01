@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/contacts/contact_keys.dart';
-import 'package:kemlock/features/contacts/contact_review_sheet.dart';
-import 'package:kemlock/features/keys/import_key_sheet.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/key_sheet.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/contacts/contact_keys.dart';
+import 'package:klavidor/features/contacts/contact_review_sheet.dart';
+import 'package:klavidor/features/keys/import_key_sheet.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/key_sheet.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';

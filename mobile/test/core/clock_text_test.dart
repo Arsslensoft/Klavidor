@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock/core/clock_text.dart';
+import 'package:klavidor/core/clock_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';

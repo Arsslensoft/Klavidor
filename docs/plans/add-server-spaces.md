@@ -1,6 +1,6 @@
-# Spaces on Kemlock Server
+# Spaces on Klavidor Server
 
-Kemlock Server makes a shared space a set of space-owned `kem1` items. Their keys are sealed to each
+Klavidor Server makes a shared space a set of space-owned `kem1` items. Their keys are sealed to each
 member's post-quantum exchange key, and every change to who is in the space is recorded in a chain the
 members' apps sign and check. This plan covers the app side: making, joining, confirming and leaving
 spaces, replacing keys when someone leaves, the policies the app respects, and moving today's WebDAV
@@ -12,22 +12,22 @@ A shared space today is a WebDAV file under one random key that every member hol
 (`backmycodes-space-<id>.json`, opened by a `bmc-space:` invite). Nobody can be removed: a former member
 keeps the key. The file has no roles, no list of who is in, and no way to share only part of a space.
 
-Kemlock Server can do all of that, but only with a client that seals and checks the keys, and a way for
+Klavidor Server can do all of that, but only with a client that seals and checks the keys, and a way for
 today's WebDAV spaces to move over. The owner settled the design's choices on 2026-11-21. They are in the
-Decisions table of the design doc "Kemlock Server: design and architecture"
+Decisions table of the design doc "Klavidor Server: design and architecture"
 (https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y), under "Key exchange" and "Collections". The screens
 follow the mockup "Space · Example Co" on https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo.
 
 ## What changes
 
-- **Spaces on Kemlock Server**, beside WebDAV spaces, for a vault that syncs with Kemlock Server. A
+- **Spaces on Klavidor Server**, beside WebDAV spaces, for a vault that syncs with Klavidor Server. A
   space holds space-owned `kem1` items, and each item belongs to one collection.
 - **A key per collection.** A space key protects the space's names: the space, its collections and its
   groups. Each collection key protects the item keys of that collection's items. Each key is sealed
   with ML-KEM-1024 + X25519 only to the members granted it. A new space starts with one collection,
   "Everyone", so a space nobody configures works like a WebDAV space.
 - **Invite, accept, confirm.** An admin invites by email and the person accepts in their app. An admin
-  then confirms them by comparing their fingerprint, the 12 groups of 5 digits that every Kemlock
+  then confirms them by comparing their fingerprint, the 12 groups of 5 digits that every Klavidor
   fingerprint uses, read out or scanned as a QR code. Only then are keys sealed to them. Each member's
   fingerprint is under Settings › Account security.
 - **A signed space chain.** Every change to members, roles, grants, policies or keys is an entry
@@ -51,7 +51,7 @@ follow the mockup "Space · Example Co" on https://claude.ai/artifact/4wvdwScsMs
   - The account recovery notice, and enrolment once the member agrees.
   - The duplicate-matching notice. The matching itself is in the duplicate cleaner plan.
   - No export of space items, one space per member, and a minimum master password length.
-- **Moving a WebDAV space.** A member on Kemlock Server can move a WebDAV space to the server. On the
+- **Moving a WebDAV space.** A member on Klavidor Server can move a WebDAV space to the server. On the
   phone the space keeps its id and every entry keeps its id. On the server the space and its items
   take the UUIDs `crypto.md`'s "Legacy ids" gives for ids that aren't UUIDs. Until the space's Owner
   closes the WebDAV copy, moved members' apps bridge the WebDAV file and the server space, so members
@@ -65,12 +65,12 @@ Out of scope:
 
 - The primitives (exchange and signing keys, item keys and their AAD, the manifest): the account crypto
   plan.
-- The server client, sign-in, tokens and the sync cursor: the Kemlock Server sync plan.
+- The server client, sign-in, tokens and the sync cursor: the Klavidor Server sync plan.
 - Moving the personal vault: the Vaultwarden move plan.
 - Duplicate matching.
 - An admin opening a member's vault through account recovery. This plan only enrols the member; the
   reset itself is the web vault's.
-- Groups from an identity provider, and SCIM, which are server-side work in `kemlock-server`.
+- Groups from an identity provider, and SCIM, which are server-side work in `klavidor-server`.
 - Sends.
 - The fingerprint's derivation and display. They are `crypto.md`'s and the account crypto plan's
   (its design 5): SHA-512 over the account's bundle, shown as 12 groups of 5 digits and a QR code of
@@ -114,21 +114,21 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
 - **Scopes in the merge.** Entries carry `spaceId`, and `sync_merge.dart` syncs one scope at a time
   (`scopeLists`, `mergeScope`, `applyScope`, `heldElsewhere`). On-key accounts and contacts
   never leave the vault's own scope, and logins follow their accounts. Passkeys followed them on 2026-12-07
-  (Kemlock-core `docs/space-passkeys.md`). `_placeScope` lets an entry change
+  (Klavidor-core `docs/space-passkeys.md`). `_placeScope` lets an entry change
   scope only when the incoming copy equals it but for `spaceId` and `updatedAt`; that is the fix for
   audit finding 6. Server spaces reuse all of this: a server space is one more scope.
 - **What other plans provide.**
-  - The account crypto plan, following `crypto.md` in `../kemlock-server`:
+  - The account crypto plan, following `crypto.md` in `../klavidor-server`:
     - each account's `kx1` exchange key and `sig1` signing key, published in a self-signed bundle;
     - the bundle's fingerprint and `FingerprintView`;
     - item keys under AES-256-GCM, with an AAD binding id, revision, kind and owner;
     - the sealed box with the `"space-key"` and `"collection-key"` contexts;
     - legacy ids;
     - the signed manifest and its rule (its design 6).
-  - The Kemlock Server sync plan: the signed-in client, DPoP tokens, the sync cursor, `items:batch` with
+  - The Klavidor Server sync plan: the signed-in client, DPoP tokens, the sync cursor, `items:batch` with
     `If-Match`, the field merge per item, and the vault's server list with the home first.
   - The duplicate cleaner plan: dedup tags and server matching.
-- **Server side.** `kemlock-server` stores `spaces`, `members`, `groups` and `collections` (design,
+- **Server side.** `klavidor-server` stores `spaces`, `members`, `groups` and `collections` (design,
   "Main tables"). That covers roles, member states (invited, accepted, confirmed), sealed space keys,
   and collections with encrypted names and keys sealed to each member granted them. It serves
   `GET, POST /kem/v1/spaces/…/members`. Once its OpenAPI spec and shared vectors are published, they are
@@ -173,7 +173,7 @@ The web vault, the server's own pages and Amethystora Vault show the same digits
   so the confirm sheet groups them in three rows of four groups, and the QR code serves people in the
   same room.
 - **Alternatives weighed:**
-  - A five-word phrase over an RSA key and user id. Kemlock's keys differ, so it would not fit.
+  - A five-word phrase over an RSA key and user id. Klavidor's keys differ, so it would not fit.
   - A pairwise safety number for two accounts. One comparison would check both sides, but a person
     joining can't know which admin will confirm them.
 
@@ -266,22 +266,22 @@ chain gives, never from the server's lists.
   - Trusting the server's member list. The design rules that out: "the server can't slip in a key of
     its own".
 
-Decided by the owner on 2026-11-22: anchors across devices, and changes from outside Kemlock clients. Left for
+Decided by the owner on 2026-11-22: anchors across devices, and changes from outside Klavidor clients. Left for
 the owner, each with a seam in the code marked `// owner: to decide`:
 
 1. **Anchors across one account's devices** (decided). They sync through the personal vault: besides the
    device's own value, `SyncedSpaceAnchorStore` keeps them as one more sealed value, `backmycodes_space_anchors`,
-   which the vault's own sync carries (Kemlock Server or WebDAV) and merges by `SpaceAnchors.mergedWith` (the
+   which the vault's own sync carries (Klavidor Server or WebDAV) and merges by `SpaceAnchors.mergedWith` (the
    longer chain when one is a prefix of the other, the higher epoch when a fence moved it, and a fork between
    two devices of one account named for the sheet). A new phone of the account then finds its spaces anchored
    and, where another phone compared them, compares no fingerprint. The anchor's `compared` record travels with it:
    merging keeps a comparison made on either device for one chain, and the taken anchor's own when two chains differ;
    an anchor with no record, as an earlier build of this branch wrote by anchoring what it read, goes through first
-   contact again. A phone with no vault sync keeps them on the device only. On Kemlock Server the value is one item of the kind `space-anchors`, owned by the user, written only when it differs from the server's; on WebDAV it is the personal file's `extra` key `spaceAnchors`, never a space's file, so the space files stay as released (`KmScopeSync`, `mergeScope`).
+   contact again. A phone with no vault sync keeps them on the device only. On Klavidor Server the value is one item of the kind `space-anchors`, owned by the user, written only when it differs from the server's; on WebDAV it is the personal file's `extra` key `spaceAnchors`, never a space's file, so the space files stay as released (`KmScopeSync`, `mergeScope`).
 2. **Chains past the limit.** The spec's limits stand, and a chain beyond them is refused as too large.
    The options are a `checkpoint` kind, a new space and a move, or a higher limit with incremental
    verification.
-3. **Changes from outside Kemlock clients** (decided: queued for an Admin to sign). The server's
+3. **Changes from outside Klavidor clients** (decided: queued for an Admin to sign). The server's
    SSO group sync changes members and groups with no signing key, so the
    server queues each as a pending change. An Owner's or Admin's app lists a space's pending changes on the
    space's sheet, shows what each would do, and approves one by appending the matching record, made through
@@ -457,12 +457,12 @@ one-time move, is owner decision 1.
 - `chain_json.dart`: the strict JSON of a record; `chain_kind.dart` and `chain_body.dart`: the 21 kinds, their reasons and exact shapes; `space_chain.dart`: records, their links and signatures; `space_types.dart`: roles, permissions, key refs; `space_state.dart`: the derived state; `space_verify.dart`: the order of the checks, who may sign, the anchor and the fence;
 - `space_keys.dart`: sealing, names and the keyring; `space_seals.dart`: seal commitments, key checks and opening a key through the chain; `space_head_store.dart`: the anchors; `space_manifest.dart`: the space's manifest; `space_scope.dart`: ids and the collection of each entry in the scope state;
 - `fingerprint.dart`;
-- `server_spaces.dart`: the scope adapter for the Kemlock Server sync engine;
+- `server_spaces.dart`: the scope adapter for the Klavidor Server sync engine;
 - `space_move.dart`;
 - the sheets.
 
 Everything but the sheets is pure Dart with no Flutter import. That way, the move into
-`packages/kemlock_core` that the `add-browser-extension` change plans can take these files as they are.
+`packages/klavidor_core` that the `add-browser-extension` change plans can take these files as they are.
 That change is in the git history before 5ba88b42, and the move is its tasks 2.3 to 2.5.
 
 ### Risks and trade-offs
@@ -495,7 +495,7 @@ are read and written as today. A moved space keeps its scope id, so `ScopeState.
 their `spaceId`, and a WebDAV copy that is still bridged keeps syncing. No entry gains a new key.
 
 Still to settle, without changing this plan: the route shapes for chain entries, sealed keys and the
-space manifest, once `kemlock-server` publishes its OpenAPI spec.
+space manifest, once `klavidor-server` publishes its OpenAPI spec.
 
 ## Behaviour
 
@@ -691,7 +691,7 @@ space manifest, once `kemlock-server` publishes its OpenAPI spec.
 
 ### Moving a WebDAV space
 
-- **Moving.** A member whose vault syncs with Kemlock Server can move a WebDAV space they belong to. The
+- **Moving.** A member whose vault syncs with Klavidor Server can move a WebDAV space they belong to. The
   space keeps its id and name on the phone, every entry keeps its id, and the mover becomes Owner. On
   the server, ids that aren't UUIDs take their legacy-id UUIDs.
   - Sam moves "Family" with 40 entries. The server space "Family" holds 40 items in "Everyone", each
@@ -730,7 +730,7 @@ by the app: those come from the server's vectors, and an old fixture is never re
 
 ### 1. Fingerprints
 
-- [x] 1.1 Show the account's fingerprint and QR code under Settings › Account security, through the account crypto plan's `FingerprintView` (its task 4.2), worded for reading it out in three rows of four groups. Verify a widget test finds the 12 groups and the QR code, in English and French. (Code done; verify after merge. The widget is `lib/features/spaces/fingerprint_view.dart`, written here because the account crypto plan left it unwritten; the row shows only for a vault signed in to Kemlock Server.)
+- [x] 1.1 Show the account's fingerprint and QR code under Settings › Account security, through the account crypto plan's `FingerprintView` (its task 4.2), worded for reading it out in three rows of four groups. Verify a widget test finds the 12 groups and the QR code, in English and French. (Code done; verify after merge. The widget is `lib/features/spaces/fingerprint_view.dart`, written here because the account crypto plan left it unwritten; the row shows only for a vault signed in to Klavidor Server.)
 - [x] 1.2 Hold the display to the server's fingerprint vectors once the account crypto plan's script has copied them. Verify the Dart test reproduces every case's digits. (The vectors are copied: `test/crypto/server/bundle_vectors_test.dart` reproduces every case's digits, and the widget test of 1.1 shows the same groups.)
 
 ### 2. The space chain
@@ -738,7 +738,7 @@ by the app: those come from the server's vectors, and an old fixture is never re
 - [x] 2.1 Add `space_chain.dart`, `chain_json.dart`, `chain_body.dart` and `space_state.dart`: the record model in its strict JSON subset, the link under its label, signing and verifying with `sig1` under the context `"space-chain"` (and a `rekey`'s cosignature), the 21 kinds with their exact shapes and limits, and the derived state (members with their bundles, roles, grants, name hashes, seal commitments, key checks, marks, policies, recovery key and home). Verify unit tests that a valid chain of each kind derives the expected state, that each shape the spec refuses is malformed or too large, and that a `"manifest"`-context signature is refused as a record. (Code done; verify after merge. The spec's two link examples, computed by hand, are known-answer tests marked provisional until the server's vectors arrive.)
 - [x] 2.2 Verify in the spec's order (anchor, position, signer, signatures, kind rules, authority), check who may sign by its four rules and each kind's row, and hold the chain to the anchor: rollback, fork, and the fence that drops a device's records. Verify that each gives its expected reason: a Member's `invite`, an Admin changing an Owner through a group, a Custom member widening themselves through a group, a bad signature before a bad authority, a bad link before a bad signature, a shorter chain, a different record 12, a fence at 10 above an anchor at 12, and an epoch that jumps. (Code done; verify after merge, in `space_verify.dart`. A fence is held to its promotion record through `fenceCheck`, which the sync plan supplies.)
 - [x] 2.3 Store each space's anchor (the epoch and the link of every record accepted) in the vault's encrypted store, under the sealed key older builds pass through, and add it to `sealedValueKeys`. Verify that `test/vault/unknown_sealed_value_test.dart` still passes, that deleting a vault removes the key, and that a version-1 value (a head) reads as no anchors. (Code done; verify after merge. `backmycodes_space_heads` is a sealed value written through `saveEncryptedValue`, format 2. The owner chose to sync them through the personal vault: `SyncedSpaceAnchorStore`, over the sealed value `backmycodes_space_anchors`, which the vault's sync carries.)
-- [x] 2.4 Once the server publishes `test-vectors/space-chain.json` for the agreed format, hold the chain code to it, in place of the provisional link examples (copied into `mobile/test/fixtures/server/` by the account crypto plan's script). Until then, the valid and invalid chains are built in test code, not written as fixtures. Verify the Dart test passes every server case. (Done; verify after merge. The server publishes it: `space-chain.json` is in `mobile/test/fixtures/server/` and in `SHA256SUMS`, byte for byte what `kemlock-server` holds on `build/vertical-slice` (sha256 `0e444b45...`). `test/crypto/server/space_chain_vectors_test.dart` runs every case: the 2 `link`, 18 `encoding`, 1 `signing`, 2 `seals` and 53 `chain` cases, so the provisional link examples are gone. Nothing was added in this merge.)
+- [x] 2.4 Once the server publishes `test-vectors/space-chain.json` for the agreed format, hold the chain code to it, in place of the provisional link examples (copied into `mobile/test/fixtures/server/` by the account crypto plan's script). Until then, the valid and invalid chains are built in test code, not written as fixtures. Verify the Dart test passes every server case. (Done; verify after merge. The server publishes it: `space-chain.json` is in `mobile/test/fixtures/server/` and in `SHA256SUMS`, byte for byte what `klavidor-server` holds on `build/vertical-slice` (sha256 `0e444b45...`). `test/crypto/server/space_chain_vectors_test.dart` runs every case: the 2 `link`, 18 `encoding`, 1 `signing`, 2 `seals` and 53 `chain` cases, so the provisional link examples are gone. Nothing was added in this merge.)
 
 ### 3. Space and collection keys
 
@@ -754,7 +754,7 @@ by the app: those come from the server's vectors, and an old fixture is never re
 
 ### 4. Server spaces as a sync scope
 
-- [x] 4.1 Add `server_spaces.dart`. It lists the account's spaces, verifies each chain, opens each space's keys, and syncs each space as a scope through the Kemlock Server sync engine, with `mergeScope` and `applyScope`. It refuses ids that `isSpaceId` refuses. Verify against the fake server that two members see each other's edits, and that a space named `personal` is ignored. (Code done; verify after merge, in `server_spaces.dart`. The scheduler runs each space the account is a confirmed member of as a scope under its UUID (`KemlockSpacesBackend` in `km_backend.dart`, run by `SyncScheduler`, with `KmSpacesBackend` for the app): on open, on settle, in front, on the period and on Sync now, paused while a move runs, each space's problem in the sync problems, and a space that stops (its chain fails, its keys are being replaced) stops alone; listing is the Spaces sheet's work in task group 5; the run takes the space's UUID and refuses ids `isSpaceId` refuses. The chain routes are the server's, pinned and used through `space_chain_client.dart`; the manifest route is marked "server: to confirm")
+- [x] 4.1 Add `server_spaces.dart`. It lists the account's spaces, verifies each chain, opens each space's keys, and syncs each space as a scope through the Klavidor Server sync engine, with `mergeScope` and `applyScope`. It refuses ids that `isSpaceId` refuses. Verify against the fake server that two members see each other's edits, and that a space named `personal` is ignored. (Code done; verify after merge, in `server_spaces.dart`. The scheduler runs each space the account is a confirmed member of as a scope under its UUID (`KlavidorSpacesBackend` in `km_backend.dart`, run by `SyncScheduler`, with `KmSpacesBackend` for the app): on open, on settle, in front, on the period and on Sync now, paused while a move runs, each space's problem in the sync problems, and a space that stops (its chain fails, its keys are being replaced) stops alone; listing is the Spaces sheet's work in task group 5; the run takes the space's UUID and refuses ids `isSpaceId` refuses. The chain routes are the server's, pinned and used through `space_chain_client.dart`; the manifest route is marked "server: to confirm")
 - [x] 4.2 Keep audit finding 6's guard for server scopes. Verify a test that a changed space item under the id of this device's own login leaves the login in place, and that `heldElsewhere` reports it. (Code done; verify after merge. `applyScope`, `heldElsewhere` and `_withoutPlace` are unchanged and serve a server space as any other scope)
 - [x] 4.3 Seal only to chain-confirmed members. Verify a fake-server test that an extra key in the server's member list gets no seal and is logged. (Code done; verify after merge. `planSeals` takes the recipients and their `kx1` keys from the chain's state and returns the server-listed members it ignored, for the caller to log)
 - [x] 4.4 Send chain entries and seals only to the home, with the last epoch seen. While the home is unreachable, disable those actions with their message (design decision 5). Verify a fake-server test with the home down: items sync through the replica, and Invite, Confirm, Remove and Replace keys show the message. (Code and tests done; verify after merge. `KmSpaceSync.homeDown` names the home while the phone is on a replica and the home is not known to be back (`KmServerSpaces.homeDown`, from `KmHost.requireHome`). Until then `requireHome` refuses every chain append, `create`, pending-change answer and key replacement with a `SpaceActionError` of `SpaceActionProblem.homeAway`, before anything is built or sent and with nothing queued; the sheet words it in `space.error` and `space.confirm.failed`, and its buttons were already off with `space.homeDown`. A record carries the epoch of the chain the phone last verified (`state.epoch`, `space_actions.dart`). Items keep syncing through the replica. `space_home_only_test.dart` holds all of it against the fake server.)
@@ -776,14 +776,14 @@ by the app: those come from the server's vectors, and an old fixture is never re
 
 ### 7. Policies
 
-- [x] 7.1 Read policies from the chain only, and hand Require SSO to sign-in for Members (not Owners or Admins). Verify tests that a policy the server flipped is ignored, and that sign-in offers a Member SSO alone. (Code and tests done; verify after merge. `SpacePolicies` (`space_policies.dart`, held by `spacePoliciesProvider`) keeps the policy set of each verified chain of a compared space that a run or a read of the Spaces sheet reports through `onComparedChain`, only while the chain shows the account a confirmed member (an accepted invitation is kept for one space per member alone), and is emptied when the vault locks, unlocks or another vault opens, not when a password change or a key replacement installs a new session. Nothing the server says beside the chain is read: the list of spaces carries no policy here, and the setup sheet no longer reads the `ssoRequired` flag among the ways in. `requiresSso` holds for a Member (a Custom member too) of a space with Require SSO on, never for its Owner or an Admin; the sheet then offers SSO alone, as it does after the server's 403 `sso-required` once the person has proved who they are. A new phone holds no chain before it signs in, so there only the 403 sends the person to SSO. Tests: `space_policies_test.dart`, `space_policies_server_test.dart` (a server that flips a policy in its list), `kemlock_setup_test.dart`.)
-- [x] 7.2 Account recovery: the notice on joining and when it is turned on, Agree or leave, and sealing the root only to the chain's recovery key, under the `"account-recovery"` context. Verify tests that nothing is sealed before Agree, and that a recovery key outside the chain is refused. (Code and tests done; verify after merge. The notice before Accept on an invitation was 5.3's. The space's details now show a recovery notice, with Agree and Leave the space, to a confirmed member of a space whose verified chain has account recovery on (`space_notices.dart`). `sealRecoveryEnrolment` (`space_recovery.dart`) seals the 64-byte root key in the sealed box under `"account-recovery"`, only to the chain's own recovery key, and refuses before sealing anything when the member hasn't agreed, the device has done no first contact, the chain doesn't show the account confirmed, recovery is off or no key is recorded, or the key offered differs from the chain's. The box is bound by the `aad` Kemlock Server pinned (2026-11-22): `space id (16) || account id (16) || u64be(seq of the chain record that set the recovery key)` (`recoveryAad`), and the enrolment gives that `keySeq` with the box. Every confirmed member may enrol, Owners included (the server's rule; an Admin can't recover an Owner). Left open until the server merges it: `PUT /kem/v1/spaces/{id}/members/me/recovery` `{box, keySeq}` (409 `stale-recovery-key`; `DELETE` withdraws) and the vector of the box in docs/crypto.md; until then the sheet's Agree is not wired (`ServerSpaceSheet.agreeRecovery`); Leave is. Tests: `space_recovery_test.dart` (real keys), `space_notices_test.dart`.)
-- [x] 7.3 Show the duplicate-matching notice once, and keep it in the space's details. Verify a widget test. (Code and tests done; verify after merge. `MatchingNoticeSection` (`space_notices.dart`) in the space's details, for a confirmed member of a space whose verified chain has `duplicateMatching` on: what the server can learn, shown as a notice with "Got it" the first time and as plain text after. Once is remembered in the vault's Kemlock settings (`matchingSeen`, under `chain:<space>:duplicateMatching`) by the `seq` of the `policies` record that turned the flag on (`SpaceState.flagSince`), so off and on again is a new notice. Left open: it shows when the member opens the space's details, not when the app opens, and the duplicate cleaner's own notices (`kemlockMatchingNoticesProvider`) still follow the server's settings. Tests: `space_notices_test.dart`, `space_policies_test.dart`.)
+- [x] 7.1 Read policies from the chain only, and hand Require SSO to sign-in for Members (not Owners or Admins). Verify tests that a policy the server flipped is ignored, and that sign-in offers a Member SSO alone. (Code and tests done; verify after merge. `SpacePolicies` (`space_policies.dart`, held by `spacePoliciesProvider`) keeps the policy set of each verified chain of a compared space that a run or a read of the Spaces sheet reports through `onComparedChain`, only while the chain shows the account a confirmed member (an accepted invitation is kept for one space per member alone), and is emptied when the vault locks, unlocks or another vault opens, not when a password change or a key replacement installs a new session. Nothing the server says beside the chain is read: the list of spaces carries no policy here, and the setup sheet no longer reads the `ssoRequired` flag among the ways in. `requiresSso` holds for a Member (a Custom member too) of a space with Require SSO on, never for its Owner or an Admin; the sheet then offers SSO alone, as it does after the server's 403 `sso-required` once the person has proved who they are. A new phone holds no chain before it signs in, so there only the 403 sends the person to SSO. Tests: `space_policies_test.dart`, `space_policies_server_test.dart` (a server that flips a policy in its list), `klavidor_setup_test.dart`.)
+- [x] 7.2 Account recovery: the notice on joining and when it is turned on, Agree or leave, and sealing the root only to the chain's recovery key, under the `"account-recovery"` context. Verify tests that nothing is sealed before Agree, and that a recovery key outside the chain is refused. (Code and tests done; verify after merge. The notice before Accept on an invitation was 5.3's. The space's details now show a recovery notice, with Agree and Leave the space, to a confirmed member of a space whose verified chain has account recovery on (`space_notices.dart`). `sealRecoveryEnrolment` (`space_recovery.dart`) seals the 64-byte root key in the sealed box under `"account-recovery"`, only to the chain's own recovery key, and refuses before sealing anything when the member hasn't agreed, the device has done no first contact, the chain doesn't show the account confirmed, recovery is off or no key is recorded, or the key offered differs from the chain's. The box is bound by the `aad` Klavidor Server pinned (2026-11-22): `space id (16) || account id (16) || u64be(seq of the chain record that set the recovery key)` (`recoveryAad`), and the enrolment gives that `keySeq` with the box. Every confirmed member may enrol, Owners included (the server's rule; an Admin can't recover an Owner). Left open until the server merges it: `PUT /kem/v1/spaces/{id}/members/me/recovery` `{box, keySeq}` (409 `stale-recovery-key`; `DELETE` withdraws) and the vector of the box in docs/crypto.md; until then the sheet's Agree is not wired (`ServerSpaceSheet.agreeRecovery`); Leave is. Tests: `space_recovery_test.dart` (real keys), `space_notices_test.dart`.)
+- [x] 7.3 Show the duplicate-matching notice once, and keep it in the space's details. Verify a widget test. (Code and tests done; verify after merge. `MatchingNoticeSection` (`space_notices.dart`) in the space's details, for a confirmed member of a space whose verified chain has `duplicateMatching` on: what the server can learn, shown as a notice with "Got it" the first time and as plain text after. Once is remembered in the vault's Klavidor settings (`matchingSeen`, under `chain:<space>:duplicateMatching`) by the `seq` of the `policies` record that turned the flag on (`SpaceState.flagSince`), so off and on again is a new notice. Left open: it shows when the member opens the space's details, not when the app opens, and the duplicate cleaner's own notices (`klavidorMatchingNoticesProvider`) still follow the server's settings. Tests: `space_notices_test.dart`, `space_policies_test.dart`.)
 - [x] 7.4 Enforce no export of space items, one space per member, and the minimum master password length. Verify tests on the export sheet, the invitation screen and the change-password sheet. (Code and tests done; verify after merge. Export: `blockedExportSpacesProvider` names the spaces whose verified chain has `disableExport`, and the Credential Exchange plan checks it before the blanket server-space rule so the sheet names the space; the rest of a server space's items still stay out of Credential Exchange (the owner's earlier decision). The encrypted and plain file exports and the QR sheet had no space rule and put every item in the file; they now go through `space_export.dart`, which leaves out a forbidding space's items (named on the sheet) and, failing closed, a server space's items while its policy is not known (with a line saying to sync and export again). A policy is known from the chain read since the vault opened or, when none was (offline, the server down, just after unlock), from the last compared chain's, which the vault remembers: `disableExport`, the chain's epoch and head seq and when, in the `exportPolicies` member of the sealed anchors value (`RememberedExportPolicy`, a top-level member beside `anchors`, optional, so it is carried to the account's other phones by the anchors item; each space's entry is unchanged because a build from before reads an entry strictly, and no released format changes). A chain read since the vault opened always wins over it, in either direction; a space with no remembered policy stays unknown and left out, and an encrypted backup or QR that left such items out says it is partial and is not recorded as a backup in Vault health. A chain that does not show the account confirmed is remembered as forbidding export. One space per member: the accept sheet offers no Accept and names the space to leave first when the account is a confirmed member of another space that allows one, or the space to join allows one while it is in another; only spaces whose chain was read are known, and the Spaces list reads them all before an invitation opens. Minimum length: the change-password sheet and the unlock method's new-password sheet refuse a password under a space's `masterPassword.minLength`, naming it; the other master password requirements the policy carries are not applied, and the recovery kit unlock and new-vault forms are not either. Tests: `space_export_test.dart`, `space_head_store_test.dart`, `remembered_export_policies_test.dart`, `credential_export_test.dart`, `hidden_passwords_export_test.dart`, `accept_space_test.dart`, `space_policies_test.dart`, `change_password_sheet_test.dart`.)
 
 ### 8. Moving a WebDAV space
 
-- [x] 8.1 Add "Move to Kemlock Server" to a WebDAV space: create the server space under its legacy-id UUID, upload every entry to "Everyone" under its own or legacy-id UUID, sign the manifest, then read back and compare (design decision 7). Verify a test against the fake server and fake WebDAV that 40 entries arrive with their own ids inside, and that a mismatch keeps the space on WebDAV. (Code and tests done; verify after merge. `KmServerSpaces.moveSpace` makes the space under `serverSpaceUuid` of the WebDAV id (`create` as `records[0]`), runs the space's own sync over the entries rescoped to the server's id (each keeps its own id inside; an older id takes its legacy-id UUID under the space), then `KmSpaceSync.compareMoved` reads the space back and compares, under the ids that were sent, the hash of each entry of the document the run merged (the server may already hold other copies; the sheet applies that document to the vault),  and its listing in the signed manifest, and `markBridge` writes the marker that the move is whole. `moveWebDavSpace` marks the space `moving` before anything goes up and `bridged` only after the read-back, so a mismatch or a stop leaves it a WebDAV space that syncs the file alone and the move runs again; the server space it made is filled again, not made twice. The state is a note under the space's settings entry (`space_bridge.dart`), never in the file or an invite. The tests are `space_move_test.dart`, and `hidden_passwords_moved_test.dart` for the logins: a moved space's logins are a server space's (hidden until its chain is read, then by its grants, and out of exports) and a half-done move's are still a WebDAV space's.)
+- [x] 8.1 Add "Move to Klavidor Server" to a WebDAV space: create the server space under its legacy-id UUID, upload every entry to "Everyone" under its own or legacy-id UUID, sign the manifest, then read back and compare (design decision 7). Verify a test against the fake server and fake WebDAV that 40 entries arrive with their own ids inside, and that a mismatch keeps the space on WebDAV. (Code and tests done; verify after merge. `KmServerSpaces.moveSpace` makes the space under `serverSpaceUuid` of the WebDAV id (`create` as `records[0]`), runs the space's own sync over the entries rescoped to the server's id (each keeps its own id inside; an older id takes its legacy-id UUID under the space), then `KmSpaceSync.compareMoved` reads the space back and compares, under the ids that were sent, the hash of each entry of the document the run merged (the server may already hold other copies; the sheet applies that document to the vault),  and its listing in the signed manifest, and `markBridge` writes the marker that the move is whole. `moveWebDavSpace` marks the space `moving` before anything goes up and `bridged` only after the read-back, so a mismatch or a stop leaves it a WebDAV space that syncs the file alone and the move runs again; the server space it made is filled again, not made twice. The state is a note under the space's settings entry (`space_bridge.dart`), never in the file or an invite. The tests are `space_move_test.dart`, and `hidden_passwords_moved_test.dart` for the logins: a moved space's logins are a server space's (hidden until its chain is read, then by its grants, and out of exports) and a half-done move's are still a WebDAV space's.)
 - [x] 8.2 Build the bridge: moved members' apps sync the WebDAV file as a second target of the scope, both ways, writing it as today's sync does. Verify a test that an edit made by the frozen merge in `test/compat/before_vault_items` (an older phone) reaches the server space, and the reverse. (Code and tests done; verify after merge. `runBridged` (`space_bridge_run.dart`) runs the server space, then the file through `runWebDavScope`, the code of today's WebDAV run, then the server space again only if the file brought something new. The later change wins on both sides, a login's passwords are kept and a deletion beats an older copy, as `mergeScope` decides everywhere; a failure of one side leaves the other syncing and is shown as the scope's problem. The tests are `space_bridge_test.dart`, with the frozen merge as the older phone.)
 - [x] 8.3 A joining member finds its WebDAV copy by id, is asked, merges it once, and stops writing the file. Verify a fake-server test. (Code and tests done; verify after merge. Joining on the server's word alone was a hole: the UUID is computable by anyone who can list the folder. The scheduler lists the server spaces once per run and, for a WebDAV space with no note whose UUID is listed with the account confirmed, only asks `joinOffer`: it answers an offer, naming the Owner, when an anchor for that chain is already stored with the record that a fingerprint was compared (`KmSpaceSync.joining` reads the chain against it and never makes one; an anchor without the record is refused, `loadCompared`), the account is confirmed and the move marker is there. The space is then `offered`, and still syncs the file alone. Only the person's agreement in the Spaces sheet makes it `joining`, which counts as a server space for hidden passwords and exports from that moment; the next run merges the file in through `runBridged` with `writeFile: false` and marks it `joined` only on `BridgeSignal.open` or `closed` (`pending` when the marker is missing: nothing is merged or uploaded). A "not a member" answer deletes nothing and leaves a joining space joining. A noted change is applied only to the note the run started from, and a space whose move runs on this phone is skipped (`SyncNotifier.isMoving`). The server space list hides only spaces whose note says they are on the server, so an invitee can accept on the phone that holds the file. The tests are `space_join_test.dart`, `space_move_sheet_test.dart` and `hidden_passwords_moved_test.dart`; `km_space_scheduler_test.dart` is back to leaving a UUID-shaped WebDAV id to its WebDAV scope.)
 - [x] 8.4 Close the WebDAV copy, by the Owner or on its own after a removal, key replacement or restriction, with the warning and the offer to delete the file. Verify tests that no moved app reads or writes the file afterwards. (Code and tests done; verify after merge. The chain closes the copy on every phone at once (`chainClosure`, no marker): when any member was removed or left, marked keys or not; when keys were replaced; when the space has more than one collection; or when a grant hides passwords. The Owner's close writes one item of kind `space-bridge-closed` into the space, whose kind and existence every phone reads on its next run, and an item ever seen at its id closes the copy, deleted or not; the chain has no kind or policy for it and no route is invented, so the kind is marked `server: to confirm` like `space-anchors`, and any member who may edit "Everyone" can write one, which can stop the bridge and never carry anything. A closed run reads and writes no file; a run that fails after its chain showed a closure carries it in a `ClosedRunError` and closes the copy all the same; a server failure with no closure reads the file and never writes it. The Spaces sheet gives the warning and offers to delete the file, and the app never deletes it; the server space sheet warns before a grant that hides passwords on a space whose copy is open (the app has no screen that makes a second collection yet). The tests are `space_close_test.dart`, `space_closure_test.dart`, `space_bridge_test.dart`, `space_sheet_test.dart` and `space_move_sheet_test.dart`.)
@@ -793,12 +793,12 @@ by the app: those come from the server's vectors, and an old fixture is never re
 
 - [x] 9.1 Add every new string to the app's message files, `mobile/assets/i18n/en.json` and `fr.json` (`mobile/lib/i18n/messages.dart` only loads them), in each shipped language. Verify the i18n completeness test passes. (Checked after the merge; verify the run in 9.2. Both files have the same 3315 ids, every id the code names through `t(...)`, `id:` or `...Id:` is in both, and the space screens' helper-named ids (`_title(context, 'space.keys.title')`), which the scanner missed, are now held to both by `messages_test.dart`. The new messages use `select`, never `plural`, so `plurals.json` is unchanged.)
 - [ ] 9.2 After merging, the main session runs `flutter analyze` and the whole Flutter suite once, on the owner's machine. Verify both pass, and record the result in this plan.
-- [ ] 9.3 With `kemlock-server` running, the owner uses two phones in one space: make, join, confirm, edit, remove and replace keys. Then one phone moves a WebDAV space while the other stays on WebDAV. Record what passed in this plan.
+- [ ] 9.3 With `klavidor-server` running, the owner uses two phones in one space: make, join, confirm, edit, remove and replace keys. Then one phone moves a WebDAV space while the other stays on WebDAV. Record what passed in this plan.
 
 ## Agreed with the server
 
 `crypto.md` settles the sealed box and its `"space-key"`, `"collection-key"` and `"account-recovery"`
-contexts, `sig1`, the bundle and fingerprint, and legacy ids. The kemlock-server session must settle:
+contexts, `sig1`, the bundle and fingerprint, and legacy ids. The klavidor-server session must settle:
 
 - the chain of design decision 2 is settled by the server's "Space chain" section (version 2), which this plan follows; what is left is its vectors, `test-vectors/space-chain.json`, and the routes it lists (the chain, `?from=`, the seal hashes of a record, and the append route);
 - the `aad` layouts of the space-key and collection-key seals and the `kem1` names are confirmed (design decision 3);
@@ -816,9 +816,9 @@ contexts, `sig1`, the bundle and fingerprint, and legacy ids. The kemlock-server
 
 ### What the server's code settled
 
-The server's code (`kemlock-server`, `build/vertical-slice`, 2026-11-22) differs from this design in these places, and where it pins a format the app follows it:
+The server's code (`klavidor-server`, `build/vertical-slice`, 2026-11-22) differs from this design in these places, and where it pins a format the app follows it:
 
-- **Roles.** Owner, Admin, **Custom** and Member, with the Custom permissions `manage-users`, `manage-groups` and `create-collections`. The design named three roles; the chain's rules are the server's (`kemlock-domain`'s `spaces.rs`). Owners and admins read and write a collection's items only through a grant, as anyone does.
+- **Roles.** Owner, Admin, **Custom** and Member, with the Custom permissions `manage-users`, `manage-groups` and `create-collections`. The design named three roles; the chain's rules are the server's (`klavidor-domain`'s `spaces.rs`). Owners and admins read and write a collection's items only through a grant, as anyone does.
 - **Member confirmation.** crypto.md "Member confirmation" pins a 134-byte statement, signed by the confirmer under the sig1 context `"confirm"`, kept by the server beside the member and checked again by every client (`confirm.dart`). The chain's `confirm` entry carries that statement and signature, and the member's own bundle and its self-signature.
 - **Collections and groups.** The server has both, so the chain has `collection` and `group` entries beyond the design's list, and grants name a member or a group.
 - **The collection id** is a field of the wire item beside `owner` (`collectionId`), as the design said; it is no part of the `kem1` envelope.
@@ -827,7 +827,7 @@ The server's code (`kemlock-server`, `build/vertical-slice`, 2026-11-22) differs
 
 What the server lacks and the app builds behind fakes, each marked `// server: to confirm`: the chain's vectors, the name of the sync field that marks a held item (`held`), a collection key as the parent of `item-wrap`, the text of a fingerprint's QR code, and the space manifest route. The context `"space-chain"`, the seal `aad` layouts and the names are settled.
 
-One point is still the owner's, with a seam marked `// owner: to decide`: what happens past the chain's size limit (refused beyond the spec's limits). Where trust anchors live is decided: they sync through the personal vault (design 2, point 1). Member changes made outside Kemlock clients are decided too: they are queued for an Admin's app to sign (design 2, point 3), and the server has named its routes (`GET /pending`, `POST` and `DELETE /pending/{n}`), which the client and the fake server follow.
+One point is still the owner's, with a seam marked `// owner: to decide`: what happens past the chain's size limit (refused beyond the spec's limits). Where trust anchors live is decided: they sync through the personal vault (design 2, point 1). Member changes made outside Klavidor clients are decided too: they are queued for an Admin's app to sign (design 2, point 3), and the server has named its routes (`GET /pending`, `POST` and `DELETE /pending/{n}`), which the client and the fake server follow.
 
 Left open by moving a WebDAV space (tasks 8.1 to 8.5), none of which needed a server route the server lacks:
 
@@ -841,7 +841,7 @@ Left open by moving a WebDAV space (tasks 8.1 to 8.5), none of which needed a se
 - `docs/plans/add-account-crypto.md`: the `kx1` and `sig1` keys and bundle, the fingerprint and
   `FingerprintView`, item keys and their AAD, the sealed box, legacy ids, and the manifest rule.
   Required first.
-- `docs/plans/add-kemlock-server-sync.md`: the client, DPoP tokens, the sync cursor, `items:batch` with
+- `docs/plans/add-klavidor-server-sync.md`: the client, DPoP tokens, the sync cursor, `items:batch` with
   `If-Match`, the per-item field merge, the server list, failover, and promotion records. Required
   first.
 - `docs/plans/add-duplicate-cleaner.md`: server matching (this plan only shows its notice), and
@@ -852,5 +852,5 @@ Left open by moving a WebDAV space (tasks 8.1 to 8.5), none of which needed a se
   once that plan lands; nothing here waits on it.
 - `docs/plans/add-credential-exchange.md`: imports into a space go through this plan's keys; no task
   here waits on it.
-- `kemlock-server` (`../kemlock-server`): `crypto.md`, its OpenAPI spec for the `/kem/v1/spaces/…`
+- `klavidor-server` (`../klavidor-server`): `crypto.md`, its OpenAPI spec for the `/kem/v1/spaces/…`
   routes, and the shared vectors this plan's tests read.

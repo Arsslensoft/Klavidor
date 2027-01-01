@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_sends_api.dart';
 
 final _logging = RegExp(r'(^|[^A-Za-z0-9_])(print|debugPrint|log|developer\.log|stdout\.write\w*|stderr\.write\w*)\s*\(');
 
@@ -30,7 +30,7 @@ void main() {
     final files = [
       for (final entity in Directory('lib/features/sends').listSync(recursive: true))
         if (entity is File && entity.path.endsWith('.dart')) entity,
-      File('lib/features/sync/kemlock/km_sends_api.dart'),
+      File('lib/features/sync/klavidor/km_sends_api.dart'),
     ];
     expect(files, isNotEmpty);
     for (final file in files) {

@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/json.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/json.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 
 final _now = DateTime.utc(2026, 10, 16, 12);
 

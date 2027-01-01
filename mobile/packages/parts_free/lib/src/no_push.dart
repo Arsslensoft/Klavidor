@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:unified_push/unified_push_tokens.dart';
 
 /// The free build's push (plan add-unifiedpush): UnifiedPush on Android, through the distributor the person installs

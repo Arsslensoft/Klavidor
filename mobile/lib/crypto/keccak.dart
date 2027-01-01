@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keccak.dart';
+export 'package:klavidor_core/crypto/keccak.dart';

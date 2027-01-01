@@ -49,7 +49,7 @@ sealed class SecurityKeyError(val code: String, message: String? = null) : Excep
 internal fun MethodChannel.Result.fail(error: SecurityKeyError) = error(error.code, error.message, null)
 
 /**
- * The app's side of `com.kemlock.app/security_keys` and of its event channel
+ * The app's side of `com.klavidor.app/security_keys` and of its event channel
  * (lib/platform/security_keys.dart): it finds security keys held to the phone ([NfcLinks]) or
  * plugged in ([UsbLinks]) and carries bytes to them. It knows nothing of what the bytes mean:
  * APDU chaining, CTAPHID and CCID framing and CBOR are Dart, in lib/security_key/.
@@ -60,8 +60,8 @@ internal fun MethodChannel.Result.fail(error: SecurityKeyError) = error(error.co
  */
 class SecurityKeyChannel(private val activity: FragmentActivity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/security_keys")
-    private val events = EventChannel(messenger, "com.kemlock.app/security_keys/events")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/security_keys")
+    private val events = EventChannel(messenger, "com.klavidor.app/security_keys/events")
     private val main = Handler(Looper.getMainLooper())
     private var sink: EventChannel.EventSink? = null
     private val nfc = NfcLinks(activity, main, ::tell)

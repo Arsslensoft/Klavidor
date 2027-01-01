@@ -2,20 +2,20 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/pkcs8.dart';
-import 'package:kemlock/crypto/keys/sshsig.dart';
-import 'package:kemlock/features/export/export_key.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/keys/generate_key_sheet.dart';
-import 'package:kemlock/features/keys/import_key_sheet.dart';
-import 'package:kemlock/features/keys/sign_sheet.dart';
-import 'package:kemlock/features/keys/verify_sheet.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/pkcs8.dart';
+import 'package:klavidor/crypto/keys/sshsig.dart';
+import 'package:klavidor/features/export/export_key.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/keys/generate_key_sheet.dart';
+import 'package:klavidor/features/keys/import_key_sheet.dart';
+import 'package:klavidor/features/keys/sign_sheet.dart';
+import 'package:klavidor/features/keys/verify_sheet.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
@@ -36,7 +36,7 @@ final _scan = Uint8List.fromList([for (var i = 0; i < 70000; i++) (i * 7 + 3) & 
 /// found again.
 void main() {
   testWidgets('a vault of codes, keys and a note with a file comes back from an archive after a wipe', (tester) async {
-    final scratch = Directory.systemTemp.createTempSync('kemlock-flow-');
+    final scratch = Directory.systemTemp.createTempSync('klavidor-flow-');
     addTearDown(() => scratch.deleteSync(recursive: true));
     final files = FakeFiles();
     final generations = <FakeKeyGeneration>[];

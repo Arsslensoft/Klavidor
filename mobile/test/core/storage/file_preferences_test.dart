@@ -3,7 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/preferences_backend.dart';
+import 'package:klavidor/core/storage/preferences_backend.dart';
 
 const _config = 'backmycodes_vault_config';
 const _hidden = 'backmycodes_vault_data::0123456789ab';

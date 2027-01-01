@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/p256.dart';
+export 'package:klavidor_core/crypto/p256.dart';

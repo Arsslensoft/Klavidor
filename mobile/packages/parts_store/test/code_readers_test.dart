@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/code_readers.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/src/code_readers.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:picture_text/picture_text.dart';
 

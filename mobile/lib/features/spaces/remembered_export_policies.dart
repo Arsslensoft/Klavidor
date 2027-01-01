@@ -29,7 +29,7 @@ final spaceAnchorStoreProvider = Provider<SyncedSpaceAnchorStore>(
     ref.watch(vaultStoreProvider),
     syncs: () {
       final settings = ref.read(syncProvider).settings;
-      return settings != null && (settings.personal != null || settings.kemlock != null);
+      return settings != null && (settings.personal != null || settings.klavidor != null);
     },
   ),
 );

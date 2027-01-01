@@ -11,17 +11,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/confirm.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/sig1.dart';
-import 'package:kemlock/crypto/bytes.dart' show constantTimeEquals;
-import 'package:kemlock/features/spaces/chain_body.dart' show optionalPolicyFlags;
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_keys.dart';
-import 'package:kemlock/features/spaces/space_seals.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/confirm.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/sig1.dart';
+import 'package:klavidor/crypto/bytes.dart' show constantTimeEquals;
+import 'package:klavidor/features/spaces/chain_body.dart' show optionalPolicyFlags;
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_keys.dart';
+import 'package:klavidor/features/spaces/space_seals.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
 
 /// A UUID made of [n], for readable tests.
 String uuid(int n) => '00000000-0000-4000-8000-${n.toRadixString(16).padLeft(12, '0')}';

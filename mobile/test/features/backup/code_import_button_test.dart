@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/build_kind.dart';
-import 'package:kemlock/features/backup/code_import_button.dart';
-import 'package:kemlock/features/backup/code_readers.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/core/build_kind.dart';
+import 'package:klavidor/features/backup/code_import_button.dart';
+import 'package:klavidor/features/backup/code_readers.dart';
+import 'package:klavidor/platform/files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_code_readers.dart';

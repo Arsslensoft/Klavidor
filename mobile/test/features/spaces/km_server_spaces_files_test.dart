@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart';
-import 'package:kemlock/features/sync/kemlock_server_spaces.dart';
+import 'package:klavidor/features/sync/klavidor/km_host.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart';
+import 'package:klavidor/features/sync/klavidor_server_spaces.dart';
 
 import '../../fakes/fake_attachments.dart';
-import '../sync/kemlock/km_phone_kit.dart';
+import '../sync/klavidor/km_phone_kit.dart';
 
 // A server space carries the files of its notes and File items only when the host the spaces run through keeps files
-const _target = KemlockTarget(
+const _target = KlavidorTarget(
   accountId: '00000000-0000-4000-8000-000000000001',
   email: 'me@example.com',
-  servers: [KemlockServer(url: 'https://kem.example.com')],
+  servers: [KlavidorServer(url: 'https://kem.example.com')],
   deviceId: 'device-1',
 );
 

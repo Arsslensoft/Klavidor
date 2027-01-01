@@ -2,15 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/der.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/rsa.dart' show hashOids;
-import 'package:kemlock/crypto/keys/openpgp/signatures.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/apdu.dart';
-import 'package:kemlock/security_key/connection.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/crypto/keys/der.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/rsa.dart' show hashOids;
+import 'package:klavidor/crypto/keys/openpgp/signatures.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/apdu.dart';
+import 'package:klavidor/security_key/connection.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
 
 import '../security_key/hex.dart';
 import 'fake_openpgp_card.dart';

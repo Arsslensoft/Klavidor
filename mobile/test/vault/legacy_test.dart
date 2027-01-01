@@ -10,14 +10,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
-import 'package:kemlock/vault/vault_export.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
+import 'package:klavidor/vault/vault_export.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 void main() {
   final fixture = jsonDecode(File('test/fixtures/legacy-v0.1.0.json').readAsStringSync()) as Map<String, Object?>;

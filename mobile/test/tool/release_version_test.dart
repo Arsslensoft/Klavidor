@@ -9,7 +9,7 @@ void main() {
   late Directory repo;
 
   void write(String pubspec, String released) {
-    File('${repo.path}/mobile/pubspec.yaml').writeAsStringSync('name: kemlock\nversion: $pubspec\n');
+    File('${repo.path}/mobile/pubspec.yaml').writeAsStringSync('name: klavidor\nversion: $pubspec\n');
     File('${repo.path}/.release-please-manifest.json').writeAsStringSync('{\n  ".": "$released"\n}\n');
   }
 

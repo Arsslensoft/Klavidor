@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/contacts/lookup/key_search.dart';
-import 'package:kemlock/features/contacts/lookup/vks.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/features/contacts/lookup/key_search.dart';
+import 'package:klavidor/features/contacts/lookup/vks.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/platform/network.dart';
 
 import '../contacts_kit.dart';
 import 'lookup_kit.dart';

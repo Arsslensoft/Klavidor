@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sends/send_link.dart';
+export 'package:klavidor_core/features/sends/send_link.dart';

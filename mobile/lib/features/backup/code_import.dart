@@ -5,7 +5,7 @@
 
 import 'backup_codes.dart';
 
-export 'package:kemlock_ports/kemlock_ports.dart' show OcrLine, OcrWord, linesToText;
+export 'package:klavidor_ports/klavidor_ports.dart' show OcrLine, OcrWord, linesToText;
 
 /// What a file is read as.
 enum ImportKind { text, pdf, image }

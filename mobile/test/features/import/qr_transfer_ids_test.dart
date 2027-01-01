@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/qr_transfer_ids.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
-import 'package:kemlock_core/models/item_link.dart';
+import 'package:klavidor/features/import/qr_transfer_ids.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
+import 'package:klavidor_core/models/item_link.dart';
 
 const _held = OtpAccount(id: 'a1', issuer: 'GitHub', label: 'me', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0);
 

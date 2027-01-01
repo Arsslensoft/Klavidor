@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/kemlock_parts.dart' as parts;
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/klavidor_parts.dart' as parts;
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 void main() {
   test('the free build offers no system transfer and throws NotInThisBuild when asked for one', () async {

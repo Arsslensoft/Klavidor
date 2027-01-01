@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/contacts/contact_review_sheet.dart';
-import 'package:kemlock/features/contacts/contact_standing.dart';
-import 'package:kemlock/features/contacts/contact_widgets.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/contacts/contact_review_sheet.dart';
+import 'package:klavidor/features/contacts/contact_standing.dart';
+import 'package:klavidor/features/contacts/contact_widgets.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/vault_key.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

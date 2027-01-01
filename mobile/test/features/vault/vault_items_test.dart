@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/features/contacts/add_contact_sheet.dart';
-import 'package:kemlock/features/contacts/contact_sheet.dart';
-import 'package:kemlock/features/keys/key_standing.dart';
-import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/features/contacts/add_contact_sheet.dart';
+import 'package:klavidor/features/contacts/contact_sheet.dart';
+import 'package:klavidor/features/keys/key_standing.dart';
+import 'package:klavidor/features/vault/add_to_vault_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

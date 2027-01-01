@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 /// A word found in a picture, with the edges of its box in pixels, the origin at the top left.
 typedef PictureWord = ({String text, double left, double top, double right, double bottom});
 
-const pictureTextChannel = MethodChannel('com.kemlock.app/picture_text');
+const pictureTextChannel = MethodChannel('com.klavidor.app/picture_text');
 
 /// The lines of text in the picture file at [path], each its words left to right.
 Future<List<List<PictureWord>>> readPictureText(String path) async {

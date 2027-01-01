@@ -35,14 +35,14 @@ import '../spaces/kept_space_names.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/space_scope.dart'
     show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
-import 'account/kemlock_marks.dart';
-import 'kemlock/km_cache.dart' show KmCache, KmCacheStore;
-import 'kemlock/km_failover.dart' show KmAway;
-import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
-import 'kemlock/km_host.dart' show KmHost;
-import 'kemlock/km_models.dart';
-import 'kemlock_host_factory.dart';
-import 'kemlock_resume.dart' show needsSignIn;
+import 'account/klavidor_marks.dart';
+import 'klavidor/km_cache.dart' show KmCache, KmCacheStore;
+import 'klavidor/km_failover.dart' show KmAway;
+import 'klavidor/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
+import 'klavidor/km_host.dart' show KmHost;
+import 'klavidor/km_models.dart';
+import 'klavidor_host_factory.dart';
+import 'klavidor_resume.dart' show needsSignIn;
 import 'removal_guard.dart';
 import 'sync.dart';
 import 'vaultwarden/vw_api.dart' show VwClientInfo;
@@ -77,7 +77,7 @@ class ScopeStatus {
   /// How many attached files the server refused at the last run that went through; they stay on this phone.
   final int unsent;
 
-  /// With [SyncProblem.kemlockOlder] of a server space: its list of items is signed by someone who can no longer edit,
+  /// With [SyncProblem.klavidorOlder] of a server space: its list of items is signed by someone who can no longer edit,
   /// and only a member who can, syncing a change, gets it going again. Taking the server's copy wouldn't.
   final bool formerSigner;
 
@@ -208,24 +208,24 @@ final vwClientInfoProvider = Provider<VwClientInfo>((ref) => VwClientInfo(device
 /// Makes the client Klavidor Server sync talks through: the gated, certificate-pinning factory, so nothing is sent
 /// while offline mode is on and a server whose certificate the system doesn't trust is trusted only for the one the
 /// person compared. `KmApi` makes no client of its own.
-final kemlockClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) => ref.watch(pinnedClientFactoryProvider));
+final klavidorClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) => ref.watch(pinnedClientFactoryProvider));
 
 /// Signs this phone out of Klavidor Server when sync is turned off: opens the session and asks the server to
 /// end this device's session. A server that can't be reached throws, and "Turn off" then only forgets the session
 /// here. Tests override it.
-final kemlockSignOutProvider = Provider<Future<void> Function(KemlockTarget target)>(
+final klavidorSignOutProvider = Provider<Future<void> Function(KlavidorTarget target)>(
   (ref) => (target) async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
     // The host that syncs, when there is one: a second would renew the same token beside it, which a server takes for
     // a stolen session
-    final held = ref.read(kemlockHostProvider);
+    final held = ref.read(klavidorHostProvider);
     final host =
         held ??
         makeKmHost(
           vault: ref.read(vaultStoreProvider),
           session: session,
-          clientFor: ref.read(kemlockClientFactoryProvider),
+          clientFor: ref.read(klavidorClientFactoryProvider),
           deviceKeys: ref.read(deviceKeysProvider),
         );
     try {
@@ -343,7 +343,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       ?settings.personal?.dav.url,
       for (final space in settings.spaces) space.target.dav.url,
       ?settings.vaultwarden?.server,
-      for (final server in settings.kemlock?.servers ?? const <KemlockServer>[]) server.url,
+      for (final server in settings.klavidor?.servers ?? const <KlavidorServer>[]) server.url,
     ];
     ref.read(certificatePinsProvider).keep(vaults.active, servers.map(Uri.tryParse).nonNulls, vaults: vaults.allVaultIds());
   }
@@ -420,13 +420,13 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   /// Stores new settings, then asks for a sync with them.
   Future<void> saveSettings(SyncSettings next, VaultSession session) async {
-    final account = snapshot.settings?.kemlock?.accountId;
+    final account = snapshot.settings?.klavidor?.accountId;
     await _vault.saveEncryptedValue(_keySettings, next.toJson(), session);
     if (!ref.mounted) return;
     _keepCertificates(next);
     _update(state._with(settings: next));
     // Signed out, or in as another account: the names kept are of the spaces of the one before
-    if (account != null && account != next.kemlock?.accountId && !session.wiped) {
+    if (account != null && account != next.klavidor?.accountId && !session.wiped) {
       _vault.removeEncryptedValue(keySpaceNames);
       _update(state._with(spaceNames: const KeptSpaceNames()));
     }
@@ -438,7 +438,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   Future<void> keepListedSpaces(Iterable<String> spaces, VaultSession session) async {
     final next = {...spaces};
     // The name of a space the account left doesn't stay behind, whether or not a picker is opened again
-    await keepSpaceNames(session, account: snapshot.settings?.kemlock?.accountId, listed: next);
+    await keepSpaceNames(session, account: snapshot.settings?.klavidor?.accountId, listed: next);
     if (setEquals(snapshot.listedSpaces, next)) return;
     await _vault.saveEncryptedValue(_keyListed, [...next], session);
     if (ref.mounted) _update(state._with(listedSpaces: next));
@@ -457,7 +457,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     if (!ref.mounted || session.wiped) return;
     // Nothing is known of what is stored until the settings loaded, which a write would replace
     final settings = state.settings;
-    if (settings == null || settings.kemlock?.accountId != account) return;
+    if (settings == null || settings.klavidor?.accountId != account) return;
     final next = state.spaceNames.after(listed: listed, spaces: spaces, collections: collections);
     if (next == state.spaceNames) return;
     _update(state._with(spaceNames: next));
@@ -769,9 +769,9 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 /// Where the phone is while the vault's home server is away, or null while it is on the home: the replica in
 /// use and since when. Klavidor Server sync reports it after each run, and the sync sheet shows it. It starts
 /// again from null whenever the vault locks or opens.
-final kemlockAwayProvider = NotifierProvider<KemlockAway, KmAway?>(KemlockAway.new);
+final klavidorAwayProvider = NotifierProvider<KlavidorAway, KmAway?>(KlavidorAway.new);
 
-class KemlockAway extends Notifier<KmAway?> {
+class KlavidorAway extends Notifier<KmAway?> {
   @override
   KmAway? build() {
     ref.watch(vaultControllerProvider.select((state) => state.session));
@@ -785,9 +785,9 @@ class KemlockAway extends Notifier<KmAway?> {
 
 /// The open vault's Klavidor Server host, the one the scheduler runs, so approvals and the devices list use the
 /// server (and replica) a sync is using. Null while the vault is locked or offline mode has stopped sync.
-final kemlockHostProvider = NotifierProvider<KemlockHostHolder, KmHost?>(KemlockHostHolder.new);
+final klavidorHostProvider = NotifierProvider<KlavidorHostHolder, KmHost?>(KlavidorHostHolder.new);
 
-class KemlockHostHolder extends Notifier<KmHost?> {
+class KlavidorHostHolder extends Notifier<KmHost?> {
   @override
   KmHost? build() {
     // Another vault, or offline mode, is another host: the one set for them follows this being reset

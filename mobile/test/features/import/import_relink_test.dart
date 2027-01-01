@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/import_merge.dart';
-import 'package:kemlock/features/import/qr_transfer_ids.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
-import 'package:kemlock_core/models/item_link.dart';
+import 'package:klavidor/features/import/import_merge.dart';
+import 'package:klavidor/features/import/qr_transfer_ids.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
+import 'package:klavidor_core/models/item_link.dart';
 
 const _first = '11111111-1111-4111-8111-111111111111';
 const _second = '22222222-2222-4222-8222-222222222222';

@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/server_space_sheet.dart';
-import 'package:kemlock/features/spaces/space_actions.dart';
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_notices.dart';
-import 'package:kemlock/features/spaces/space_overview.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/features/spaces/server_space_sheet.dart';
+import 'package:klavidor/features/spaces/space_actions.dart';
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_notices.dart';
+import 'package:klavidor/features/spaces/space_overview.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

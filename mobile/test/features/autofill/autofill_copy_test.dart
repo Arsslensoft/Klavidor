@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/public_suffixes.dart';
-import 'package:kemlock/features/accounts/otp.dart';
-import 'package:kemlock/features/autofill/autofill_copy.dart';
-import 'package:kemlock/features/backup/two_factor_directory.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/core/public_suffixes.dart';
+import 'package:klavidor/features/accounts/otp.dart';
+import 'package:klavidor/features/autofill/autofill_copy.dart';
+import 'package:klavidor/features/backup/two_factor_directory.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 typedef Json = Map<String, Object?>;
 

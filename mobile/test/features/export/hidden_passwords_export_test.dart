@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_policies_provider.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_policies_provider.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_export.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

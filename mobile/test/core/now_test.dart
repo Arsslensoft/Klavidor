@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/now.dart';
-import 'package:kemlock/core/providers.dart';
+import 'package:klavidor/core/now.dart';
+import 'package:klavidor/core/providers.dart';
 
 void main() {
   testWidgets('ticks on the second boundary and stops when nobody watches', (tester) async {

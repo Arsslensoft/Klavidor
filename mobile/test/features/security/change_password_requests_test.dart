@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/features/security/change_password_requests.dart';
-import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceReportPath;
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/platform/network.dart' show offlineProvider;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/features/security/change_password_requests.dart';
+import 'package:klavidor/features/spaces/space_reports_source.dart' show spaceReportPath;
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/platform/network.dart' show offlineProvider;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;

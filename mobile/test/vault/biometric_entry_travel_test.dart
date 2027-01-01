@@ -6,18 +6,18 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/ml_kem.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_export.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/ml_kem.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_export.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import '../features/sync/fake_webdav.dart';
@@ -90,7 +90,7 @@ void main() {
 
   test('a sync file holds no biometric entry', () async {
     final server = FakeWebDav();
-    const dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
+    const dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
     final key = randomBytes(32);
 
     await syncScope(
@@ -101,7 +101,7 @@ void main() {
       now: 1000,
     );
 
-    final text = server.files['/files/me/Kemlock/$syncFile']!.text;
+    final text = server.files['/files/me/Klavidor/$syncFile']!.text;
     final file = jsonDecode(text) as Map<String, Object?>;
     final plain = utf8.decode(await aesGcmDecrypt(key, unb64(file['nonce']! as String), unb64(file['ct']! as String)));
     expect(plain, contains('JBSWY3DPEHPK3PXP'));

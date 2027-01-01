@@ -2,18 +2,18 @@
 // are told: saved inside the Trash, the change would be seen by nobody and purged with the item.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
-import 'package:kemlock_core/models/trash.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
+import 'package:klavidor_core/models/trash.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';

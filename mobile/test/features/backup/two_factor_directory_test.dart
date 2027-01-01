@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/two_factor_directory.dart';
+import 'package:klavidor/features/backup/two_factor_directory.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

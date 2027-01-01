@@ -6,8 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/breaches/pwned_passwords.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/features/breaches/pwned_passwords.dart';
+import 'package:klavidor/platform/network.dart';
 
 import 'leak_kit.dart';
 

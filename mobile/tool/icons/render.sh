@@ -2,13 +2,13 @@
 # Renders the app icons from the logo masters in assets/brand/ (the keyhole K;
 # tool/icons/build_svgs.mjs writes them):
 #
-#   kemlock-icon-square.svg      iOS AppIcon-1024, which rounds the corners itself
-#   kemlock-icon.svg             Android's ic_launcher, for launchers without
+#   klavidor-icon-square.svg      iOS AppIcon-1024, which rounds the corners itself
+#   klavidor-icon.svg             Android's ic_launcher, for launchers without
 #                                adaptive icons
-#   kemlock-icon-round.svg       Android's ic_launcher_round
-#   kemlock-icon-foreground.svg  Android's adaptive icon, over
-#   kemlock-icon-background.svg  its blue background, and
-#   kemlock-icon-monochrome.svg  the layer Android 13 tints for themed icons
+#   klavidor-icon-round.svg       Android's ic_launcher_round
+#   klavidor-icon-foreground.svg  Android's adaptive icon, over
+#   klavidor-icon-background.svg  its blue background, and
+#   klavidor-icon-monochrome.svg  the layer Android 13 tints for themed icons
 #
 # Runs rsvg-convert in a Fedora container, so nothing has to be installed.
 set -euo pipefail
@@ -26,15 +26,15 @@ docker run --rm -v "$mobile/assets/brand:/brand:ro" -v "$mobile:/mobile" fedora:
   r() { rsvg-convert -w "$2" -h "$2" "/brand/$1" -o "$3"; }
   # The App Store refuses a marketing icon with an alpha channel.
   ios=/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
-  r kemlock-icon-square.svg 1024 "$ios"
+  r klavidor-icon-square.svg 1024 "$ios"
   magick "$ios" -background "#1F6FEB" -alpha remove -alpha off PNG24:"$ios"
   for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
     name=${d%%:*}; rest=${d#*:}; size=${rest%%:*}; layer=${rest#*:}
     res=/mobile/android/app/src/main/res/mipmap-$name
-    r kemlock-icon.svg "$size" "$res/ic_launcher.png"
-    r kemlock-icon-round.svg "$size" "$res/ic_launcher_round.png"
-    r kemlock-icon-foreground.svg "$layer" "$res/ic_launcher_foreground.png"
-    r kemlock-icon-background.svg "$layer" "$res/ic_launcher_background.png"
-    r kemlock-icon-monochrome.svg "$layer" "$res/ic_launcher_monochrome.png"
+    r klavidor-icon.svg "$size" "$res/ic_launcher.png"
+    r klavidor-icon-round.svg "$size" "$res/ic_launcher_round.png"
+    r klavidor-icon-foreground.svg "$layer" "$res/ic_launcher_foreground.png"
+    r klavidor-icon-background.svg "$layer" "$res/ic_launcher_background.png"
+    r klavidor-icon-monochrome.svg "$layer" "$res/ic_launcher_monochrome.png"
   done
 '

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/vault/sealed_value.dart';
+export 'package:klavidor_core/vault/sealed_value.dart';

@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/i18n/icu.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/i18n/icu.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Every message id the app's code names: `context.t('x.y')`,

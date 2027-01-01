@@ -19,7 +19,7 @@ import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
 import '../spaces/space_choices.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import '../sync/space_picker.dart';
 import 'backup_codes.dart';
 import 'backup_details_sheet.dart';

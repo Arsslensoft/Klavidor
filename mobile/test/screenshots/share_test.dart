@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/share/share_sheet.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/features/share/share_sheet.dart';
+import 'package:klavidor/platform/shared_items.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/share/share_kit.dart';
@@ -17,7 +17,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = brightness;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final share = ShareApp(tester);
-    await share.start(keys: ['kemlock-ed']);
+    await share.start(keys: ['klavidor-ed']);
     usePhoneScreen(tester);
     await tester.pumpAndSettle();
     return share;

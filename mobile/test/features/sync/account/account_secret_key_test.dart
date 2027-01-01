@@ -5,17 +5,17 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/features/sync/account/account_secret_key.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
-import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
-import 'package:kemlock/features/sync/kemlock_host_factory.dart';
-import 'package:kemlock/platform/secret_selection.dart';
-import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/lock/password_strength.dart' show useStrengthData;
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/features/sync/account/account_secret_key.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor/km_account_changes.dart';
+import 'package:klavidor/features/sync/klavidor/km_secret_key_entry.dart' show KmEmergencySheetText;
+import 'package:klavidor/features/sync/klavidor_host_factory.dart';
+import 'package:klavidor/platform/secret_selection.dart';
+import 'package:klavidor_core/crypto/account/secret_key_copy.dart';
 import 'package:material_ui/material_ui.dart' show Text, TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -25,7 +25,7 @@ import '../../../fakes/fake_owner_check.dart';
 import '../../../fakes/fake_printer.dart';
 import '../../../helpers/test_app.dart';
 import '../../recovery/pdf_text.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -50,12 +50,12 @@ void main() {
       await openAccountWidget(
         tester,
         AccountRoutes(),
-        () => KemlockSecretKeySheet(
+        () => KlavidorSecretKeySheet(
           profile: KmProfile(userId: accountUserId, email: accountEmail, secretKeyVersion: version),
         ),
       );
 
-      expect(find.text(t('kemlock.acct.secretKey.stronger')), offered ? findsOneWidget : findsNothing);
+      expect(find.text(t('klavidor.acct.secretKey.stronger')), offered ? findsOneWidget : findsNothing);
     });
   }
 
@@ -63,12 +63,12 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(
+      () => const KlavidorSecretKeySheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail),
       ),
     );
 
-    expect(find.text(t('kemlock.acct.secretKey.none')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.none')), findsOneWidget);
     expect(find.byKey(const ValueKey('secret-key-field')), findsNothing);
   });
 
@@ -84,7 +84,7 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockSecretKeySheet(
+      () => const KlavidorSecretKeySheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false),
       ),
     );
@@ -99,10 +99,10 @@ void main() {
 
     expect(routes.count('PUT /account/secret-key'), 1);
     expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key);
-    expect(find.text(t('kemlock.acct.secretKey.added')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.added')), findsOneWidget);
   });
 
-  const noPassword = KemlockSecretKeySheet(
+  const noPassword = KlavidorSecretKeySheet(
     profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false),
   );
 
@@ -149,7 +149,7 @@ void main() {
     await addKey(tester);
 
     expect(await keptAside(kit), isEmpty);
-    expect(find.text(t('kemlock.acct.secretKey.added')), findsNothing);
+    expect(find.text(t('klavidor.acct.secretKey.added')), findsNothing);
   });
 
   testWidgets('a “the account moved on” answer is settled by reading the keys: the copy there is the key sent', (tester) async {
@@ -164,7 +164,7 @@ void main() {
 
     final key = await addKey(tester);
 
-    expect(find.text(t('kemlock.acct.secretKey.added')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.added')), findsOneWidget);
     expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), key);
   });
 
@@ -175,20 +175,20 @@ void main() {
     await _tap(tester, 'secret-key-add');
     await _tap(tester, 'secret-key-add-continue');
 
-    expect(find.text(t('kemlock.problem.accountBusy')), findsOneWidget);
+    expect(find.text(t('klavidor.problem.accountBusy')), findsOneWidget);
     expect(find.byKey(const ValueKey('emergency-sheet-key')), findsNothing, reason: 'no sheet of a key that is not sent');
     expect(routes.count('PUT /account/secret-key'), 0);
   });
 
   testWidgets('a phone without the key takes it typed, checks it and keeps it sealed in the vault', (tester) async {
     final key = KmSecretKey.generate();
-    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
-    expect(find.text(t('kemlock.acct.secretKey.missing')), findsOneWidget);
+    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KlavidorSecretKeySheet(profile: _profile));
+    expect(find.text(t('klavidor.acct.secretKey.missing')), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), 'KL1-nonsense');
     await tester.pump();
     await _tap(tester, 'secret-key-store');
-    expect(find.text(t('kemlock.acct.secretKey.problem.format')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.problem.format')), findsOneWidget);
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), key.format());
@@ -196,13 +196,13 @@ void main() {
     await _tap(tester, 'secret-key-store');
 
     expect((await _store(kit).loadSecretKey(_server, accountUserId))!.format(), key.format());
-    expect(find.text(t('kemlock.acct.secretKey.stored')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.stored')), findsOneWidget);
     expect(find.byKey(const ValueKey('secret-key-text')), findsOneWidget);
   });
 
   testWidgets('a scanned sheet of another account or server is refused and nothing is kept (L1)', (tester) async {
     final key = KmSecretKey.generate();
-    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KlavidorSecretKeySheet(profile: _profile));
     String sheet({String server = 'https://kem.example.com', String email = accountEmail}) => KmEmergencySheetText(
       serverUrl: server,
       email: email,
@@ -213,13 +213,13 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet(email: 'someone.else@example.com'));
     await tester.pump();
     await _tap(tester, 'secret-key-store');
-    expect(find.text(t('kemlock.acct.secretKey.problem.mismatch')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.problem.mismatch')), findsOneWidget);
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet(server: 'https://other.example.com'));
     await tester.pump();
     await _tap(tester, 'secret-key-store');
-    expect(find.text(t('kemlock.acct.secretKey.problem.mismatch')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.problem.mismatch')), findsOneWidget);
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet());
@@ -229,13 +229,13 @@ void main() {
   });
 
   testWidgets('a key of the other version than the account has is refused', (tester) async {
-    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KlavidorSecretKeySheet(profile: _profile));
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), KmSecretKeyV2.generate().format());
     await tester.pump();
     await _tap(tester, 'secret-key-store');
 
-    expect(find.text(t('kemlock.acct.secretKey.problem.version')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.problem.version')), findsOneWidget);
     expect(await _store(kit).loadSecretKeyV2(_server, accountUserId), isNull);
   });
 
@@ -245,7 +245,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       overrides: [ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
@@ -254,14 +254,14 @@ void main() {
     expect(find.byType(QrImageView), findsNothing);
     await _tap(tester, 'secret-key-toggle');
 
-    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.show.confirm')]);
+    expect(ownerCheck.reasons, [t('klavidor.acct.secretKey.show.confirm')]);
     expect(find.text(key.format()), findsOneWidget);
-    // QrImageView keeps its data private: the payload itself is KmSecretKeySheet.toQrUri's, which kemlock-core tests
+    // QrImageView keeps its data private: the payload itself is KmSecretKeySheet.toQrUri's, which klavidor-core tests
     expect(find.byKey(const ValueKey('secret-key-qr')), findsOneWidget);
 
     // Hiding again needs no owner check
     await _tap(tester, 'secret-key-toggle');
-    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.show.confirm')]);
+    expect(ownerCheck.reasons, [t('klavidor.acct.secretKey.show.confirm')]);
     expect(find.text(key.format()), findsNothing);
   });
 
@@ -272,7 +272,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       overrides: [ownerCheck.asOverride],
       clipboard: clipboard,
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
@@ -280,7 +280,7 @@ void main() {
 
     await _tap(tester, 'secret-key-copy');
 
-    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.copy.confirm')]);
+    expect(ownerCheck.reasons, [t('klavidor.acct.secretKey.copy.confirm')]);
     expect(clipboard.copies.single.text, key.format());
   });
 
@@ -291,7 +291,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       overrides: [files.asOverride, ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
@@ -307,13 +307,13 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.save.confirm')]);
+    expect(ownerCheck.reasons, [t('klavidor.acct.secretKey.save.confirm')]);
     final saved = files.saved.single;
     expect(saved.name, 'klavidor-emergency-sheet.pdf');
     final text = PdfText(saved.bytes).pages.single.text;
     expect(text.replaceAll('\n', ''), contains(key.format()));
     expect(text, contains(accountEmail));
-    expect(find.text(t('kemlock.acct.secretKey.saved')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.saved')), findsOneWidget);
   });
 
   testWidgets('printing lays the sheet out with the key, the account and the server, holding auto-lock', (tester) async {
@@ -323,7 +323,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       overrides: [autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride, ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
@@ -339,11 +339,11 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.print.confirm')]);
+    expect(ownerCheck.reasons, [t('klavidor.acct.secretKey.print.confirm')]);
     final job = printer.jobs.single;
     expect(job.held, isTrue);
     final text = PdfText(job.pdf).pages.single.text;
-    expect(text, contains(t('kemlock.acct.secretKey.sheet.title')));
+    expect(text, contains(t('klavidor.acct.secretKey.sheet.title')));
     expect(text.replaceAll('\n', ''), contains(key.format()));
     expect(text, contains(accountEmail));
   });
@@ -357,7 +357,7 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       overrides: [ownerCheck.asOverride, files.asOverride, autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride],
       clipboard: clipboard,
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
@@ -372,17 +372,17 @@ void main() {
 
     await _tap(tester, 'secret-key-save');
     expect(files.saved, isEmpty);
-    expect(find.text(t('kemlock.acct.secretKey.saved')), findsNothing);
+    expect(find.text(t('klavidor.acct.secretKey.saved')), findsNothing);
 
     await _tap(tester, 'secret-key-print');
     expect(printer.jobs, isEmpty);
     expect(files.saved, isEmpty);
 
     expect(ownerCheck.reasons, [
-      t('kemlock.acct.secretKey.show.confirm'),
-      t('kemlock.acct.secretKey.copy.confirm'),
-      t('kemlock.acct.secretKey.save.confirm'),
-      t('kemlock.acct.secretKey.print.confirm'),
+      t('klavidor.acct.secretKey.show.confirm'),
+      t('klavidor.acct.secretKey.copy.confirm'),
+      t('klavidor.acct.secretKey.save.confirm'),
+      t('klavidor.acct.secretKey.print.confirm'),
     ]);
   });
 
@@ -391,7 +391,7 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: _profile),
+      () => const KlavidorSecretKeySheet(profile: _profile),
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
@@ -400,12 +400,12 @@ void main() {
     await _tap(tester, 'secret-key-remove-confirm');
 
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
-    expect(find.text(t('kemlock.acct.secretKey.removed')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.secretKey.missing')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.removed')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.secretKey.missing')), findsOneWidget);
   });
 
   testWidgets('secret key entry routes selection through the secret clipboard', (tester) async {
-    await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+    await openAccountWidget(tester, AccountRoutes(), () => const KlavidorSecretKeySheet(profile: _profile));
 
     final field = find.byKey(const ValueKey('secret-key-field'));
     expect(find.ancestor(of: field, matching: find.byType(SecretSelection)), findsOneWidget);
@@ -424,7 +424,7 @@ void main() {
 
   Future<SyncSheetKit> typeKey(WidgetTester tester, {required KmSecretKeyV2 typed, required KmSecretKeyV2? served}) async {
     final routes = AccountRoutes();
-    final kit = await openAccountWidget(tester, routes, () => const KemlockSecretKeySheet(profile: newProfile));
+    final kit = await openAccountWidget(tester, routes, () => const KlavidorSecretKeySheet(profile: newProfile));
     // The server answers only from now on: with a copy at the start, the sheet would keep that one
     if (served != null) routes.on('GET /account/keys', await materialWith(served));
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), typed.format());
@@ -436,7 +436,7 @@ void main() {
   testWidgets('a typed key that is not the one the server keeps is refused', (tester) async {
     final kit = await typeKey(tester, typed: KmSecretKeyV2.generate(), served: KmSecretKeyV2.generate());
 
-    expect(find.text(t('kemlock.acct.problem.otherSecretKey')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.problem.otherSecretKey')), findsOneWidget);
     expect(await _store(kit).loadSecretKeyV2(_server, accountUserId), isNull);
   });
 
@@ -462,11 +462,11 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockSecretKeySheet(profile: newProfile),
+      () => const KlavidorSecretKeySheet(profile: newProfile),
       before: (kit) => _store(kit).keep(_server, userId: accountUserId, email: accountEmail, v2: held, keyVersion: 1),
     );
 
-    expect(find.text(t('kemlock.secretKeyNotice.copyDiffers')), findsOneWidget);
+    expect(find.text(t('klavidor.secretKeyNotice.copyDiffers')), findsOneWidget);
     expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), held.format());
   });
 
@@ -476,11 +476,11 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockSecretKeySheet(profile: newProfile),
+      () => const KlavidorSecretKeySheet(profile: newProfile),
       before: (kit) => _store(kit).saveSecretKeyV2(_server, accountUserId, KmSecretKeyV2.generate()),
     );
 
-    expect(find.text(t('kemlock.secretKeyNotice.replaced')), findsOneWidget);
+    expect(find.text(t('klavidor.secretKeyNotice.replaced')), findsOneWidget);
     expect((await _store(kit).loadSecretKeyV2(_server, accountUserId))!.format(), copy.format());
   });
 
@@ -509,7 +509,7 @@ void main() {
       final kit = await openAccountWidget(
         tester,
         routes,
-        () => const KemlockSecretKeySheet(profile: _profile),
+        () => const KlavidorSecretKeySheet(profile: _profile),
         before: (kit) async {
           await _store(kit).saveSecretKey(_server, accountUserId, older);
           await _store(kit).forgetServerProof(_server, accountEmail);

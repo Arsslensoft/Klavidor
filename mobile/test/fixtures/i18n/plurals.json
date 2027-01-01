@@ -1714,7 +1714,7 @@
       [{"count":1.5},"1.5 entries in the recycle bin were left out."],
       [{"count":-1},"-1 entry in the recycle bin was left out."]
     ],
-    "kemlock.acct.breach.some": [
+    "klavidor.acct.breach.some": [
       [{"count":0},"This email is in 0 known breaches. Change the password of each of these services."],
       [{"count":1},"This email is in 1 known breach. Change the password of each of these services."],
       [{"count":2},"This email is in 2 known breaches. Change the password of each of these services."],
@@ -1730,7 +1730,7 @@
       [{"count":1.5},"This email is in 1.5 known breaches. Change the password of each of these services."],
       [{"count":-1},"This email is in -1 known breach. Change the password of each of these services."]
     ],
-    "kemlock.acct.emergency.detail": [
+    "klavidor.acct.emergency.detail": [
       [{"days":0,"kind":0,"state":0},"0, 0 days of waiting. 0"],
       [{"days":1,"kind":1,"state":1},"1, 1 day of waiting. 1"],
       [{"days":2,"kind":2,"state":2},"2, 2 days of waiting. 2"],
@@ -1747,7 +1747,7 @@
       [{"days":-1,"kind":-1,"state":-1},"-1, -1 day of waiting. -1"],
       [{"days":2,"kind":"‹kind›","state":"‹state›"},"‹kind›, 2 days of waiting. ‹state›"]
     ],
-    "kemlock.acct.emergency.state.waiting": [
+    "klavidor.acct.emergency.state.waiting": [
       [{"days":0},"Access requested: 0 days left."],
       [{"days":1},"Access requested: 1 day left."],
       [{"days":2},"Access requested: 2 days left."],
@@ -1763,7 +1763,7 @@
       [{"days":1.5},"Access requested: 1.5 days left."],
       [{"days":-1},"Access requested: -1 day left."]
     ],
-    "kemlock.acct.emergency.waitDays": [
+    "klavidor.acct.emergency.waitDays": [
       [{"days":0},"0 days"],
       [{"days":1},"1 day"],
       [{"days":2},"2 days"],
@@ -2035,7 +2035,7 @@
       [{"count":1.5},"1.5 attached files couldn’t be uploaded. They stay on this phone, and sync tries again."],
       [{"count":-1},"-1 attached file couldn’t be uploaded. It stays on this phone, and sync tries again."]
     ],
-    "kemlock.acct.emergency.waitingNotice": [
+    "klavidor.acct.emergency.waitingNotice": [
       [{"count":0},"0 emergency access steps wait for you. Open “Account and security”, then “Emergency access”."],
       [{"count":1},"1 emergency access step waits for you. Open “Account and security”, then “Emergency access”."],
       [{"count":2},"2 emergency access steps wait for you. Open “Account and security”, then “Emergency access”."],
@@ -2083,7 +2083,7 @@
       [{"covered":1.5,"total":1.5},"Recovery codes saved for 1.5 of 1.5 accounts"],
       [{"covered":-1,"total":-1},"Recovery codes saved for -1 of -1 account"]
     ],
-    "kemlock.approval.age": [
+    "klavidor.approval.age": [
       [{"minutes":0},"Asked just now"],
       [{"minutes":1},"Asked 1 min ago"],
       [{"minutes":2},"Asked 2 min ago"],
@@ -2113,7 +2113,7 @@
       [{"count":1000000},"1,000,000 items saved while Klavidor was locked can’t be read on this phone. Save them again where you made them."],
       [{"count":1234567},"1,234,567 items saved while Klavidor was locked can’t be read on this phone. Save them again where you made them."]
     ],
-    "kemlock.held.all.count": [
+    "klavidor.held.all.count": [
       [{"count":0},"0 items could not be checked."],
       [{"count":1},"1 item could not be checked."],
       [{"count":2},"2 items could not be checked."],
@@ -2127,7 +2127,7 @@
       [{"count":1000000},"1,000,000 items could not be checked."],
       [{"count":1234567},"1,234,567 items could not be checked."]
     ],
-    "kemlock.held.all.left": [
+    "klavidor.held.all.left": [
       [{"count":0},"0 items are still waiting."],
       [{"count":1},"1 item is still waiting."],
       [{"count":2},"2 items are still waiting."],
@@ -2141,7 +2141,7 @@
       [{"count":1000000},"1,000,000 items are still waiting."],
       [{"count":1234567},"1,234,567 items are still waiting."]
     ],
-    "kemlock.notKept.body": [
+    "klavidor.notKept.body": [
       [{"count":0,"server":"x"},"0 changes made on x could not be kept. Save them again on this device if it still has them."],
       [{"count":1,"server":"x"},"1 change made on x could not be kept. Save them again on this device if it still has them."],
       [{"count":2,"server":"x"},"2 changes made on x could not be kept. Save them again on this device if it still has them."],
@@ -2155,7 +2155,7 @@
       [{"count":1000000,"server":"x"},"1,000,000 changes made on x could not be kept. Save them again on this device if it still has them."],
       [{"count":1234567,"server":"x"},"1,234,567 changes made on x could not be kept. Save them again on this device if it still has them."]
     ],
-    "kemlock.approval.problem.wrongWords": [
+    "klavidor.approval.problem.wrongWords": [
       [{"tries":0},"Those aren’t the words. 0 tries left before the request is denied."],
       [{"tries":1},"Those aren’t the words. 1 try left before the request is denied."],
       [{"tries":2},"Those aren’t the words. 2 tries left before the request is denied."],
@@ -3960,7 +3960,7 @@
       [{"count":1.5},"1,5 entrée de la corbeille a été laissée de côté."],
       [{"count":-1},"-1 entrée de la corbeille a été laissée de côté."]
     ],
-    "kemlock.acct.breach.some": [
+    "klavidor.acct.breach.some": [
       [{"count":0},"Cet e-mail figure dans 0 fuite connue. Changez le mot de passe de chacun de ces services."],
       [{"count":1},"Cet e-mail figure dans 1 fuite connue. Changez le mot de passe de chacun de ces services."],
       [{"count":2},"Cet e-mail figure dans 2 fuites connues. Changez le mot de passe de chacun de ces services."],
@@ -3976,7 +3976,7 @@
       [{"count":1.5},"Cet e-mail figure dans 1,5 fuite connue. Changez le mot de passe de chacun de ces services."],
       [{"count":-1},"Cet e-mail figure dans -1 fuite connue. Changez le mot de passe de chacun de ces services."]
     ],
-    "kemlock.acct.emergency.detail": [
+    "klavidor.acct.emergency.detail": [
       [{"days":0,"kind":0,"state":0},"0, 0 jour d’attente. 0"],
       [{"days":1,"kind":1,"state":1},"1, 1 jour d’attente. 1"],
       [{"days":2,"kind":2,"state":2},"2, 2 jours d’attente. 2"],
@@ -3993,7 +3993,7 @@
       [{"days":-1,"kind":-1,"state":-1},"-1, -1 jour d’attente. -1"],
       [{"days":2,"kind":"‹kind›","state":"‹state›"},"‹kind›, 2 jours d’attente. ‹state›"]
     ],
-    "kemlock.acct.emergency.state.waiting": [
+    "klavidor.acct.emergency.state.waiting": [
       [{"days":0},"Accès demandé : 0 jour restant."],
       [{"days":1},"Accès demandé : 1 jour restant."],
       [{"days":2},"Accès demandé : 2 jours restants."],
@@ -4009,7 +4009,7 @@
       [{"days":1.5},"Accès demandé : 1,5 jour restant."],
       [{"days":-1},"Accès demandé : -1 jour restant."]
     ],
-    "kemlock.acct.emergency.waitDays": [
+    "klavidor.acct.emergency.waitDays": [
       [{"days":0},"0 jour"],
       [{"days":1},"1 jour"],
       [{"days":2},"2 jours"],
@@ -4281,7 +4281,7 @@
       [{"count":1.5},"1,5 fichier joint n’a pas pu être envoyé. Il reste sur ce téléphone, et la synchronisation réessaiera."],
       [{"count":-1},"-1 fichier joint n’a pas pu être envoyé. Il reste sur ce téléphone, et la synchronisation réessaiera."]
     ],
-    "kemlock.acct.emergency.waitingNotice": [
+    "klavidor.acct.emergency.waitingNotice": [
       [{"count":0},"0 étape d’accès d’urgence vous attend. Ouvrez « Compte et sécurité », puis « Accès d’urgence »."],
       [{"count":1},"1 étape d’accès d’urgence vous attend. Ouvrez « Compte et sécurité », puis « Accès d’urgence »."],
       [{"count":2},"2 étapes d’accès d’urgence vous attendent. Ouvrez « Compte et sécurité », puis « Accès d’urgence »."],
@@ -4329,7 +4329,7 @@
       [{"covered":1.5,"total":1.5},"Codes de récupération enregistrés pour 1,5 compte sur 1.5"],
       [{"covered":-1,"total":-1},"Codes de récupération enregistrés pour -1 compte sur -1"]
     ],
-    "kemlock.approval.age": [
+    "klavidor.approval.age": [
       [{"minutes":0},"Demandée à l’instant"],
       [{"minutes":1},"Demandée il y a 1 min"],
       [{"minutes":2},"Demandée il y a 2 min"],
@@ -4359,7 +4359,7 @@
       [{"count":1000000},"1 000 000 éléments enregistrés pendant que Klavidor était verrouillé ne peuvent pas être lus sur ce téléphone. Enregistrez-les à nouveau là où vous les aviez créés."],
       [{"count":1234567},"1 234 567 éléments enregistrés pendant que Klavidor était verrouillé ne peuvent pas être lus sur ce téléphone. Enregistrez-les à nouveau là où vous les aviez créés."]
     ],
-    "kemlock.held.all.count": [
+    "klavidor.held.all.count": [
       [{"count":0},"0 élément n’a pas pu être vérifié."],
       [{"count":1},"1 élément n’a pas pu être vérifié."],
       [{"count":2},"2 éléments n’ont pas pu être vérifiés."],
@@ -4373,7 +4373,7 @@
       [{"count":1000000},"1 000 000 éléments n’ont pas pu être vérifiés."],
       [{"count":1234567},"1 234 567 éléments n’ont pas pu être vérifiés."]
     ],
-    "kemlock.held.all.left": [
+    "klavidor.held.all.left": [
       [{"count":0},"0 élément attend encore."],
       [{"count":1},"1 élément attend encore."],
       [{"count":2},"2 éléments attendent encore."],
@@ -4387,7 +4387,7 @@
       [{"count":1000000},"1 000 000 éléments attendent encore."],
       [{"count":1234567},"1 234 567 éléments attendent encore."]
     ],
-    "kemlock.notKept.body": [
+    "klavidor.notKept.body": [
       [{"count":0,"server":"x"},"0 modification faite sur x n’a pas pu être conservée. Enregistrez-les de nouveau sur cet appareil s’il les a encore."],
       [{"count":1,"server":"x"},"1 modification faite sur x n’a pas pu être conservée. Enregistrez-les de nouveau sur cet appareil s’il les a encore."],
       [{"count":2,"server":"x"},"2 modifications faites sur x n’ont pas pu être conservées. Enregistrez-les de nouveau sur cet appareil s’il les a encore."],
@@ -4401,7 +4401,7 @@
       [{"count":1000000,"server":"x"},"1 000 000 modifications faites sur x n’ont pas pu être conservées. Enregistrez-les de nouveau sur cet appareil s’il les a encore."],
       [{"count":1234567,"server":"x"},"1 234 567 modifications faites sur x n’ont pas pu être conservées. Enregistrez-les de nouveau sur cet appareil s’il les a encore."]
     ],
-    "kemlock.approval.problem.wrongWords": [
+    "klavidor.approval.problem.wrongWords": [
       [{"tries":0},"Ce ne sont pas les bons mots. Il reste 0 essais avant que la demande soit refusée."],
       [{"tries":1},"Ce ne sont pas les bons mots. Il reste 1 essai avant que la demande soit refusée."],
       [{"tries":2},"Ce ne sont pas les bons mots. Il reste 2 essais avant que la demande soit refusée."],
@@ -4415,7 +4415,7 @@
       [{"tries":1000000},"Ce ne sont pas les bons mots. Il reste 1 000 000 essais avant que la demande soit refusée."],
       [{"tries":1234567},"Ce ne sont pas les bons mots. Il reste 1 234 567 essais avant que la demande soit refusée."]
     ],
-    "kemlock.approval.count": [
+    "klavidor.approval.count": [
       [{"count":0},"0 mot saisi sur 5"],
       [{"count":1},"1 mot saisi sur 5"],
       [{"count":2},"2 mots saisis sur 5"],

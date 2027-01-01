@@ -40,7 +40,7 @@
         'Flutter (?<currentValue>\\d+\\.\\d+\\.\\d+)',
         'Flutter SDK, version (?<currentValue>\\d+\\.\\d+\\.\\d+)',
         '--branch (?<currentValue>\\d+\\.\\d+\\.\\d+) https://github\\.com/flutter/flutter',
-        'kemlock-flutter:(?<currentValue>\\d+\\.\\d+\\.\\d+)',
+        'klavidor-flutter:(?<currentValue>\\d+\\.\\d+\\.\\d+)',
         'flutter@(?<currentValue>\\d+\\.\\d+\\.\\d+)',
       ],
       depNameTemplate: 'flutter',

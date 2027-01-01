@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/opaque/opaque_client.dart';
+export 'package:klavidor_core/crypto/opaque/opaque_client.dart';

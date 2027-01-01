@@ -2,8 +2,8 @@
 // add-security-key-codes, task 4.5).
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/key_account_sheet.dart';
-import 'package:kemlock/models/key_account.dart';
+import 'package:klavidor/features/accounts/key_account_sheet.dart';
+import 'package:klavidor/models/key_account.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 

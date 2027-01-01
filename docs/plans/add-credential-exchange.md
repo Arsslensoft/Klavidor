@@ -1,11 +1,11 @@
 # Credential Exchange import and export
 
-Kemlock takes logins, codes, passkeys, cards, identities, notes and SSH keys
+Klavidor takes logins, codes, passkeys, cards, identities, notes and SSH keys
 from another password manager on the same phone, through the hand-off iOS 26
 and Android's Credential Manager broker, or from a Credential Exchange file.
 One Dart reader serves every source, and everything goes through the same
 preview, limits and duplicate step as a file import before anything is saved.
-Kemlock can also hand its own items to another manager the same way, behind
+Klavidor can also hand its own items to another manager the same way, behind
 an owner check and its own security review.
 
 ## Why
@@ -14,7 +14,7 @@ Passkeys can't be moved by file out of Apple Passwords, Google Password
 Manager, 1Password or Dashlane. The one way out is Credential Exchange. The
 owner decided on 2026-11-21 that Credential Exchange lands in the mobile app
 first and in the web vault later. They also decided that cards and identities
-join Kemlock before the first importer ships (Kemlock Server design doc,
+join Klavidor before the first importer ships (Klavidor Server design doc,
 Decisions table).
 
 The format is settled. CXF 1.0 is a FIDO Proposed Standard (14 August 2025),
@@ -45,7 +45,7 @@ transfer library reached 1.0.0-beta01 on 9 September 2026.
   - iOS 26: the AutoFill extension declares `SupportsCredentialExchange`
     and version `1.0`. The app takes `ASCredentialExchangeActivity` and
     reads the data through `ASCredentialImportManager` after the vault is
-    open. On iOS the export always starts in the other app, so Kemlock's
+    open. On iOS the export always starts in the other app, so Klavidor's
     Import sheet says where to start it.
   - Android 8 and later, store build: Import opens the system's selector
     through `ProviderEventsManager.importCredentials`, which runs on Play
@@ -68,14 +68,14 @@ transfer library reached 1.0.0-beta01 on 9 September 2026.
   on its secret, a passkey on its relying party and credential id, and a
   card on its number and expiry. The preview offers skip, keep both or
   replace.
-- **Export to another app on the phone.** On iOS 26, Kemlock answers
+- **Export to another app on the phone.** On iOS 26, Klavidor answers
   `ASCredentialExportManager` as an exporter; on Android, it registers as an
   export source with Credential Manager's provider events. The person picks
   what goes (the vault or a space, and which kinds), passes the owner check
   every export takes, and the items go across as CXF. This ships only after
   its own security review (tasks group 8).
 - **Nothing plain is left behind.** On Android, the transfer's temporary
-  file is in Kemlock's cache. It is deleted once read, and swept on lock
+  file is in Klavidor's cache. It is deleted once read, and swept on lock
   with the other scratch files.
 
 Out of scope:
@@ -89,7 +89,7 @@ Out of scope:
 - **Files.** Neither OS hand-off carries a file's bytes: the format sends a
   placeholder, and CXP, the protocol that would carry the bytes, is still a
   Working Draft.
-- Storing what Kemlock can't use. A credential with no Kemlock kind is
+- Storing what Klavidor can't use. A credential with no Klavidor kind is
   listed as skipped, not kept in `extra`.
 - Autofilling cards or identities.
 - Gating: none. Import and export are free, as file imports and exports are,
@@ -149,7 +149,7 @@ The tasks assume the recommended option of each.
   - Cards, identities and `uris` come from
     `docs/plans/add-cards-identities-and-websites.md`
     (`lib/models/payment_card.dart`, `identity.dart`, `website_rule.dart`).
-  - Kemlock has tags, not folders, so a collection becomes a tag, as Aegis
+  - Klavidor has tags, not folders, so a collection becomes a tag, as Aegis
     and 2FAS groups do today.
   - SSH keys are `VaultKey`s of kind `ssh`, with the private half in
     PKCS#8 DER, the encoding CXF uses.
@@ -180,7 +180,7 @@ The tasks assume the recommended option of each.
   - `importCredentials(token:)` returns `ASExportedCredentialData`. That
     type and its accounts, items and credentials are `Codable`, documented
     as CXF's own entities, with dates in seconds since 1970.
-  - Kemlock's AutoFill extension already declares passwords, passkeys,
+  - Klavidor's AutoFill extension already declares passwords, passkeys,
     codes and generation (`ios/AutoFill/Info.plist`). Runner and the
     extensions target iOS 15.5 and 18.0.
 - **Android.**
@@ -199,7 +199,7 @@ The tasks assume the recommended option of each.
     selector is Google Play services (`com.google.android.gms`).
   - The app already has `androidx.credentials` 1.6.0 for its passkey
     provider, `minSdk` 24 and `compileSdk` 37.
-- **The free build** (add-fdroid-release). It swaps `kemlock_parts` for
+- **The free build** (add-fdroid-release). It swaps `klavidor_parts` for
   `packages/parts_free`, and its check (decision 9 there) refuses any class
   under `com.google.android.gms` in the APK. So nothing that pulls in Play
   services may sit in the app module.
@@ -224,7 +224,7 @@ The tasks assume the recommended option of each.
    .secondsSince1970`. Android hands over CXF JSON already. Either way the
    bytes go to Dart over a method channel, and `formats/cxf.dart` reads
    them as it reads a file.
-   - *Rejected: mapping `ASImportable*` to Kemlock's kinds in Swift, and
+   - *Rejected: mapping `ASImportable*` to Klavidor's kinds in Swift, and
      CXF in Kotlin.* That is three readers to keep equal, and Swift and
      Kotlin can't reach the vault's models or the duplicate rules. Apple's
      types also drop what they don't model.
@@ -237,10 +237,10 @@ The tasks assume the recommended option of each.
      `CxfCollection`, `CxfItem`, a sealed `CxfCredential` with one class
      per type, and `CxfUnknown`. This step applies the format's version and
      unknown-value rules, and the limits.
-   - A mapper turns the records into a `ForeignImport` of Kemlock's kinds.
+   - A mapper turns the records into a `ForeignImport` of Klavidor's kinds.
      The mapping table is the format behaviour below.
    - Both steps are pure Dart with no Flutter. They move into
-     `kemlock_core` with the other importers when add-browser-extension
+     `klavidor_core` with the other importers when add-browser-extension
      makes it. The FIDO example fixture is the spec's own and may be read by
      the server's web vault too; `cases.json` stays the app's own test
      cases, not a vector shared with the server.
@@ -257,7 +257,7 @@ The tasks assume the recommended option of each.
      - Every `scope.urls` entry goes into `uris` with the default rule
        (`match: null`), and `websites` follows from the reconciliation in
        `docs/plans/add-cards-identities-and-websites.md`.
-     - `scope.androidApps` aren't kept. Kemlock matches an app by what was
+     - `scope.androidApps` aren't kept. Klavidor matches an app by what was
        picked in it, and a package name without its certificate would be a
        trap (CXF makes the certificate optional).
      - `source` is `exporterDisplayName`. `creationAt` and `modifiedAt`
@@ -270,11 +270,11 @@ The tasks assume the recommended option of each.
    - *Passkeys.*
      - The PKCS#8 `AlgorithmIdentifier` decides. `id-ecPublicKey` with
        `prime256v1` is ES256, and is kept. Ed25519, RSA and P-384 are
-       skipped as "passkey type Kemlock can't use yet".
+       skipped as "passkey type Klavidor can't use yet".
      - The credential id and user handle are decoded from base64url and
        stored as the model stores them.
      - A passkey with `fido2Extensions` is kept, but its `hmacCredentials`,
-       `credBlob` and `largeBlob` aren't, because Kemlock's authenticator
+       `credBlob` and `largeBlob` aren't, because Klavidor's authenticator
        doesn't serve them. The summary says so for each.
    - *Identities.* An item's `person-name`, `address`,
      `identity-document`, `passport` and `drivers-license` credentials
@@ -340,7 +340,7 @@ The tasks assume the recommended option of each.
      small Kotlin class over `ProviderEventsManager`, and the two
      `providerevents` 1.0.0 dependencies.
    - `packages/parts_store` depends on it, and implements a new
-     `CredentialTransfer` port in `kemlock_ports`:
+     `CredentialTransfer` port in `klavidor_ports`:
      `Future<String?> importCredentials(Set<String> types)`, which returns
      null when the person cancels.
    - `parts_free` implements the port by throwing `NotInThisBuild`. The
@@ -351,7 +351,7 @@ The tasks assume the recommended option of each.
      `passport`, `drivers-license`, `ssh-key` and `custom-fields`, and for
      the `shared` extension (`person-name` and `passport` are added to the
      first list, since the identity mapping keeps them). It doesn't ask for
-     types Kemlock can't keep, so the exporter sends less.
+     types Klavidor can't keep, so the exporter sends less.
    - After `importCredentials` returns, the Kotlin side deletes the
      transfer's cache file if the library left it (task 5.3).
      `platform/scratch.dart`'s sweep also covers the library's directory,
@@ -378,7 +378,7 @@ The tasks assume the recommended option of each.
    doing so.
 10. **Licence and provenance.**
     - The app never ports, translates or copies Bitwarden's importer code
-      (GPL-3.0), and never links the server's `kemlock-import` (AGPL-3.0).
+      (GPL-3.0), and never links the server's `klavidor-import` (AGPL-3.0).
     - The reader is written from the CXF specification and from Apple's and
       Google's documentation. Bitwarden's open-source code may be read for
       facts, such as field names and what an exporter really sends, as the
@@ -404,7 +404,7 @@ The tasks assume the recommended option of each.
       `ProviderEventsManager.registerExport` (an `ExportEntry` per vault,
       naming no secret), and answers the importer's request in an exported
       activity. That activity checks the calling package and the request's
-      nonce, opens nothing until the person picks Kemlock and unlocks, and
+      nonce, opens nothing until the person picks Klavidor and unlocks, and
       returns only what the person chose. The free build has no export
       hand-off, as it has no import one.
     - **Every export asks first,** as the audit ruled: the owner check runs
@@ -418,12 +418,12 @@ The tasks assume the recommended option of each.
 
 ### Risks
 
-- *Kemlock may not be listed as a destination on iOS.* A search result for
+- *Klavidor may not be listed as a destination on iOS.* A search result for
   an Apple developer forum thread
   (https://developer.apple.com/forums/thread/819382) reports a manager with
   both keys that never appears in Passwords' list. The page refused
   automated access, so this is unconfirmed. Mitigation: test on an iPhone
-  with iOS 26 first (task 4.5). If Kemlock doesn't appear, check Apple's
+  with iOS 26 first (task 4.5). If Klavidor doesn't appear, check Apple's
   entitlement and App Store requirements before building the rest of iOS.
 - *Android's library is beta, and its guide lags its releases.* Pin
   1.0.0-beta01 behind the port, and move to 1.0.0 stable in a `chore(deps)`
@@ -432,10 +432,10 @@ The tasks assume the recommended option of each.
   doesn't model, field casing or dates. Fixtures of real iOS hand-offs
   (task 7.2) catch this, and the reader ignores what it doesn't know.
 - *Passkeys moved with their private keys are only as safe as the
-  hand-off.* The OS brokers it on one phone, Kemlock never writes the
+  hand-off.* The OS brokers it on one phone, Klavidor never writes the
   payload to disk, and a payload that fails part-way saves nothing.
 - *Ed25519 and other passkeys don't come across.* Each is listed by name,
-  so the person keeps it in the old app until Kemlock supports it.
+  so the person keeps it in the old app until Klavidor supports it.
 - *Large imports on old phones.* The limits apply, and items are saved in
   batches, as the vault controller already saves.
 - *Files don't come across.* Each is listed with its item, with the advice
@@ -471,7 +471,7 @@ names the version found.
 - A payload with version 1.3 holding `basic-auth` → the login is read as it
   would be from 1.0.
 - A payload with version 2.0 → nothing is read, and the import says "This
-  export uses Credential Exchange version 2.0, which this version of Kemlock
+  export uses Credential Exchange version 2.0, which this version of Klavidor
   can't read."
 
 **Unknown values are passed over, as the format says.** Unknown fields are
@@ -483,10 +483,10 @@ skipped and listed.
 - An item with a field `"color": "blue"` → read as if the field weren't
   there.
 - A `totp` credential with `"algorithm": "sha3-256"` → the code is skipped
-  as "algorithm Kemlock can't generate", and the item's login is still
+  as "algorithm Klavidor can't generate", and the item's login is still
   imported.
 - A credential of type `"loyalty-card"` → listed with its item's title as
-  "a kind of item Kemlock doesn't have", and the item's other credentials
+  "a kind of item Klavidor doesn't have", and the item's other credentials
   are imported.
 
 **Limits are checked before the work they bound.**
@@ -502,7 +502,7 @@ skipped and listed.
 The preview always says what was cut.
 
 - 40 MiB of JSON → nothing is parsed, and the import says the export is
-  larger than Kemlock reads.
+  larger than Klavidor reads.
 - 12,000 items → the preview offers 10,000 and says 2,000 were left out
   because of the limit.
 - Collections nested 500 deep → reading stops at depth 8 without running
@@ -521,7 +521,7 @@ rule, in order, and the login's source is the exporter's name.
 **A code becomes a code entry, linked to its login.** A `totp` credential
 becomes a code entry with its secret, period, digits, algorithm, issuer and
 username. When the same item holds a `basic-auth` credential, the login is
-linked to the code. A code Kemlock can't generate is skipped and listed.
+linked to the code. A code Klavidor can't generate is skipped and listed.
 
 - "GitHub" with `basic-auth` and `totp` → a code entry and a login, the
   login linked to that code.
@@ -536,7 +536,7 @@ or a missing or undecodable field, is skipped and listed.
 
 - A P-256 passkey for larkspur.example → the passkey signs a test challenge
   that verifies under its public key.
-- An Ed25519 passkey → skipped as "passkey type Kemlock can't use yet".
+- An Ed25519 passkey → skipped as "passkey type Klavidor can't use yet".
 - A P-256 passkey with `hmacCredentials` → imported, and the summary says
   that sites that used its extra secret (PRF) may ask the person to set it
   up again.
@@ -554,7 +554,7 @@ or a missing or undecodable field, is skipped and listed.
 
 **What can't be kept is skipped and named.** `file`, `wifi`, `api-key`,
 `generated-password` and `item-reference` credentials are skipped, and so
-are items left with nothing Kemlock keeps. Each is listed with its item's
+are items left with nothing Klavidor keeps. Each is listed with its item's
 title and a reason the person can act on.
 
 - A `file` named "passport-scan.pdf" → "files don't come across in this
@@ -574,28 +574,28 @@ and they are written only to the vault's sealed storage.
 
 ### Receiving an export
 
-**On iOS 26 and later, Kemlock is an export destination.** Choosing Kemlock
+**On iOS 26 and later, Klavidor is an export destination.** Choosing Klavidor
 in another app's export opens it on an import screen that names that app.
 On earlier versions of iOS nothing changes.
 
-- Exporting from Passwords and picking Kemlock → "Import from Passwords",
+- Exporting from Passwords and picking Klavidor → "Import from Passwords",
   ready for the vault to open.
-- On iOS 18 → no Credential Exchange row, and Kemlock is offered nowhere as
+- On iOS 18 → no Credential Exchange row, and Klavidor is offered nowhere as
   a destination.
 
-**On iOS, the Import sheet says where an export starts.** iOS gives Kemlock
+**On iOS, the Import sheet says where an export starts.** iOS gives Klavidor
 no way to start a transfer itself. A row, "From another app on this
 iPhone", says that the transfer starts in the other app's export, and gives
 the steps for Passwords.
 
-**On Android, Kemlock asks another app for its export.** In the store
+**On Android, Klavidor asks another app for its export.** In the store
 build, on Android 8 and later, "From another app on this phone" opens the
-system's list of apps that can export. It asks only for the kinds Kemlock
+system's list of apps that can export. It asks only for the kinds Klavidor
 keeps.
 
 - Picking Google Password Manager and confirming there → the preview of
   what Google handed over.
-- No app can export → Kemlock says so, and suggests a file export.
+- No app can export → Klavidor says so, and suggests a file export.
 - The person closes the list → back to the Import sheet, with no error.
 
 **The free build has no system transfer.** It has no row for it. The help
@@ -610,7 +610,7 @@ content in every build. Picking `export.json` holding a CXF 1.0 header with
 the vault is locked asks for its unlock first.
 
 - If unlocking is abandoned, nothing is read and the transfer ends.
-- With two vaults on the phone, Kemlock first asks which vault to import
+- With two vaults on the phone, Klavidor first asks which vault to import
   into.
 
 ### The preview
@@ -652,13 +652,13 @@ deleted as soon as it is read, and swept when the vault locks and when the
 app starts.
 
 - An import that finishes or is cancelled on Android → no file holding the
-  transferred data remains in Kemlock's cache or files.
-- Kemlock killed during the preview → the next start sweeps what the
+  transferred data remains in Klavidor's cache or files.
+- Klavidor killed during the preview → the next start sweeps what the
   transfer left, and nothing was added to the vault.
 
-**The other app learns nothing more of the vault.** Kemlock's Android
+**The other app learns nothing more of the vault.** Klavidor's Android
 request names only the credential types and the `shared` extension it
-reads. Kemlock answers no transfer that no person started.
+reads. Klavidor answers no transfer that no person started.
 
 ### Exporting to another app
 
@@ -681,13 +681,13 @@ and the sheet names the app receiving the items and what goes.
 - A space whose policy forbids export → its items are left out, and the
   sheet names the space.
 
-**What goes comes back the same.** An export read back by Kemlock's own
+**What goes comes back the same.** An export read back by Klavidor's own
 reader gives the same entries.
 
 - Backup codes, PGP keys and contacts → listed as "not part of Credential
   Exchange", and left out.
 
-**On iOS 26, export starts in Kemlock.** "Export to another app" opens the
+**On iOS 26, export starts in Klavidor.** "Export to another app" opens the
 system's sheet of importers. On earlier versions there is no row.
 
 ## Tasks
@@ -787,7 +787,7 @@ the owner.
   unlock screen waits. Keep design decision 7, or switch to its fallback,
   and record which.
 - [ ] 4.5 Do this first among the iOS tasks: check on an iPhone with iOS 26
-  that Kemlock is listed in Passwords' "Export data to another app" once
+  that Klavidor is listed in Passwords' "Export data to another app" once
   4.1 is built. If it isn't, stop the iOS tasks and bring Apple's
   requirements to the owner.
 
@@ -800,7 +800,7 @@ the owner.
   `parts_store` only, in the same commit as the lockfiles. Verify in the
   single pass after merging that the store build compiles, and that the
   free build's APK check finds no `com.google.android.gms` class.
-- [x] 5.2 Add the `CredentialTransfer` port to `kemlock_ports`, with the
+- [x] 5.2 Add the `CredentialTransfer` port to `klavidor_ports`, with the
   store implementation, and a free one that throws `NotInThisBuild`. Verify
   with Dart tests of both, and that `parts_free`'s tests pass.
 - [ ] 5.3 Delete the transfer's cache file after reading it, and add the
@@ -830,7 +830,7 @@ the owner.
   across, what is skipped, that files don't come across, the platform
   minimums, and the free build. Verify that every skipped type in the
   Behaviour section is named there.
-  (The README's "Credential Exchange" section, under Features, names every skipped type of Behaviour's "What can't be kept is skipped and named" (`file`, `wifi`, `api-key`, `generated-password`, `item-reference`, unknown types) and the other skips (a passkey that is not ES256, a code Kemlock can't generate, an item left with nothing), the platform minimums (iOS 26, Android 8), the store-build-only hand-off and the free build's file, the limits, what goes out with export switched off until task 8.6 and the device checks, and the cache file's deletion and sweep, and lists the device checks still pending: 7.1 to 7.3 and 8.7.)
+  (The README's "Credential Exchange" section, under Features, names every skipped type of Behaviour's "What can't be kept is skipped and named" (`file`, `wifi`, `api-key`, `generated-password`, `item-reference`, unknown types) and the other skips (a passkey that is not ES256, a code Klavidor can't generate, an item left with nothing), the platform minimums (iOS 26, Android 8), the store-build-only hand-off and the free build's file, the limits, what goes out with export switched off until task 8.6 and the device checks, and the cache file's deletion and sweep, and lists the device checks still pending: 7.1 to 7.3 and 8.7.)
 
 ### 7. On devices
 
@@ -865,7 +865,7 @@ the owner.
   the owner check reads nothing; a forbidden space is left out and named;
   the switch off shows no row. (Built as `credential_export_sheet.dart`,
   with `credentialExportBuilt`, the build-time switch, off unless built with
-  `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, later split into an Android and an iOS define, see 8.6. The sheet exports the open
+  `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT=true`, later split into an Android and an iOS define, see 8.6. The sheet exports the open
   vault: spaces have no "no export" rule yet, so `blockedExportSpacesProvider`
   is empty until add-server-spaces 7.4 fills it, and a blocked space's items
   are left out and the space named. The sheet lists what Credential Exchange
@@ -891,7 +891,7 @@ the owner.
   `ExportRequestActivity`, the screen on the shared engine, started for a
   result by the exported activity; and Dart's `CredentialExport` port, its
   fakes and `android_export.dart`. The entry names the vault and the
-  credential types Kemlock writes. The exported component is also disabled by
+  credential types Klavidor writes. The exported component is also disabled by
   the plugin's `credential_export_enabled` resource, which flips with the Dart
   switch of 8.2. The library's names are from the Android reference pages for
   1.0.0-beta01 and unconfirmed on a build.)
@@ -899,9 +899,9 @@ the owner.
   the sweep. Verify with the sweep's path test; on a phone, the owner checks
   that no file remains after an export, a cancel and a kill. (Code done;
   verify on a device. The export's data goes through the importer's own cache
-  file, which Kemlock can't delete; what the library leaves of it in
-  Kemlock's `import_export_temp` is deleted by the exported activity when it
-  ends, answered or cancelled, unless an import of Kemlock's own is running,
+  file, which Klavidor can't delete; what the library leaves of it in
+  Klavidor's `import_export_temp` is deleted by the exported activity when it
+  ends, answered or cancelled, unless an import of Klavidor's own is running,
   and the sweep at start and lock covers the folder as it did for imports.)
 - [x] 8.6 Security review of the export path, by a review agent on Opus
   separate from the builders, over the activity, the caller and nonce
@@ -911,15 +911,15 @@ the owner.
   Done: the review ran twice, on Opus and apart from the builders, and every
   finding of both is fixed (the notes below). The switch stays off until the
   phone checks of 8.5 and 8.7 pass. It has one define for each platform, and
-  the old define still turns both on: `KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true`
+  the old define still turns both on: `KLAVIDOR_CREDENTIAL_EXPORT_ANDROID=true`
   (Dart's `credentialExportAndroidBuilt`, and the plugin's
   `credential_export_enabled` resource, which decides whether the exported
-  activity exists at all) and `KEMLOCK_CREDENTIAL_EXPORT_IOS=true` (Dart's
-  `credentialExportIosBuilt`); `KEMLOCK_CREDENTIAL_EXPORT=true` is both. All
+  activity exists at all) and `KLAVIDOR_CREDENTIAL_EXPORT_IOS=true` (Dart's
+  `credentialExportIosBuilt`); `KLAVIDOR_CREDENTIAL_EXPORT=true` is both. All
   are off by default. iOS stays off until S1 (below) has passed on a phone.
   Switching export off again after a release that had it on needs
   `clearExports` called once (nothing calls it while the switch is off), or
-  the selector keeps listing Kemlock.
+  the selector keeps listing Klavidor.
 
   What the review must look at, from the builders' notes:
   - **The exported Android activity** (`ExportActivity`). It is exported, so
@@ -933,7 +933,7 @@ the owner.
     timer is five minutes, the Kotlin side has none); and that `FLAG_SECURE`
     and the obscured-touch refusal on `ExportRequestActivity` cover the screen
     that shows what will go.
-  - **Who may receive the export.** Kemlock names the app by its label from
+  - **Who may receive the export.** Klavidor names the app by its label from
     `PackageManager` for the package the system gives as the importer, and has
     no allowlist: a look-alike label is the person's to catch. iOS names no
     app before the data is handed over, because Apple tells the exporter only
@@ -952,7 +952,7 @@ the owner.
     wiped, and the Dart one is dropped, not zeroed; nothing is logged, and
     errors carry codes only.
   - **What the caches hold afterwards.** Android: `import_export_temp` (the
-    library's, if it leaves anything on Kemlock's side; the importer's copy is
+    library's, if it leaves anything on Klavidor's side; the importer's copy is
     its own), the hashed secret ids in the app's preferences (`allowBackup` is
     on, so they may be restored with nothing registered, which is harmless),
     and the engine's memory. iOS: Apple says nothing is written to disk. Check
@@ -988,7 +988,7 @@ the owner.
   - **L1** The caller is checked before the intent is parsed, and the parse and
     the reads of its result are in a try/catch that refuses (956769f3).
   - **L2** A request whose URI is not a `content` URI, or whose authority is
-    one of Kemlock's own providers, is refused (e1a07354).
+    one of Klavidor's own providers, is refused (e1a07354).
     `requireContentUriPermissionFromCaller` is API 35 (Android 15), as the
     reviewer thought: it is absent from the android-34 platform's attributes
     and present in android-35's. The manifest's `tools:targetApi` said 34 and
@@ -1010,7 +1010,7 @@ the owner.
     it sends or cancels (8310dfc7).
   - **L7** `import_export_temp` is deleted in `onDestroy` too (a78de509). The
     plugin's `credential_export_enabled` resource is made by its
-    `build.gradle.kts` from the `KEMLOCK_CREDENTIAL_EXPORT` define that the Dart
+    `build.gradle.kts` from the `KLAVIDOR_CREDENTIAL_EXPORT` define that the Dart
     switch reads (9489d7fd), so turning export on is the one define; the XML
     file is gone. While export is off, the app asks once to clear the lists if
     any entry is registered (12606e37).
@@ -1062,7 +1062,7 @@ the owner.
   - **L2** The sheet's counts come from the writer's own plan (`cxfPlan`), so what
     it promises and what it sends can't drift, and no JSON is built before the owner
     check.
-  - **L3** The app's copies of the reader's files lagged kemlock-core's; they are
+  - **L3** The app's copies of the reader's files lagged klavidor-core's; they are
     now one-line exports of core's. A password history and an item's links are
     listed as left out; a login's non-URL rule (`androidapp://...`) goes to
     `scope.androidApps`; a regex rule is left out and listed; an identity's country
@@ -1084,7 +1084,7 @@ the owner.
     settings `credential_service*` on Android 14 and 15; and what an importer
     does with `custom-fields`, `androidApps` and `country-code`. 8.5's check of
     the transfer file is also still to do.
-- [ ] 8.7 On devices: the owner exports from Kemlock to Apple Passwords on
+- [ ] 8.7 On devices: the owner exports from Klavidor to Apple Passwords on
   iOS 26, and to 1Password on Android 14 and on Android 15 (where the system also checks the caller's
   right to write the URI), with test accounts, and the S1 check of the review notes.
   Record what passed in this plan.
@@ -1101,7 +1101,7 @@ Opened on 21 November 2026:
 - Apple, [ASExportedCredentialData](https://developer.apple.com/documentation/authenticationservices/asexportedcredentialdata), [ASImportableAccount](https://developer.apple.com/documentation/authenticationservices/asimportableaccount), [ASImportableItem](https://developer.apple.com/documentation/authenticationservices/asimportableitem), [ASImportableCredential](https://developer.apple.com/documentation/authenticationservices/asimportablecredential)
 - Android Developers, [Credential transfer](https://developer.android.com/identity/sign-in/credential-transfer)
 - Android Developers, [credentials-providerevents release notes](https://developer.android.com/jetpack/androidx/releases/credentials-providerevents) (1.0.0-beta01, 9 September 2026)
-- Kemlock Server design doc, [Import from other password managers, and Decisions](https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y)
+- Klavidor Server design doc, [Import from other password managers, and Decisions](https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y)
 - Design canvas, [Import and export page](https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo)
 
 Not opened (it refused automated access), and cited only as unconfirmed:
@@ -1116,9 +1116,9 @@ Not opened (it refused automated access), and cited only as unconfirmed:
   tasks group 1 is a hard prerequisite of task 3.2 here; this plan adds no
   matcher of its own.
 - `docs/plans/add-server-spaces.md`: "a new space" means a server space for
-  accounts on Kemlock Server. Until then, and without the server, a WebDAV
+  accounts on Klavidor Server. Until then, and without the server, a WebDAV
   space. Its "no export" policy limits the export of group 8.
-- `docs/plans/add-kemlock-server-sync.md`: no code dependency. Imported
+- `docs/plans/add-klavidor-server-sync.md`: no code dependency. Imported
   items are ordinary vault entries, which that plan's sync uploads.
 - `docs/plans/add-account-crypto.md`: no code dependency. Items get their
   item keys when the server sync writes them, not at import.
@@ -1128,4 +1128,4 @@ Not opened (it refused automated access), and cited only as unconfirmed:
   (`detectFile`, `formats/limits.dart`, `skippedEntries`; must land
   first), add-fdroid-release (the parts split and the free build's check),
   add-passwords (logins and `previousPasswords`), and add-browser-extension
-  (`kemlock_core`, where the reader moves later).
+  (`klavidor_core`, where the reader moves later).

@@ -8,9 +8,9 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/leak_check_confirmation.dart';
-import 'package:kemlock_core/models/health_ignore.dart';
-import 'package:kemlock_core/models/report_settings.dart';
+import 'package:klavidor_core/features/reports/leak_check_confirmation.dart';
+import 'package:klavidor_core/models/health_ignore.dart';
+import 'package:klavidor_core/models/report_settings.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';

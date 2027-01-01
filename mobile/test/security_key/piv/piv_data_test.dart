@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
 
 import '../hex.dart';
 

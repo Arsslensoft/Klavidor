@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/breaches/breach_list.dart';
+import 'package:klavidor/features/breaches/breach_list.dart';
 
 // test/fixtures/breaches/hibp-breaches.json is 21 of the breaches Have I Been Pwned's
 // https://haveibeenpwned.com/api/v3/breaches returned on 2026-11-15, each object as the

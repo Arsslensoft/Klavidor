@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
 
 void main() {
   test('iPhone is told of the PIV application, so it may be selected over NFC', () {

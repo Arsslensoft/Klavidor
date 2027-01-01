@@ -1,1 +1,1 @@
-export 'package:kemlock_core/core/website_rules.dart';
+export 'package:klavidor_core/core/website_rules.dart';

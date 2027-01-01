@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security_keys/piv_management_key_sheet.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/security_key/piv/piv_commands.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
-import 'package:kemlock/security_key/piv/piv_operations.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/security_keys/piv_management_key_sheet.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/security_key/piv/piv_commands.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
+import 'package:klavidor/security_key/piv/piv_operations.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/crashing_store.dart';

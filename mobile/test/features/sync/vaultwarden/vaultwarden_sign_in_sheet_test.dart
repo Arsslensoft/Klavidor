@@ -3,12 +3,12 @@
 // nothing is written to the server.
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/vaultwarden/vaultwarden_sign_in_sheet.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_access.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/vaultwarden/vaultwarden_sign_in_sheet.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_access.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_api.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_models.dart';
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
@@ -37,15 +37,15 @@ Future<VwCredentials?> _stored(SyncSheetKit kit) async {
 }
 
 Future<void> _type(WidgetTester tester, String password) async {
-  await tester.enterText(field(t('kemlock.move.vw.password')), password);
+  await tester.enterText(field(t('klavidor.move.vw.password')), password);
   await tester.pump();
-  await tapButton(tester, t('kemlock.move.vw.signIn'));
+  await tapButton(tester, t('klavidor.move.vw.signIn'));
 }
 
 void main() {
   testWidgets('says which account it signs in to, and signs in with the master password', (tester) async {
     final (kit, server) = await _open(tester);
-    expect(find.text(t('kemlock.move.vw.body', {'host': 'vault.example.com', 'email': 'me@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.move.vw.body', {'host': 'vault.example.com', 'email': 'me@example.com'})), findsOneWidget);
 
     await _type(tester, server.password);
 
@@ -60,7 +60,7 @@ void main() {
 
     await _type(tester, 'not the password');
 
-    expect(find.text(t('kemlock.move.vw.problem.auth')), findsOneWidget);
+    expect(find.text(t('klavidor.move.vw.problem.auth')), findsOneWidget);
     expect(await _stored(kit), isNull);
   });
 
@@ -68,17 +68,17 @@ void main() {
     final (kit, server) = await _open(tester, twoFactor: {VwTwoFactor.authenticator});
 
     await _type(tester, server.password);
-    expect(find.text(t('kemlock.move.vw.step.title')), findsOneWidget);
+    expect(find.text(t('klavidor.move.vw.step.title')), findsOneWidget);
 
-    await tester.enterText(field(t('kemlock.move.vw.step.code')), '000000');
+    await tester.enterText(field(t('klavidor.move.vw.step.code')), '000000');
     await tester.pump();
-    await tapButton(tester, t('kemlock.move.vw.signIn'));
-    expect(find.text(t('kemlock.move.vw.problem.code')), findsOneWidget);
+    await tapButton(tester, t('klavidor.move.vw.signIn'));
+    expect(find.text(t('klavidor.move.vw.problem.code')), findsOneWidget);
     expect(await _stored(kit), isNull);
 
-    await tester.enterText(field(t('kemlock.move.vw.step.code')), server.twoFactorCode);
+    await tester.enterText(field(t('klavidor.move.vw.step.code')), server.twoFactorCode);
     await tester.pump();
-    await tapButton(tester, t('kemlock.move.vw.signIn'));
+    await tapButton(tester, t('klavidor.move.vw.signIn'));
 
     expect((await _stored(kit))?.userId, FakeVaultwarden.userId);
   });

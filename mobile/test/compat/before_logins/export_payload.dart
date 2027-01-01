@@ -5,14 +5,14 @@
 // phone still opens the file for its codes and passes the logins over.
 // Never update it.
 
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/vault_export.dart' show VaultExportPayload;
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/vault_export.dart' show VaultExportPayload;
 
 List<T> _read<T>(Object? list, T Function(Map<String, Object?> json) from) => [
   if (list is List)

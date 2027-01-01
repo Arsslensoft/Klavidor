@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// Text recognition in pictures, which the free build leaves out (openspec:
 /// add-fdroid-release, design decision 4): ML Kit's is closed, and the free

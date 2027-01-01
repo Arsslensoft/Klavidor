@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart' show EcCurve;
-import 'package:kemlock/crypto/keys/keys.dart' show readPgpKeyInfo, verifyPgpSelfSignatures;
-import 'package:kemlock/features/security_keys/openpgp_card_keys_sheets.dart';
-import 'package:kemlock/features/security_keys/openpgp_card_sheet.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart' show EcCurve;
+import 'package:klavidor/crypto/keys/keys.dart' show readPgpKeyInfo, verifyPgpSelfSignatures;
+import 'package:klavidor/features/security_keys/openpgp_card_keys_sheets.dart';
+import 'package:klavidor/features/security_keys/openpgp_card_sheet.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_openpgp_card.dart';

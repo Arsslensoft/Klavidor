@@ -1,6 +1,6 @@
 // How an item of any kind shows in the links: its name, its icon, the words for its kind, and what the picker searches.
 
-import 'package:kemlock_core/models/vault_file.dart';
+import 'package:klavidor_core/models/vault_file.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/backup_service.dart';
@@ -16,7 +16,7 @@ import '../../models/secure_note.dart';
 import '../../models/vault_entry.dart';
 import '../../models/vault_key.dart';
 import '../accounts/account_sheet.dart' show displayName;
-import '../sync/kemlock/km_kinds.dart' show itemKindOf;
+import '../sync/klavidor/km_kinds.dart' show itemKindOf;
 import '../vault/vault_items.dart' show VaultItemKind;
 
 /// What an entry is called, which is empty for one with no name at all.

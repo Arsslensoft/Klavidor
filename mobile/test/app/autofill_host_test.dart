@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/logins/login_inbox.dart' show iosAppKey;
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/autofill.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/features/logins/login_inbox.dart' show iosAppKey;
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/autofill.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 
 import '../features/backup/backup_test_kit.dart';
 import '../helpers/app_harness.dart';

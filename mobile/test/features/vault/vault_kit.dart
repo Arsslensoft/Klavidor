@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/vault/shown_filter.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/features/vault/vault_page.dart';
+import 'package:klavidor/features/vault/shown_filter.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/features/vault/vault_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows [filter] on the Vault tab, which starts on Logins: every kind unless told otherwise. It holds until the tab is left,

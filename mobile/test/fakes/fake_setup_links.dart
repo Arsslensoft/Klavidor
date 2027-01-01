@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/setup_links.dart';
+import 'package:klavidor/platform/setup_links.dart';
 
 /// Stands in for the links other apps hand Klavidor: the one it was opened
 /// with, and those [send] delivers while it runs.

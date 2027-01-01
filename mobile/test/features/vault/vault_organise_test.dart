@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/features/vault/vault_organise.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/features/vault/vault_organise.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 const _state = VaultState(
   phase: VaultPhase.unlocked,

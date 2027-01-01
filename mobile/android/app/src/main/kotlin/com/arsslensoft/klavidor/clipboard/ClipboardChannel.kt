@@ -6,16 +6,16 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * The app's side of `com.kemlock.app/clipboard` (lib/platform/secret_clipboard.dart): codes and
+ * The app's side of `com.klavidor.app/clipboard` (lib/platform/secret_clipboard.dart): codes and
  * secrets go on the clipboard as a clip labelled [SecretClip.LABEL] that carries the sensitive
  * mark, so Android 13 and later show no preview of it and keyboards don't suggest it. Android
  * has no expiry for a clip, so the app's timer calls `clearIfOurs`, and the `seconds` of a copy
  * arm [ClipClear]'s alarm, which clears it when the process was killed before the timer fired. The channel is the process's
- * (`KemlockEngine`), on the application's [context], since that timer runs on after the main
+ * (`KlavidorEngine`), on the application's [context], since that timer runs on after the main
  * screen is closed, as long as the engine does.
  */
 class ClipboardChannel(private val context: Context, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/clipboard")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/clipboard")
 
     init {
         channel.setMethodCallHandler(this)

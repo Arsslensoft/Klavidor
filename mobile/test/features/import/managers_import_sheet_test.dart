@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
-import 'package:kemlock/platform/files.dart' show PickedFile;
+import 'package:klavidor/features/import/import_sheet.dart';
+import 'package:klavidor/platform/files.dart' show PickedFile;
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';

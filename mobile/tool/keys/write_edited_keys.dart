@@ -14,8 +14,8 @@
 
 import 'dart:io';
 
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
 
 const passphrase = 'fixture passphrase';
 

@@ -1,4 +1,4 @@
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/screenshots.dart';

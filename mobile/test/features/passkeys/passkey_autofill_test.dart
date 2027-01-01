@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/autofill/autofill_copy.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/platform/autofill.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/features/autofill/autofill_copy.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/platform/autofill.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
@@ -149,7 +149,7 @@ void main() {
     test('the channel carries the inbox key and the inbox as the native side expects', () async {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('com.kemlock.app/autofill'),
+        const MethodChannel('com.klavidor.app/autofill'),
         (call) async {
           calls.add(call);
           return switch (call.method) {
@@ -164,7 +164,7 @@ void main() {
       );
       addTearDown(
         () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('com.kemlock.app/autofill'),
+          const MethodChannel('com.klavidor.app/autofill'),
           null,
         ),
       );

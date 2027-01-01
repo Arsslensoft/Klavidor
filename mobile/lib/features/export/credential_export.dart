@@ -9,9 +9,9 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/item_history.dart' show historyKey, withoutHistory;
-import 'package:kemlock_core/models/trash.dart' show Trashable;
-import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
+import 'package:klavidor_core/models/item_history.dart' show historyKey, withoutHistory;
+import 'package:klavidor_core/models/trash.dart' show Trashable;
+import 'package:klavidor_core/models/vault_entry.dart' show VaultEntry;
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/identity.dart';
@@ -33,16 +33,16 @@ import '../sync/sync.dart' show Space;
 import '../sync/sync_store.dart';
 
 /// The build-time switches, one for each platform, because each is checked on its own phones: a release turns on
-/// Android's with `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true` and iOS's with
-/// `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_IOS=true`. Both are off by default. The Android component's
+/// Android's with `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT_ANDROID=true` and iOS's with
+/// `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT_IOS=true`. Both are off by default. The Android component's
 /// `credential_export_enabled` resource is made from Android's define (and the old one below) by the plugin's
 /// build.gradle.kts, so Dart and the manifest can't differ.
-const bool credentialExportAndroidBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_ANDROID');
-const bool credentialExportIosBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_IOS');
+const bool credentialExportAndroidBuilt = bool.fromEnvironment('KLAVIDOR_CREDENTIAL_EXPORT_ANDROID');
+const bool credentialExportIosBuilt = bool.fromEnvironment('KLAVIDOR_CREDENTIAL_EXPORT_IOS');
 
-/// The first switch, `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, kept for builds that already pass it: it turns on
+/// The first switch, `--dart-define=KLAVIDOR_CREDENTIAL_EXPORT=true`, kept for builds that already pass it: it turns on
 /// both platforms.
-const bool credentialExportBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT');
+const bool credentialExportBuilt = bool.fromEnvironment('KLAVIDOR_CREDENTIAL_EXPORT');
 
 /// Whether both platforms are on, by the old switch. Tests turn it on to see the sheet; the two providers below read it.
 final credentialExportEnabledProvider = Provider<bool>((ref) => credentialExportBuilt);

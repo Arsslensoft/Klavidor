@@ -1,1 +1,1 @@
-export 'package:kemlock_core/core/time.dart';
+export 'package:klavidor_core/core/time.dart';

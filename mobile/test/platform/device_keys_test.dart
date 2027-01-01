@@ -1,20 +1,20 @@
 // The phone's device keys over a fake channel and a fake of the hardware: what the Dart side sends, how
 // it reads the answers and the errors, how a hardware key signs a DPoP proof, and the fall back to a
-// sealed software key where the phone has none (add-kemlock-server-sync, tasks 4.1 and 4.2).
+// sealed software key where the phone has none (add-klavidor-server-sync, tasks 4.1 and 4.2).
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
-import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
-import 'package:kemlock/features/sync/kemlock/km_trust.dart';
-import 'package:kemlock/platform/device_keys.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/features/sync/klavidor/km_device_key.dart';
+import 'package:klavidor/features/sync/klavidor/km_dpop.dart';
+import 'package:klavidor/features/sync/klavidor/km_trust.dart';
+import 'package:klavidor/platform/device_keys.dart';
 
 import '../fakes/fake_device_keys.dart';
 
-const _channel = MethodChannel('com.kemlock.app/device_keys');
+const _channel = MethodChannel('com.klavidor.app/device_keys');
 
 Uint8List _point() => Uint8List.fromList([4, ...List.generate(32, (i) => i + 1), ...List.generate(32, (i) => i + 101)]);
 

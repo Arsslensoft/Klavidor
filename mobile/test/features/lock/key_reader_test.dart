@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/lock/key_reader.dart';
-import 'package:kemlock/platform/security_keys.dart';
+import 'package:klavidor/features/lock/key_reader.dart';
+import 'package:klavidor/platform/security_keys.dart';
 
 import '../../fakes/fake_security_keys.dart';
 import '../../security_key/soft_key.dart';

@@ -3,15 +3,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
-import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
-import 'package:kemlock/features/sync/account/account_credentials.dart';
-import 'package:kemlock/features/sync/account/account_support.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:klavidor/features/lock/password_strength.dart' show useStrengthData;
+import 'package:klavidor/features/sync/account/account_credentials.dart';
+import 'package:klavidor/features/sync/account/account_support.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor/km_account_changes.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart' show VaultKmValues;
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart' show Builder, Navigator, SizedBox, Text, ValueKey;
 
 import '../../../helpers/test_app.dart';
@@ -68,23 +68,23 @@ void main() {
   });
 
   testWidgets('the change button waits for a valid new password and says what is wrong', (tester) async {
-    await openAccountWidget(tester, AccountRoutes(), () => const KemlockPasswordSheet(profile: _profile));
-    final change = t('kemlock.acct.password.change');
+    await openAccountWidget(tester, AccountRoutes(), () => const KlavidorPasswordSheet(profile: _profile));
+    final change = t('klavidor.acct.password.change');
     expect(button(tester, change).onPressed, isNull);
 
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the old password');
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'short');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'short');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the old password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'short');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'short');
     await tester.pump();
-    expect(find.text(t('kemlock.acct.password.problem.short', {'min': 12})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.password.problem.short', {'min': 12})), findsOneWidget);
     expect(button(tester, change).onPressed, isNull);
 
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a much longer new password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a much longer new passwordX');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a much longer new passwordX');
     await tester.pump();
-    expect(find.text(t('kemlock.acct.password.problem.mismatch')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.password.problem.mismatch')), findsOneWidget);
 
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a much longer new password');
     await tester.pump();
     expect(button(tester, change).onPressed, isNotNull);
   });
@@ -92,38 +92,38 @@ void main() {
   testWidgets('while the estimator can\'t be read, the form says so instead of calling a password easy to guess', (tester) async {
     testStrengthDataFails = true;
     addTearDown(() => testStrengthDataFails = false);
-    await openAccountWidget(tester, AccountRoutes(), () => const KemlockPasswordSheet(profile: _profile));
+    await openAccountWidget(tester, AccountRoutes(), () => const KlavidorPasswordSheet(profile: _profile));
     // Opening the page put the data in use for the meters, as a phone that read it would
     useStrengthData(null);
     addTearDown(() => useStrengthData(testStrengthData));
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the old password');
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a much longer new password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the old password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a much longer new password');
     await tester.pumpAndSettle();
 
     expect(find.text(t('setup.strength.unavailable')), findsOneWidget);
     expect(find.byKey(const ValueKey('strength-retry')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.password.problem.weak', {'min': 12})), findsNothing);
-    expect(button(tester, t('kemlock.acct.password.change')).onPressed, isNull);
+    expect(find.text(t('klavidor.acct.password.problem.weak', {'min': 12})), findsNothing);
+    expect(button(tester, t('klavidor.acct.password.change')).onPressed, isNull);
   });
 
   testWidgets('an account with a second step also asks for a code before it changes anything', (tester) async {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockPasswordSheet(
+      () => const KlavidorPasswordSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, twoStep: true, mail: true),
       ),
     );
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the old password');
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a much longer new password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the old password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a much longer new password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a much longer new password');
     await tester.pump();
-    expect(button(tester, t('kemlock.acct.password.change')).onPressed, isNull);
+    expect(button(tester, t('klavidor.acct.password.change')).onPressed, isNull);
 
-    await tester.enterText(field(t('kemlock.acct.proof.field')), '123456');
+    await tester.enterText(field(t('klavidor.acct.proof.field')), '123456');
     await tester.pump();
-    expect(button(tester, t('kemlock.acct.password.change')).onPressed, isNotNull);
+    expect(button(tester, t('klavidor.acct.password.change')).onPressed, isNotNull);
   });
 
   testWidgets('an account a server took over without a password sets its first, proved by its signing key', (tester) async {
@@ -143,14 +143,14 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockPasswordSheet(
+      () => const KlavidorPasswordSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
       ),
     );
-    expect(field(t('kemlock.acct.password.current')), findsNothing);
+    expect(field(t('klavidor.acct.password.current')), findsNothing);
 
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a first long password');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('account-password-change')));
     await tester.pumpAndSettle();
@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emergency-sheet-done')));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.acct.password.first.done')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.password.first.done')), findsOneWidget);
     expect(routes.count('PUT /account/password'), 0);
     final sent = routes.bodies['POST /account/password/first']! as Map<String, Object?>;
     expect(sent.containsKey('keyProof'), isTrue);
@@ -192,12 +192,12 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockPasswordSheet(
+      () => const KlavidorPasswordSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
       ),
     );
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a first long password');
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('account-password-change')));
     await tester.pumpAndSettle();
@@ -224,19 +224,19 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockPasswordSheet(
+      () => const KlavidorPasswordSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
       ),
       kit: kit,
     );
-    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
-    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('klavidor.acct.password.again')), 'a first long password');
     await tester.pump();
 
     final gate = kit.vaultStore.gate = Completer<void>();
     await tester.tap(find.byKey(const ValueKey('account-password-change')));
     await tester.pump();
-    Navigator.of(tester.element(find.byType(KemlockPasswordSheet))).pop();
+    Navigator.of(tester.element(find.byType(KlavidorPasswordSheet))).pop();
     await tester.pumpAndSettle();
     gate.complete();
     await tester.pumpAndSettle();
@@ -250,17 +250,17 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(
+      () => const KlavidorEmailSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
       ),
     );
-    expect(find.text(t('kemlock.acct.email.pending', {'email': 'new@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.email.pending', {'email': 'new@example.com'})), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('account-email-cancel')));
     await tester.pumpAndSettle();
 
     expect(routes.count('DELETE /account/email'), 1);
-    expect(find.text(t('kemlock.acct.email.pending', {'email': 'new@example.com'})), findsNothing);
+    expect(find.text(t('klavidor.acct.email.pending', {'email': 'new@example.com'})), findsNothing);
   });
 
   testWidgets('the link of the mail confirms the new address without a session', (tester) async {
@@ -268,17 +268,17 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(
+      () => const KlavidorEmailSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
       ),
     );
 
-    await tester.enterText(field(t('kemlock.acct.email.token')), 'https://kem.example.com/confirm?token=tok-1');
+    await tester.enterText(field(t('klavidor.acct.email.token')), 'https://kem.example.com/confirm?token=tok-1');
     await tester.pump();
-    await tapButton(tester, t('kemlock.acct.email.confirm'));
+    await tapButton(tester, t('klavidor.acct.email.confirm'));
 
     expect(routes.bodies['POST /account/email/confirm'], {'token': 'tok-1'});
-    expect(find.text(t('kemlock.acct.email.confirmedSignIn', {'email': 'new@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.email.confirmedSignIn', {'email': 'new@example.com'})), findsOneWidget);
   });
 
   testWidgets('a confirmed address carries the downgrade pins to it and is the stored sign-in address (M4)', (tester) async {
@@ -286,7 +286,7 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(
+      () => const KlavidorEmailSheet(
         profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
       ),
       before: (kit) async {
@@ -296,15 +296,15 @@ void main() {
       },
     );
 
-    await tester.enterText(field(t('kemlock.acct.email.token')), 'tok-1');
+    await tester.enterText(field(t('klavidor.acct.email.token')), 'tok-1');
     await tester.pump();
-    await tapButton(tester, t('kemlock.acct.email.confirm'));
+    await tapButton(tester, t('klavidor.acct.email.confirm'));
 
     final keys = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
     final server = Uri.parse('https://kem.example.com');
     expect(await keys.minSecretKeyVersion(server, 'new@example.com'), 2, reason: 'the pin is not lost with the old address');
     expect(await keys.minAuthProtocolVersion(server, 'new@example.com'), 2);
-    expect(kit.settings!.kemlock!.email, 'new@example.com');
+    expect(kit.settings!.klavidor!.email, 'new@example.com');
   });
 
   testWidgets('the server\'s refusals are told by their slug, whatever problem the answer was filed under (M2)', (tester) async {
@@ -346,11 +346,11 @@ void main() {
     );
 
     for (final entry in slugs.entries) {
-      expect(words[entry.key], t('kemlock.acct.problem.${entry.value}'), reason: entry.key);
+      expect(words[entry.key], t('klavidor.acct.problem.${entry.value}'), reason: entry.key);
     }
-    expect(proof, t('kemlock.acct.breach.proofFirst'), reason: 'the server answers it 409, which is not matched on the status');
-    expect(stale409, t('kemlock.acct.problem.refused'));
-    expect(other403, t('kemlock.acct.problem.refused'));
+    expect(proof, t('klavidor.acct.breach.proofFirst'), reason: 'the server answers it 409, which is not matched on the status');
+    expect(stale409, t('klavidor.acct.problem.refused'));
+    expect(other403, t('klavidor.acct.problem.refused'));
   });
 
   testWidgets('every account issue has its words, and a downgraded server is told apart from an unsupported one', (tester) async {
@@ -368,7 +368,7 @@ void main() {
     );
 
     for (final issue in KmAccountIssue.values) {
-      expect(words[issue], t('kemlock.acct.problem.${issue.name}'), reason: '${issue.name} has a message in the catalog');
+      expect(words[issue], t('klavidor.acct.problem.${issue.name}'), reason: '${issue.name} has a message in the catalog');
     }
     expect(words[KmAccountIssue.downgrade], isNot(words[KmAccountIssue.unsupported]));
     expect(words[KmAccountIssue.unsupported], isNot(contains('web vault')));

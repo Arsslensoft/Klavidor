@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/pem.dart';
-import 'package:kemlock/models/contact.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/pem.dart';
+import 'package:klavidor/models/contact.dart';
 
 // The public keys the contact tests use, all made by GnuPG and never regenerated: test/fixtures/keys/contacts
 // (its README has the commands), and the expired and revoked keys of test/fixtures/keys/gnupg/expiry.

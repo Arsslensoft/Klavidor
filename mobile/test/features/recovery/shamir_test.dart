@@ -2,7 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/recovery/shamir.dart';
+import 'package:klavidor/features/recovery/shamir.dart';
 
 final _secret = Uint8List.fromList([for (var i = 0; i < 32; i++) (i * 37 + 11) & 0xff]);
 

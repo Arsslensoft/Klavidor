@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/security_keys.dart';
+import 'package:klavidor/platform/security_keys.dart';
 
-const _channel = MethodChannel('com.kemlock.app/security_keys');
-const _events = EventChannel('com.kemlock.app/security_keys/events');
+const _channel = MethodChannel('com.klavidor.app/security_keys');
+const _events = EventChannel('com.klavidor.app/security_keys/events');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

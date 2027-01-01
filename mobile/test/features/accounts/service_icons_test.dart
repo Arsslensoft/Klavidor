@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/service_icons.dart';
+import 'package:klavidor/features/accounts/service_icons.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

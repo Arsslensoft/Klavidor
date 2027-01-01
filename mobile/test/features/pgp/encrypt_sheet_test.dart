@@ -6,10 +6,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as openpgp;
-import 'package:kemlock/features/pgp/add_someone_sheet.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as openpgp;
+import 'package:klavidor/features/pgp/add_someone_sheet.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
@@ -68,7 +68,7 @@ void main() {
   });
 
   testWidgets('two recipients, one of them unchecked: both fixture keys decrypt the message', (tester) async {
-    final pgp = await open(tester, keys: ['kemlock-ed', 'ed']);
+    final pgp = await open(tester, keys: ['klavidor-ed', 'ed']);
     await addOwn(pgp, 'Fixture Ed25519');
     await addPasted(pgp, 'keys/gnupg/rsa3072.public.asc');
     // The warning names the unchecked person, before encrypting
@@ -83,8 +83,8 @@ void main() {
     // And at the time of encrypting the warning is still there
     expect(find.text(t('pgp.encrypt.unchecked', {'name': 'Fixture RSA'})), findsOneWidget);
 
-    for (final key in ['ed', 'rsa', 'kemlock-ed']) {
-      final message = await decryptWith(tester, _utf8(shared), keys: [key], verifiers: ['kemlock-ed']);
+    for (final key in ['ed', 'rsa', 'klavidor-ed']) {
+      final message = await decryptWith(tester, _utf8(shared), keys: [key], verifiers: ['klavidor-ed']);
       expect(utf8.decode(message.bytes!), 'The draft is attached.\nTell me what you think before Friday.', reason: key);
       expect(message.isText, isTrue);
       // Signed inside the encryption by the vault's first key, which also got a copy
@@ -483,7 +483,7 @@ void main() {
     testWidgets("a contact's post-quantum key is encrypted to", (tester) async {
       final pgp = PgpApp(tester);
       await pgp.start(keys: ['pq-standard']);
-      await pgp.addContact(contactOf('kemlock/pgp-pq-gnupg.public.asc', id: 'c-pq', name: 'Grace, post-quantum'));
+      await pgp.addContact(contactOf('klavidor/pgp-pq-gnupg.public.asc', id: 'c-pq', name: 'Grace, post-quantum'));
       await pgp.open('encrypt');
       await pgp.tap(find.text(t('pgp.encrypt.addSomeone')));
       await pgp.tap(find.descendant(of: find.byType(AddSomeoneSheet), matching: find.text('Grace, post-quantum')));
@@ -491,7 +491,7 @@ void main() {
       await pgp.enter(t('pgp.encrypt.message'), 'To a contact, post-quantum.');
       await pgp.tap(find.text(t('pgp.encrypt.button')));
       final request = pgp.requests.last as EncryptRequest;
-      expect(request.recipients.map(base64.encode), contains(base64.encode(keyBytes('kemlock/pgp-pq-gnupg.public.asc'))));
+      expect(request.recipients.map(base64.encode), contains(base64.encode(keyBytes('klavidor/pgp-pq-gnupg.public.asc'))));
     });
 
     testWidgets('a key Klavidor cannot sign with is not offered to sign as', (tester) async {

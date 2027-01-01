@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
-import 'package:kemlock/features/spaces/space_policies_provider.dart';
-import 'package:kemlock/features/spaces/space_reports_source.dart' show offersSpaceReport, spaceReportPath;
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/website_rule.dart';
-import 'package:kemlock/platform/network.dart' show offlineProvider;
-import 'package:kemlock/router.dart';
-import 'package:kemlock_core/features/spaces/space_report_store.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
-import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:klavidor/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
+import 'package:klavidor/features/spaces/space_policies_provider.dart';
+import 'package:klavidor/features/spaces/space_reports_source.dart' show offersSpaceReport, spaceReportPath;
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/website_rule.dart';
+import 'package:klavidor/platform/network.dart' show offlineProvider;
+import 'package:klavidor/router.dart';
+import 'package:klavidor_core/features/spaces/space_report_store.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmSpaceHomeOnly;
+import 'package:klavidor_core/models/space_report_meta.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;

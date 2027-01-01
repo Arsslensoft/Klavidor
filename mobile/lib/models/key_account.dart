@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/key_account.dart';
+export 'package:klavidor_core/models/key_account.dart';

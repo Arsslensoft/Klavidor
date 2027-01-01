@@ -2,18 +2,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/theme_choice.dart';
-import 'package:kemlock/core/build_kind.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/mail/mail_apps.dart';
-import 'package:kemlock/features/settings/app_version.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/router.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/app/theme_choice.dart';
+import 'package:klavidor/core/build_kind.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/mail/mail_apps.dart';
+import 'package:klavidor/features/settings/app_version.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/router.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/pgp/pgp_kit.dart' show fixtureBytes, fixtureKeys;
@@ -165,7 +165,7 @@ void main() {
         brightness,
         '/settings',
         before: (app, session) async {
-          final parsed = await crypto.readPrivateKey(fixtureBytes(fixtureKeys['kemlock-ed']!.$1));
+          final parsed = await crypto.readPrivateKey(fixtureBytes(fixtureKeys['klavidor-ed']!.$1));
           await app.vaultStore.saveKeys([vaultKeyOf(parsed, id: 'pgp-ada', name: 'Ada Lovelace', origin: KeyOrigin.imported)], session);
           await MailAppsStore(app.vaultStore).save([
             MailApp(

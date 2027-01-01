@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../../platform/network.dart' show readAnswer;
-import 'kemlock/km_api.dart' show KmApi;
+import 'klavidor/km_api.dart' show KmApi;
 
 typedef _Answer = ({int status, Map<String, String> headers, Uint8List body});
 

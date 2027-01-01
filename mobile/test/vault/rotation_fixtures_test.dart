@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'rotation_helpers.dart' show newKit, openRaw;

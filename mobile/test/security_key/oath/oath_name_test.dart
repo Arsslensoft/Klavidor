@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/oath/oath_name.dart';
+import 'package:klavidor/security_key/oath/oath_name.dart';
 
 void main() {
   test('reads issuer and label around the first colon', () {

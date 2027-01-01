@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/i18n/icu.dart';
+import 'package:klavidor/i18n/icu.dart';
 
 /// What intl-messageformat made of the patterns, from tool/fixtures/i18n_messages.mjs.
 final _fixture = jsonDecode(File('test/fixtures/i18n/syntax.json').readAsStringSync()) as Map<String, Object?>;

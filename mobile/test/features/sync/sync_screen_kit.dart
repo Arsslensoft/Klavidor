@@ -1,21 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/sync_host.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/settings/offline_alert.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_kdf.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/app/sync_host.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/settings/offline_alert.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_kdf.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/platform/secret_clipboard.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_approval_notice.dart';
@@ -47,8 +47,8 @@ class FakeSyncNotifier extends SyncNotifier {
 Override fakeSync(SyncSnapshot snapshot) => syncProvider.overrideWith(() => FakeSyncNotifier(snapshot));
 
 /// The folder the sheet tests type in, and the server path of a file in it.
-const folder = 'https://dav.example.com/files/me/Kemlock/';
-String folderPath(String file) => '/files/me/Kemlock/$file';
+const folder = 'https://dav.example.com/files/me/Klavidor/';
+String folderPath(String file) => '/files/me/Klavidor/$file';
 
 /// The key of the button that opens the sheet under test.
 const openSheetKey = Key('open-sheet');

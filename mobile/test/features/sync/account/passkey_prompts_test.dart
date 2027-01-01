@@ -4,22 +4,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/fingerprint_check.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/account/passkey_prompts.dart';
-import 'package:kemlock/features/sync/kemlock/km_passkey.dart';
-import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
-import 'package:kemlock/features/sync/kemlock/km_sso.dart' show KmBrowserAuth;
-import 'package:kemlock/features/sync/kemlock/km_trust.dart';
-import 'package:kemlock/features/sync/kemlock_flow.dart';
-import 'package:kemlock/platform/device_keys.dart';
+import 'package:klavidor/crypto/account/fingerprint_check.dart';
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/account/passkey_prompts.dart';
+import 'package:klavidor/features/sync/klavidor/km_passkey.dart';
+import 'package:klavidor/features/sync/klavidor/km_secret_key_entry.dart' show KmEmergencySheetText;
+import 'package:klavidor/features/sync/klavidor/km_sso.dart' show KmBrowserAuth;
+import 'package:klavidor/features/sync/klavidor/km_trust.dart';
+import 'package:klavidor/features/sync/klavidor_flow.dart';
+import 'package:klavidor/platform/device_keys.dart';
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../helpers/test_app.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
-import '../kemlock/km_phone_kit.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
+import '../klavidor/km_phone_kit.dart';
 import 'account_kit.dart';
 
 const _address = 'https://kem.example.com';
@@ -62,7 +62,7 @@ void main() {
       tester,
     ) async {
       final store = VaultKmSecretKeyStore(KmMemoryValues());
-      final flow = _flow(FakeKemlockAccountServer(userId: accountUserId).client, store);
+      final flow = _flow(FakeKlavidorAccountServer(userId: accountUserId).client, store);
       await tester.runAsync(() => flow.connect(_address, accountEmail));
       final key = KmSecretKeyV2.generate();
       final text = key.format();
@@ -86,7 +86,7 @@ void main() {
   }
 
   testWidgets('a sheet of another account is refused, and the key of this one is handed over', (tester) async {
-    final flow = _flow(FakeKemlockAccountServer(userId: accountUserId).client);
+    final flow = _flow(FakeKlavidorAccountServer(userId: accountUserId).client);
     await tester.runAsync(() => flow.connect(_address, accountEmail));
     final key = KmSecretKeyV2.generate();
     String sheet(String email) => KmEmergencySheetText(
@@ -118,7 +118,7 @@ void main() {
     await tester.ensureVisible(nothing);
     await tester.tap(nothing);
     await tester.pumpAndSettle();
-    expect(find.text(t('kemlock.passkeyPrompt.nothingWarning')), findsOneWidget);
+    expect(find.text(t('klavidor.passkeyPrompt.nothingWarning')), findsOneWidget);
     expect(answers, isEmpty);
     expect(tester.widget(find.byKey(const ValueKey('passkey-warning-go-on'))), isNot(isA<FilledButton>()));
 
@@ -151,7 +151,7 @@ void main() {
 
   testWidgets('an older copy stays refused unless the person goes past the warning', (tester) async {
     final answers = await ask(tester, (prompts) => prompts.takeBackRefusal());
-    expect(find.text(t('kemlock.passkeyPrompt.takeBack.body')), findsOneWidget);
+    expect(find.text(t('klavidor.passkeyPrompt.takeBack.body')), findsOneWidget);
     expect(tester.widget(find.byKey(const ValueKey('passkey-warning-go-on'))), isNot(isA<FilledButton>()));
 
     await tester.tap(find.byKey(const ValueKey('passkey-warning-back')));

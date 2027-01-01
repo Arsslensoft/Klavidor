@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
+import 'package:klavidor_core/vault/item_links.dart' show codeOfLogin;
 
 import '../core/ids.dart';
 import '../core/public_suffixes.dart';

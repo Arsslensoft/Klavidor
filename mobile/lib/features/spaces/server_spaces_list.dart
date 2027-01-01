@@ -14,8 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
-import '../sync/kemlock/km_api.dart' show KmError, KmLimit, KmProblem, kmLimitOf;
-import '../sync/kemlock_server_spaces.dart';
+import '../sync/klavidor/km_api.dart' show KmError, KmLimit, KmProblem, kmLimitOf;
+import '../sync/klavidor_server_spaces.dart';
 import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet_frame.dart';
 import '../sync/sync_store.dart' show syncProvider;
@@ -79,8 +79,8 @@ abstract interface class ServerSpacesSource {
 }
 
 /// The source of the open vault's server spaces, or null when it has none to show: the vault's sync with Klavidor Server
-/// gives it (`kemlockServerSpacesSourceProvider`). A test overrides it.
-final serverSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) => ref.watch(kemlockServerSpacesSourceProvider));
+/// gives it (`klavidorServerSpacesSourceProvider`). A test overrides it.
+final serverSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) => ref.watch(klavidorServerSpacesSourceProvider));
 
 /// The key of the notice that the account is in two spaces, one of which allows only one, for tests.
 const serverSpacesLeaveOneKey = ValueKey('server-spaces-leave-one');
@@ -153,7 +153,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     }
     final sync = ref.read(syncProvider.notifier);
     final session = ref.read(vaultControllerProvider).session;
-    final account = sync.snapshot.settings?.kemlock?.accountId;
+    final account = sync.snapshot.settings?.klavidor?.accountId;
     try {
       final entries = await source.load();
       if (session != null) {

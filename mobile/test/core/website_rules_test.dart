@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/website_rules.dart';
-import 'package:kemlock/features/autofill/autofill_copy.dart' show sharedHosts;
-import 'package:kemlock/models/website_rule.dart';
+import 'package:klavidor/core/website_rules.dart';
+import 'package:klavidor/features/autofill/autofill_copy.dart' show sharedHosts;
+import 'package:klavidor/models/website_rule.dart';
 
 typedef _Json = Map<String, Object?>;
 

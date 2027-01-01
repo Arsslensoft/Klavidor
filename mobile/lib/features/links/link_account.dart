@@ -6,12 +6,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../crypto/account/encoding.dart' show MalformedException, Owner;
-import '../sync/kemlock/km_models.dart' show KemlockTarget;
+import '../sync/klavidor/km_models.dart' show KlavidorTarget;
 import '../sync/sync_store.dart' show syncProvider;
 
 /// The user owner of the Klavidor Server account [target] signs in to; null without a target, or for an account id that
 /// is not a UUID.
-Owner? linkOwnerOf(KemlockTarget? target) {
+Owner? linkOwnerOf(KlavidorTarget? target) {
   if (target == null) {
     return null;
   }
@@ -24,4 +24,4 @@ Owner? linkOwnerOf(KemlockTarget? target) {
 
 /// The open vault's Klavidor Server account owner, for `account:` of the core's link functions; null when the vault does not
 /// sync to a server.
-final linkAccountProvider = Provider<Owner?>((ref) => linkOwnerOf(ref.watch(syncProvider.select((sync) => sync.settings?.kemlock))));
+final linkAccountProvider = Provider<Owner?>((ref) => linkOwnerOf(ref.watch(syncProvider.select((sync) => sync.settings?.klavidor))));

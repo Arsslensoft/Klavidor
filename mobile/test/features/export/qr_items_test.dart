@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/qr_items.dart';
-import 'package:kemlock/features/export/space_export.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_file.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/export/qr_items.dart';
+import 'package:klavidor/features/export/space_export.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_file.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 const _own = Login(id: 'l1', name: 'Mine', password: 'p', addedAt: 0);
 const _inSpace = Login(id: 'l2', name: 'Shared', password: 'p', spaceId: 'locked', addedAt: 0);

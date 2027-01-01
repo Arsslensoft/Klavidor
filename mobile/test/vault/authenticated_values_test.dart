@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/ml_kem.dart';
-import 'package:kemlock/vault/biometrics.dart';
-import 'package:kemlock/vault/sealed_value.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/ml_kem.dart';
+import 'package:klavidor/vault/biometrics.dart';
+import 'package:klavidor/vault/sealed_value.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../helpers/old_biometric_entry.dart';
 import 'old_vault.dart';

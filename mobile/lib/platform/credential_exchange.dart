@@ -4,10 +4,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_parts/kemlock_parts.dart' as parts;
-import 'package:kemlock_ports/kemlock_ports.dart' show CredentialExport, CredentialTransfer;
+import 'package:klavidor_parts/klavidor_parts.dart' as parts;
+import 'package:klavidor_ports/klavidor_ports.dart' show CredentialExport, CredentialTransfer;
 
-export 'package:kemlock_ports/kemlock_ports.dart'
+export 'package:klavidor_ports/klavidor_ports.dart'
     show
         CredentialExport,
         CredentialExportException,
@@ -93,7 +93,7 @@ class ChannelIosCredentialExchange implements IosCredentialExchange {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/credential_exchange');
+  static const _channel = MethodChannel('com.klavidor.app/credential_exchange');
   final _incoming = StreamController<String>.broadcast();
 
   /// What makes the payload of the export under way, held until the system asks for it, once.

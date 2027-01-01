@@ -17,7 +17,7 @@ final class UnlockKeyChannelTests: XCTestCase {
 
   private func requireKeychain() throws {
     let item: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kemlock.app.tests", kSecAttrAccount as String: UUID().uuidString,
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.klavidor.app.tests", kSecAttrAccount as String: UUID().uuidString,
     ]
     let status = SecItemAdd(item.merging([kSecValueData as String: Data([1])]) { first, _ in first } as CFDictionary, nil)
     SecItemDelete(item as CFDictionary)
@@ -101,7 +101,7 @@ final class UnlockKeyChannelTests: XCTestCase {
       ]
       XCTAssertNotNil(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
     }
-    let other: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kemlock.app.tests", kSecAttrAccount as String: "main"]
+    let other: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.klavidor.app.tests", kSecAttrAccount as String: "main"]
     SecItemAdd(other.merging([kSecValueData as String: Data([1])]) { first, _ in first } as CFDictionary, nil)
     defer {
       SecItemDelete(other as CFDictionary)

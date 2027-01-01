@@ -9,13 +9,13 @@
 # standard key's changes and the ML-KEM-768+X25519 subkey:
 #
 #   docker run --rm -v "$PWD/tool/keys:/tool:ro" -v "<keys>:/keys:ro" -e KEYS=/keys \
-#     kemlock-sq:1.5.0 sh /tool/pq_edit_check.sh
+#     klavidor-sq:1.5.0 sh /tool/pq_edit_check.sh
 #
 # and in the image of tool/keys/docker/gnupg-2.5.24.Dockerfile, for the
 # Kyber subkey:
 #
 #   docker run --rm -v "$PWD/tool/keys:/tool:ro" -v "<keys>:/keys:ro" -e KEYS=/keys \
-#     kemlock-gnupg:2.5.24 sh /tool/pq_edit_check.sh
+#     klavidor-gnupg:2.5.24 sh /tool/pq_edit_check.sh
 #
 # With sq, each changed standard key must inspect without a warning and
 # lint clean, show its change (the new expiry, the user ID, the subkey, the

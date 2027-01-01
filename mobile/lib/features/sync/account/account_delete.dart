@@ -16,18 +16,18 @@ import '../../../platform/push.dart' show pushTokensProvider;
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
-import '../kemlock/km_account.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_host.dart' show kmAccountKeys;
-import '../kemlock_move.dart';
-import '../kemlock_push.dart' show stopPushOfLastAccount;
+import '../klavidor/km_account.dart';
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_host.dart' show kmAccountKeys;
+import '../klavidor_move.dart';
+import '../klavidor_push.dart' show stopPushOfLastAccount;
 import '../sync.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
-import 'kemlock_replace_note.dart';
-import 'kemlock_secret_keys.dart';
+import 'klavidor_replace_note.dart';
+import 'klavidor_secret_keys.dart';
 
 /// Whether what was typed is the account's address: the check that this is no slip of a finger.
 bool confirmsEmail(String typed, String email) {
@@ -35,16 +35,16 @@ bool confirmsEmail(String typed, String email) {
   return wanted.isNotEmpty && typed.trim().toLowerCase() == wanted;
 }
 
-class KemlockDeleteSheet extends ConsumerStatefulWidget {
-  const KemlockDeleteSheet({super.key, required this.profile});
+class KlavidorDeleteSheet extends ConsumerStatefulWidget {
+  const KlavidorDeleteSheet({super.key, required this.profile});
 
   final KmProfile profile;
 
   @override
-  ConsumerState<KemlockDeleteSheet> createState() => _KemlockDeleteSheetState();
+  ConsumerState<KlavidorDeleteSheet> createState() => _KlavidorDeleteSheetState();
 }
 
-class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with AccountRun<KemlockDeleteSheet> {
+class _KlavidorDeleteSheetState extends ConsumerState<KlavidorDeleteSheet> with AccountRun<KlavidorDeleteSheet> {
   final _typed = TextEditingController();
   final _password = TextEditingController();
   final _proof = TextEditingController();
@@ -79,19 +79,19 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
       (!_profile.hasPassword || (_password.text.isNotEmpty && (!_profile.twoStep || _proof.text.trim().isNotEmpty)));
 
   Future<void> _mailCode() async {
-    final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
+    final sent = await run((connection, account) => klavidorAccountChanges(ref, connection).mailProofCode().then((_) => true));
     if (sent == true && mounted) setState(() => _sent = true);
   }
 
   Future<void> _delete() async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     final session = ref.read(vaultControllerProvider).session;
     if (keys == null || target == null || session == null) return;
     final controller = ref.read(vaultControllerProvider.notifier);
     final vault = ref.read(vaultStoreProvider);
     final store = ref.read(syncProvider.notifier);
-    final move = ref.read(kemlockMoveProvider.notifier);
+    final move = ref.read(klavidorMoveProvider.notifier);
     final vaults = ref.read(vaultRegistryProvider);
     final push = ref.read(pushTokensProvider);
     final bool? erased;
@@ -101,7 +101,7 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
       if (!mounted) return held.wipeKeys();
       try {
         erased = await run((connection, account) async {
-          await kemlockAccountChanges(
+          await klavidorAccountChanges(
             ref,
             connection,
           ).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
@@ -119,15 +119,15 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     // make. Not if the vault locked meanwhile: what is removed below would be whichever vault is open now
     if (erased != true || !controller.stillOpen(session)) return;
     // An unfinished replacement of the vault key goes too: it is of an account that is gone
-    for (final key in [...kmAccountKeys, keyKemlockSecretKeys, keyKemlockReplaceNote]) {
+    for (final key in [...kmAccountKeys, keyKlavidorSecretKeys, keyKlavidorReplaceNote]) {
       vault.removeEncryptedValue(key);
     }
     keys.clearKeys();
-    await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+    await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(klavidor: null), session);
     unawaited(stopPushOfLastAccount(vaults, push));
     // An unfinished move goes with the account, or the vault's own entries would wait for it for ever
     move.forget();
-    await store.forgetScope(kemlockScope, session);
+    await store.forgetScope(klavidorScope, session);
     if (mounted) Navigator.of(context).maybePop();
   }
 
@@ -168,33 +168,33 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
       canPop: !busy,
       child: SyncSheetFrame(
         icon: Icon(Icons.delete_forever_outlined, color: p.error),
-        title: context.t('kemlock.acct.delete.title'),
+        title: context.t('klavidor.acct.delete.title'),
         actions: [
           accountClose(context, busy: busy),
           FilledButton(
             key: const ValueKey('account-delete-confirm'),
             style: FilledButton.styleFrom(backgroundColor: p.error, foregroundColor: p.onError),
             onPressed: _ready ? _delete : null,
-            child: Text(context.t('kemlock.acct.delete.confirm')),
+            child: Text(context.t('klavidor.acct.delete.confirm')),
           ),
         ],
         children: [
-          AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.delete.warning'))),
-          SheetText(context.t('kemlock.acct.delete.body')),
+          AppAlert(severity: AlertSeverity.error, child: Text(context.t('klavidor.acct.delete.warning'))),
+          SheetText(context.t('klavidor.acct.delete.body')),
           ?alert,
-          if (!_profile.hasPassword) SheetText(context.t('kemlock.acct.delete.noPassword')),
-          if (_signInFirst) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.delete.signInFirst'))),
+          if (!_profile.hasPassword) SheetText(context.t('klavidor.acct.delete.noPassword')),
+          if (_signInFirst) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.delete.signInFirst'))),
           ...[
             CheckRow(
               key: const ValueKey('account-delete-understood'),
               value: _understood,
               onChanged: busy ? null : (on) => setState(() => _understood = on),
-              title: context.t('kemlock.acct.delete.understood'),
+              title: context.t('klavidor.acct.delete.understood'),
             ),
             accountField(
               context,
               controller: _typed,
-              label: context.t('kemlock.acct.delete.typed', {'email': _profile.email}),
+              label: context.t('klavidor.acct.delete.typed', {'email': _profile.email}),
               enabled: !busy,
               keyboard: TextInputType.emailAddress,
               fieldKey: const ValueKey('account-delete-typed'),
@@ -203,7 +203,7 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
               accountField(
                 context,
                 controller: _password,
-                label: context.t('kemlock.acct.password.current'),
+                label: context.t('klavidor.acct.password.current'),
                 enabled: !busy,
                 obscure: true,
                 autofill: const [AutofillHints.password],

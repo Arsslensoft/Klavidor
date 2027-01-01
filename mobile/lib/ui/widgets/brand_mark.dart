@@ -12,7 +12,7 @@ class BrandMark extends StatelessWidget {
 
   final double size;
 
-  static const asset = 'assets/brand/kemlock-icon.svg';
+  static const asset = 'assets/brand/klavidor-icon.svg';
 
   @override
   Widget build(BuildContext context) {

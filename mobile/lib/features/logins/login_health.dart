@@ -2,7 +2,7 @@
 // (docs/security-reports.md, `features/security/security_report.dart`) laid over the logins they name. The hub lists the same
 // findings by report.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 import '../security/security_report.dart';
 

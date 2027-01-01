@@ -3,20 +3,20 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/breaches/hibp.dart';
-import 'package:kemlock/features/security/report_settings.dart';
-import 'package:kemlock/features/settings/offline_alert.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/settings/settings_page.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/breaches/hibp.dart';
+import 'package:klavidor/features/security/report_settings.dart';
+import 'package:klavidor/features/settings/offline_alert.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/settings/settings_page.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/breaches/breach_kit.dart' show fixtureBreachList;
@@ -25,8 +25,8 @@ import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 import 'flow_kit.dart';
 
-const _dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const _syncPath = '/files/me/Kemlock/$syncFile';
+const _dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const _syncPath = '/files/me/Klavidor/$syncFile';
 
 Finder _switchOf(String primary) => find.descendant(of: find.widgetWithText(GroupRow, primary), matching: find.byType(Switch));
 

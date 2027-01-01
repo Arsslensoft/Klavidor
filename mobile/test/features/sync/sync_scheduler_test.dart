@@ -8,28 +8,28 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/storage/preferences_backend.dart' show keyReadAgain;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/spaces/space_head_store.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_scheduler.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/pending_deletions.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/storage/preferences_backend.dart' show keyReadAgain;
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/spaces/space_head_store.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_scheduler.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/pending_deletions.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../../vault/fast_kdf.dart';
 import 'fake_webdav.dart';
 
-const dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const path = '/files/me/Kemlock/$syncFile';
+const dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const path = '/files/me/Klavidor/$syncFile';
 final unlockedAt = DateTime.utc(2026, 10, 16, 12);
 
 OtpAccount acct(String id, {String? spaceId}) => OtpAccount(id: id, issuer: id, label: '', secret: 'S$id', spaceId: spaceId, addedAt: 1);
@@ -417,7 +417,7 @@ void main() {
       );
       await s.scheduler.idle;
 
-      expect(ids((await s.remote('/files/me/Kemlock/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
+      expect(ids((await s.remote('/files/me/Klavidor/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
       expect(ids((await s.remote())!.accounts), ['phone']);
       expect(s.snapshot.status.keys, unorderedEquals([personalScope, 'fam']));
     });
@@ -474,7 +474,7 @@ void main() {
       final personalKey = s.snapshot.settings!.personal!.key;
 
       expect(ids((await s.remote(path, personalKey))!.accounts), ['mine']);
-      expect(ids((await s.remote('/files/me/Kemlock/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
+      expect(ids((await s.remote('/files/me/Klavidor/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
       final states = await s.store.loadScopeStates(s.session);
       expect(states[personalScope]?.known, ['mine']);
       expect(states['fam']?.known, ['shared']);
@@ -502,15 +502,15 @@ void main() {
       );
 
       // The space's file is never written, so the vault's own ids never reach it
-      expect(await s.remote('/files/me/Kemlock/${spaceFile(personalScope)}', spaceKey), isNull);
+      expect(await s.remote('/files/me/Klavidor/${spaceFile(personalScope)}', spaceKey), isNull);
       expect((await s.store.loadScopeStates(s.session))[personalScope]?.known, ['mine']);
     });
 
     test('keeps the vault’s and another space’s entries when a space’s file holds others under their ids', () async {
       final famKey = b64(randomBytes(32));
       final workKey = b64(randomBytes(32));
-      const famPath = '/files/me/Kemlock/backmycodes-space-fam.json';
-      const workPath = '/files/me/Kemlock/backmycodes-space-work.json';
+      const famPath = '/files/me/Klavidor/backmycodes-space-fam.json';
+      const workPath = '/files/me/Klavidor/backmycodes-space-work.json';
       Space space(String id, String key) => Space(
         id: id,
         name: id,
@@ -578,7 +578,7 @@ void main() {
 
       expect(s.snapshot.status[personalScope], const ScopeStatus(problem: SyncProblem.insecure));
       expect(s.snapshot.status['fam']?.problem, isNull);
-      expect(ids((await s.remote('/files/me/Kemlock/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
+      expect(ids((await s.remote('/files/me/Klavidor/${spaceFile('fam')}', spaceKey))!.accounts), ['shared']);
     });
 
     test('is dropped when it raced a change the user made, and runs again with it', () async {

@@ -8,7 +8,7 @@
 #
 #   tool/pgp/make_fixtures.sh <new directory>      (from mobile/)
 #
-# The keys of test/fixtures/keys/gnupg and test/fixtures/keys/kemlock are
+# The keys of test/fixtures/keys/gnupg and test/fixtures/keys/klavidor are
 # imported into a throwaway GNUPGHOME, never regenerated. Four keys are new
 # and are written beside the messages: one with a signing subkey, an RSA
 # 1024 key, a NIST P-256 key, and the Ed25519 fixture key exported with
@@ -37,8 +37,8 @@ export GNUPGHOME
 gpg --version | head -2 > versions.txt
 q() { gpg --batch --no-tty --pinentry-mode loopback --trust-model always "$@"; }
 
-for k in gnupg/ed25519 gnupg/rsa3072 gnupg/ed25519-protected gnupg/rsa3072-protected kemlock/pgp-ed25519.unprotected kemlock/pgp-rsa4096.unprotected; do
-  case $k in kemlock/*) f=$KEYS/$k.asc ;; *) f=$KEYS/$k.secret.asc ;; esac
+for k in gnupg/ed25519 gnupg/rsa3072 gnupg/ed25519-protected gnupg/rsa3072-protected klavidor/pgp-ed25519.unprotected klavidor/pgp-rsa4096.unprotected; do
+  case $k in klavidor/*) f=$KEYS/$k.asc ;; *) f=$KEYS/$k.secret.asc ;; esac
   q --passphrase "$PASS" --import "$f"
 done
 
@@ -47,8 +47,8 @@ RSA=EA29C79D1C6570277907BB485D49D28C8EFC2F98
 EDP=1BB5EC3961E61EE44F919AB63FCD57EBA0308CA9
 RSAP=40563A0693F24839F76000FE6D181E7A2C932FEA
 fpr_of() { gpg --show-keys --with-colons "$1" | awk -F: '/^fpr/ {print $10; exit}'; }
-KED=$(fpr_of "$KEYS/kemlock/pgp-ed25519.public.asc")
-KRSA=$(fpr_of "$KEYS/kemlock/pgp-rsa4096.public.asc")
+KED=$(fpr_of "$KEYS/klavidor/pgp-ed25519.public.asc")
+KRSA=$(fpr_of "$KEYS/klavidor/pgp-rsa4096.public.asc")
 
 # ─── The plain inputs ─────────────────────────────────────────────────────────
 # A text with what clear-signing has to get right: a line starting with a
@@ -99,8 +99,8 @@ enc to-rsa3072.seipd.gpg --rfc4880 -r $RSA
 enc to-rsa3072.ocb.gpg --force-ocb -r $RSA
 enc to-two.gpg --rfc4880 -r $ED -r $RSA
 enc hidden.gpg --rfc4880 --throw-keyids -r $ED
-enc to-kemlock-ed25519.gpg -r $KED
-enc to-kemlock-rsa4096.gpg -r $KRSA
+enc to-klavidor-ed25519.gpg -r $KED
+enc to-klavidor-rsa4096.gpg -r $KRSA
 enc to-protected-ed25519.gpg --rfc4880 -r $EDP
 enc to-protected-rsa3072.gpg --rfc4880 -r $RSAP
 enc to-signing-subkey.gpg --rfc4880 -r $SUB

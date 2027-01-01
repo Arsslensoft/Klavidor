@@ -28,7 +28,7 @@ if [ -e "$OUT" ]; then
 fi
 [ -f "$KEYS/ed25519" ] || { echo "run this from mobile/" >&2; exit 1; }
 
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/kemlock-sshsig.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/klavidor-sshsig.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 chmod 700 "$WORK"
 for k in ed25519 rsa3072 ecdsa256 ecdsa384 ecdsa521; do

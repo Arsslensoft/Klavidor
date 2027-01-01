@@ -14,8 +14,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  kemlock_ports:
-    path: ../kemlock_ports
+  klavidor_ports:
+    path: ../klavidor_ports
 
 dev_dependencies:
   flutter_test:

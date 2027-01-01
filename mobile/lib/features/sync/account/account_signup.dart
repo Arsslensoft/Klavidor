@@ -26,10 +26,10 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../lock/password_strength.dart';
 import '../certificate_trust.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_register.dart';
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock_flow.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_register.dart';
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor_flow.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail, passwordProblem;
@@ -65,8 +65,8 @@ bool _sameServer(String typed, Uri link) {
   }
 }
 
-class KemlockSignUp extends ConsumerStatefulWidget {
-  const KemlockSignUp({
+class KlavidorSignUp extends ConsumerStatefulWidget {
+  const KlavidorSignUp({
     super.key,
     required this.server,
     required this.email,
@@ -95,10 +95,10 @@ class KemlockSignUp extends ConsumerStatefulWidget {
   final ValueChanged<String> onDone;
 
   @override
-  ConsumerState<KemlockSignUp> createState() => _KemlockSignUpState();
+  ConsumerState<KlavidorSignUp> createState() => _KlavidorSignUpState();
 }
 
-class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
+class _KlavidorSignUpState extends ConsumerState<KlavidorSignUp> {
   late final TextEditingController _email = TextEditingController(text: widget.email);
   final _name = TextEditingController();
   final _password = TextEditingController();
@@ -178,7 +178,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       _notice = null;
       _wayOut = false;
     });
-    final http.Client client = ref.read(kemlockClientFactoryProvider)(widget.pin);
+    final http.Client client = ref.read(klavidorClientFactoryProvider)(widget.pin);
     try {
       final server = kmServerUrl(_server);
       return await action(KmApi(client, clock: ref.read(clockProvider)), server);
@@ -228,7 +228,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   /// kept already. A key made for them before, whose account the server may have made, is used again: its sheet stays
   /// good. A password the registration would refuse is said before there is a sheet to keep.
   Future<void> _create() async {
-    final keys = kemlockSecretKeysOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
     if (keys == null) return;
     final Uri server;
     try {
@@ -261,11 +261,11 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
 
   Future<void> _register() async {
     final shown = _key;
-    final keys = kemlockSecretKeysOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
     if (shown == null || keys == null) return;
     // A copy of its own: the sheet closing wipes the field's key while the registration may still be using it
     final key = KmSecretKeyV2.fromBytes(shown.bytes);
-    final parts = ref.read(kemlockSetupPartsProvider);
+    final parts = ref.read(klavidorSetupPartsProvider);
     final email = _email.text.trim();
     final token = _invitation!.token;
     final address = _server;
@@ -324,7 +324,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
 
   /// The person said the server was set up again: its identity key is forgotten, and the account is asked for again.
   Future<void> _setUpAgain() async {
-    final keys = kemlockSecretKeysOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
     if (keys == null) return;
     final forgot = await _run((_, server) => keys.forgetServerIdentity(server).then((_) => true));
     if (forgot == true && mounted) await _create();
@@ -332,7 +332,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
 
   Future<void> _resend() async {
     final ok = await _run((api, server) => resendKmConfirmation(api, server, _madeFor).then((_) => true));
-    if (ok == true && mounted) setState(() => _notice = context.t('kemlock.acct.register.resent'));
+    if (ok == true && mounted) setState(() => _notice = context.t('klavidor.acct.register.resent'));
   }
 
   /// Asks about the server's certificate where it may be why the server wasn't reached; looks again each time.
@@ -350,9 +350,9 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   };
 
   Widget? get _alert {
-    if (_signInInstead) return AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.register.signInInstead')));
+    if (_signInInstead) return AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.register.signInInstead')));
     if (_error case KmRegisterError(issue: KmRegisterIssue.serverChanged) && final problem) {
-      return KemlockWayOut(
+      return KlavidorWayOut(
         wayOut: 'setUpAgain',
         problem: accountProblemText(context, problem),
         confirming: _wayOut,
@@ -395,25 +395,25 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       canPop: !_busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.person_add_alt_1_outlined),
-        title: context.t('kemlock.acct.register.title'),
+        title: context.t('klavidor.acct.register.title'),
         leading: TextButton(
           key: const ValueKey('signup-back'),
           style: inheritButtonStyle(context),
           onPressed: _busy ? null : widget.onBack,
-          child: Text(context.t('kemlock.back')),
+          child: Text(context.t('klavidor.back')),
         ),
         actions: [
           FilledButton(
             key: const ValueKey('signup-create'),
             onPressed: _ready ? _create : null,
-            child: Text(context.t('kemlock.acct.register.create')),
+            child: Text(context.t('klavidor.acct.register.create')),
           ),
         ],
         children: [
           SheetText(
             _server.isEmpty
-                ? context.t('kemlock.acct.register.bodyByLink')
-                : context.t('kemlock.acct.register.body', {'host': kmHost(_server)}),
+                ? context.t('klavidor.acct.register.bodyByLink')
+                : context.t('klavidor.acct.register.body', {'host': kmHost(_server)}),
           ),
           ?_alert,
           if (_signInInstead)
@@ -422,33 +422,33 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
               child: OutlinedButton(
                 key: const ValueKey('signup-sign-in'),
                 onPressed: _busy ? null : () => widget.onDone(_email.text.trim()),
-                child: Text(context.t('kemlock.acct.register.toSignIn')),
+                child: Text(context.t('klavidor.acct.register.toSignIn')),
               ),
             ),
           ?_certificate,
-          if (_open == false) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.register.closed'))),
+          if (_open == false) AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.register.closed'))),
           // Also with no address typed, which the link gives
           if (_open == false || widget.server.trim().isEmpty)
             accountField(
               context,
               controller: _token,
-              label: context.t('kemlock.acct.register.invite'),
+              label: context.t('klavidor.acct.register.invite'),
               enabled: !_busy,
               keyboard: TextInputType.url,
               fieldKey: const ValueKey('signup-invite'),
             ),
-          if (_invitation == null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.register.inviteBad'))),
+          if (_invitation == null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('klavidor.acct.register.inviteBad'))),
           if (_otherServer case final link?)
             AppAlert(
               severity: AlertSeverity.warning,
               child: Text(
-                context.t('kemlock.acct.register.inviteOtherServer', {'link': kmHost(link.toString()), 'server': kmHost(widget.server)}),
+                context.t('klavidor.acct.register.inviteOtherServer', {'link': kmHost(link.toString()), 'server': kmHost(widget.server)}),
               ),
             ),
           accountField(
             context,
             controller: _email,
-            label: context.t('kemlock.field.email'),
+            label: context.t('klavidor.field.email'),
             enabled: !_busy,
             keyboard: TextInputType.emailAddress,
             fieldKey: const ValueKey('signup-email'),
@@ -456,17 +456,17 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           accountField(
             context,
             controller: _name,
-            label: context.t('kemlock.acct.register.name'),
+            label: context.t('klavidor.acct.register.name'),
             enabled: !_busy,
             fieldKey: const ValueKey('signup-name'),
           ),
           accountField(
             context,
             controller: _password,
-            label: context.t('kemlock.field.password'),
+            label: context.t('klavidor.field.password'),
             enabled: !_busy,
             obscure: true,
-            helper: context.t('kemlock.acct.register.passwordHelper', {'min': kmMasterPasswordMin}),
+            helper: context.t('klavidor.acct.register.passwordHelper', {'min': kmMasterPasswordMin}),
             fieldKey: const ValueKey('signup-password'),
           ),
           accountField(
@@ -481,18 +481,18 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
             const StrengthUnavailable()
           else if (problem != null && problem.isNotEmpty)
             Text(
-              context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin}),
+              context.t('klavidor.acct.password.problem.$problem', {'min': kmMasterPasswordMin}),
               key: const ValueKey('signup-problem'),
               style: AppType.caption.copyWith(color: context.palette.error),
             ),
-          SheetText(context.t('kemlock.acct.register.noRecovery')),
+          SheetText(context.t('klavidor.acct.register.noRecovery')),
           if (_busy)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
                 const LinearProgressIndicator(),
-                if (_deriving) Text(context.t('kemlock.deriving'), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
+                if (_deriving) Text(context.t('klavidor.deriving'), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
               ],
             ),
         ],
@@ -504,19 +504,21 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     canPop: !_busy,
     child: SyncSheetFrame(
       icon: const Icon(Icons.mark_email_read_outlined),
-      title: context.t('kemlock.acct.register.doneTitle'),
+      title: context.t('klavidor.acct.register.doneTitle'),
       actions: [
         FilledButton(
           key: const ValueKey('signup-continue'),
           onPressed: _busy ? null : () => widget.onDone(_madeFor),
-          child: Text(context.t('kemlock.acct.register.toSignIn')),
+          child: Text(context.t('klavidor.acct.register.toSignIn')),
         ),
       ],
       children: [
         AppAlert(
           severity: AlertSeverity.success,
           child: Text(
-            context.t(made.confirmationRequired ? 'kemlock.acct.register.confirmMail' : 'kemlock.acct.register.ready', {'email': _madeFor}),
+            context.t(made.confirmationRequired ? 'klavidor.acct.register.confirmMail' : 'klavidor.acct.register.ready', {
+              'email': _madeFor,
+            }),
           ),
         ),
         ?_alert,
@@ -527,7 +529,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
             child: TextButton(
               key: const ValueKey('signup-resend'),
               onPressed: _busy ? null : _resend,
-              child: Text(context.t('kemlock.acct.register.resend')),
+              child: Text(context.t('klavidor.acct.register.resend')),
             ),
           ),
         if (_busy) const LinearProgressIndicator(),

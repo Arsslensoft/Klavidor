@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/contacts/contact_key_info.dart' show contactKeyInfo;
-import 'package:kemlock_core/features/import/import_merge.dart' show addingImported;
-import 'package:kemlock_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/report_settings.dart';
-import 'package:kemlock_core/models/trash.dart';
-import 'package:kemlock_core/vault/item_links.dart';
-import 'package:kemlock_core/vault/trash.dart';
+import 'package:klavidor_core/features/contacts/contact_key_info.dart' show contactKeyInfo;
+import 'package:klavidor_core/features/import/import_merge.dart' show addingImported;
+import 'package:klavidor_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/report_settings.dart';
+import 'package:klavidor_core/models/trash.dart';
+import 'package:klavidor_core/vault/item_links.dart';
+import 'package:klavidor_core/vault/trash.dart';
 
 import '../core/ids.dart';
 import '../core/providers.dart';
@@ -40,15 +40,15 @@ import '../features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../features/spaces/space_bridge.dart' show SpaceOnServerNote;
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../features/sync/attachment_names.dart';
-import '../features/sync/kemlock/km_cache.dart';
-import '../features/sync/kemlock/km_files.dart'
+import '../features/sync/klavidor/km_cache.dart';
+import '../features/sync/klavidor/km_files.dart'
     show KmFiles, kmAttachmentKey, kmCopyScopedFile, kmReadScopedFile, kmServerFileId, kmUnnamedFile;
-import '../features/sync/kemlock/km_kinds.dart' show kmItemId;
-import '../features/sync/kemlock/km_move.dart' show kmRefusedIds;
-import '../features/sync/kemlock/km_session.dart' show keyKemlockCache;
-import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
-import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
-import '../features/sync/kemlock_host_factory.dart' show VaultKmFiles;
+import '../features/sync/klavidor/km_kinds.dart' show kmItemId;
+import '../features/sync/klavidor/km_move.dart' show kmRefusedIds;
+import '../features/sync/klavidor/km_session.dart' show keyKlavidorCache;
+import '../features/sync/klavidor/km_trust.dart' show kmTrustTag, kmTrustTags;
+import '../features/sync/klavidor_flow.dart' show kmDeviceKeyTag;
+import '../features/sync/klavidor_host_factory.dart' show VaultKmFiles;
 import '../features/sync/sync.dart' show Space;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
@@ -466,7 +466,7 @@ class VaultController extends Notifier<VaultState> {
     return VaultInfo(id: id, name: vaults.vaultName(id), hidden: !vaults.isListed(id));
   }
 
-  /// kemlock-core's `stampChanged`, looking only at the entries of [next] that aren't the very ones [previous] holds: comparing
+  /// klavidor-core's `stampChanged`, looking only at the entries of [next] that aren't the very ones [previous] holds: comparing
   /// every entry of a large vault on each change held up the screen.
   List<T> _stamp<T extends VaultEntry<T>>(List<T> next, List<T> previous, {int? at}) {
     final held = {for (final entry in previous) entry.id: entry};
@@ -862,7 +862,7 @@ class VaultController extends Notifier<VaultState> {
   /// last, setup comes next (with all device-wide registrations cleared).
   void deleteVault() {
     final id = _vaults.active;
-    final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
+    final accountId = ref.read(syncProvider).settings?.klavidor?.accountId;
     final storage = ref.read(keyValueStoreProvider);
     _wipeSession(state.session);
     _forgetSuccessors();
@@ -1677,7 +1677,7 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return false;
     final held = state.reportSettings.isEmpty ? null : state.reportSettings.reduce((merged, item) => merged.merge(item));
-    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, state.vault.id);
+    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.klavidor?.accountId, state.vault.id);
     final current = held ?? ReportSettings.defaults(id);
     final next = current.copyWith(leakCheck: leakCheck, listRefresh: listRefresh, oldPasswordDays: oldPasswordDays, now: _now);
     if (next == current) return true;
@@ -1710,7 +1710,7 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final held = state.reportSettings.isEmpty ? null : state.reportSettings.reduce((merged, item) => merged.merge(item));
-    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, state.vault.id);
+    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.klavidor?.accountId, state.vault.id);
     final next = (held ?? ReportSettings.defaults(id)).withChainHead(space, head);
     if (next == held) return;
     final previous = state.reportSettings;
@@ -2520,7 +2520,7 @@ class VaultController extends Notifier<VaultState> {
     };
   }
 
-  /// Makes version [index] (newest first) of the history of [entry] the item again (kemlock-core `restoreVersion`): what the item
+  /// Makes version [index] (newest first) of the history of [entry] the item again (klavidor-core `restoreVersion`): what the item
   /// holds now goes among its versions, a login's password changes the usual way, and it syncs as any change. [entry] may be a
   /// sheet's older copy: the vault's own is restored. False, with the list as it was, when the item is not one the person may
   /// change, has no such version, or the save fails.
@@ -2592,7 +2592,7 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  // The Trash (kemlock-core's docs/trash.md): an item is deleted by moving it there, and stays 30 days
+  // The Trash (klavidor-core's docs/trash.md): an item is deleted by moving it there, and stays 30 days
 
   /// Moves [item] to the Trash, with Undo in the toast for a few seconds. The links to it stay, so a restore brings them back.
   Future<void> _trashItem<T extends Trashable<T>>(_ItemList<T> kind, T item) async {
@@ -2735,7 +2735,7 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  // A change of type (kemlock-core's `applyConversion`): an item's kind is never changed in place, a new item takes its place
+  // A change of type (klavidor-core's `applyConversion`): an item's kind is never changed in place, a new item takes its place
 
   /// The vault's copy of [entry] as it is now, following a new id it was given; null when it holds it no more.
   VaultEntry<Object?>? currentEntry(VaultEntry<Object?> entry) => _current(_held(entry));
@@ -2965,11 +2965,11 @@ class VaultController extends Notifier<VaultState> {
 
   /// [updated] holding the earlier versions the vault [held] for it now. A sheet's copy of an item is as old as the sheet: a sync may
   /// have added versions since (another device's edit, a conflict), and a copy that carries its older `history` among its unknown
-  /// keys would pass for a restore and take them back (kemlock-core's `keepingChange` leaves a save that sets `history` alone).
+  /// keys would pass for a restore and take them back (klavidor-core's `keepingChange` leaves a save that sets `history` alone).
   /// Only [restoreItemVersion] sets the history, as [restore].
   ///
   /// An item the person puts into a shared space it was not in goes without its versions: every member of the space could read the
-  /// secrets it had before (kemlock-core's `movedIntoSpace`, which this is for a copy already in its new space).
+  /// secrets it had before (klavidor-core's `movedIntoSpace`, which this is for a copy already in its new space).
   T _keepingHistory<T extends VaultEntry<T>>(T updated, T? held, bool restore) {
     if (held != null && (updated.spaceId ?? '').isNotEmpty && updated.spaceId != held.spaceId) {
       return withoutHistory(updated);
@@ -3194,7 +3194,7 @@ class VaultController extends Notifier<VaultState> {
     final held = <String>{};
     final target = serverSpaceUuidOrNull(space);
     for (final key in [
-      keyKemlockCache,
+      keyKlavidorCache,
       for (final other in ref.read(syncProvider).settings?.spaces ?? const <Space>[])
         if (serverSpaceUuidOrNull(other.id) case final uuid? when uuid != target) kmSpaceCacheKey(uuid),
     ]) {
@@ -3253,8 +3253,8 @@ class VaultController extends Notifier<VaultState> {
     moved = _withFileIds(entry, ids);
     if (await here()) return (all: true, ids: ids);
     // The host watches this controller, so it is read from the container
-    final host = ref.container.read(kemlockHostProvider);
-    final target = ref.read(syncProvider).settings?.kemlock;
+    final host = ref.container.read(klavidorHostProvider);
+    final target = ref.read(syncProvider).settings?.klavidor;
     final space = serverSpaceUuidOrNull(entry.spaceId ?? '');
     final owner = (entry.spaceId ?? '').isEmpty ? _linkAccount : (space == null ? null : Owner.space(space));
     if (host == null || target == null || owner == null) return (all: false, ids: ids);

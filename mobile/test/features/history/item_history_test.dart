@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/history/item_history_section.dart';
-import 'package:kemlock/features/lock/gate_widgets.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock_core/models/item_history.dart';
+import 'package:klavidor/features/history/item_history_section.dart';
+import 'package:klavidor/features/lock/gate_widgets.dart';
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor_core/models/item_history.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';

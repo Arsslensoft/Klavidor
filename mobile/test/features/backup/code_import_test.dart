@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/code_import.dart';
+import 'package:klavidor/features/backup/code_import.dart';
 
 /// A recognised word from [left] to [right] on a line 20px high.
 OcrWord word(String text, double left, double right) => OcrWord(text, left: left, top: 0, right: right, bottom: 20);

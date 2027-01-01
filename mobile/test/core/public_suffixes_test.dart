@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/public_suffixes.dart';
+import 'package:klavidor/core/public_suffixes.dart';
 
 void main() {
   final list = PublicSuffixList.parse(File(publicSuffixListAsset).readAsStringSync());

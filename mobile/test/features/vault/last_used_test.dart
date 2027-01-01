@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/vault/last_used.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/vault/last_used.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 import '../../helpers/app_harness.dart';
 

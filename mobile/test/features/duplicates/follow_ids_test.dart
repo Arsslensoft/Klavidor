@@ -1,6 +1,6 @@
 // What is stored about duplicates follows an item given a new id.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/follow_ids.dart';
+import 'package:klavidor/features/duplicates/follow_ids.dart';
 
 void main() {
   test('a dismissal and a merge record name the new id', () {

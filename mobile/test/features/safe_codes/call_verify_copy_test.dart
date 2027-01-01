@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/safe_codes/call_verify_copy.dart';
-import 'package:kemlock/models/safe_code.dart';
+import 'package:klavidor/features/safe_codes/call_verify_copy.dart';
+import 'package:klavidor/models/safe_code.dart';
 
 void main() {
   group('buildCallVerifyCopy', () {

@@ -1,8 +1,8 @@
 import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/credential_transfer.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/src/credential_transfer.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// Answers the plugin's channel as its Kotlin class does, and notes what was asked.
 class _Phone {

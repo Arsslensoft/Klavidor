@@ -3,20 +3,20 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/card_keys.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/key_sheet.dart';
-import 'package:kemlock/features/keys/key_widgets.dart';
-import 'package:kemlock/features/keys/sign_sheet.dart';
-import 'package:kemlock/features/keys/verify_sheet.dart';
-import 'package:kemlock/features/spaces/space_policies_provider.dart';
-import 'package:kemlock/features/vault/owner_check.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/card_keys.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/key_sheet.dart';
+import 'package:klavidor/features/keys/key_widgets.dart';
+import 'package:klavidor/features/keys/sign_sheet.dart';
+import 'package:klavidor/features/keys/verify_sheet.dart';
+import 'package:klavidor/features/spaces/space_policies_provider.dart';
+import 'package:klavidor/features/vault/owner_check.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';
@@ -631,7 +631,7 @@ void main() {
 
     testWidgets('a key Klavidor generated offers the four changes', (tester) async {
       final keys = KeysApp(tester);
-      await keys.openPgpKey('kemlock/pgp-ed25519.unprotected.asc');
+      await keys.openPgpKey('klavidor/pgp-ed25519.unprotected.asc');
 
       await scrollTo(tester, section);
       expect(find.text(t('keys.change.title').toUpperCase()), findsOneWidget);
@@ -667,7 +667,7 @@ void main() {
     }
 
     // openspec: add-post-quantum-pgp, task 9.1: a version 6 key is changed too
-    for (final path in ['kemlock/pgp-pq-standard.unprotected.asc', 'rfc9580/v6-secret.asc']) {
+    for (final path in ['klavidor/pgp-pq-standard.unprotected.asc', 'rfc9580/v6-secret.asc']) {
       testWidgets('$path offers the four changes', (tester) async {
         final keys = KeysApp(tester);
         await keys.openPgpKey(path);
@@ -758,7 +758,7 @@ void main() {
   // openspec: add-post-quantum-pgp, task 8.1
   group('a post-quantum PGP key', () {
     testWidgets('the standard key: a 64-character fingerprint, both algorithms, and who reads it', (tester) async {
-      final keys = await openKey(tester, path: 'kemlock/pgp-pq-standard.unprotected.asc', name: 'Ada, post-quantum');
+      final keys = await openKey(tester, path: 'klavidor/pgp-pq-standard.unprotected.asc', name: 'Ada, post-quantum');
       final fingerprint = tester.widget<SelectableText>(find.byKey(const ValueKey('fingerprint'))).data!;
       expect(fingerprint, matches(RegExp(r'^([0-9A-F]{4} ){15}[0-9A-F]{4}$')));
       expect(find.textContaining('ML-DSA-65 + Ed25519'), findsOneWidget);

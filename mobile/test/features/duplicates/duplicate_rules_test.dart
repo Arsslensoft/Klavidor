@@ -1,16 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/duplicate_normalise.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/website_rule.dart';
+import 'package:klavidor/features/duplicates/duplicate_normalise.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/website_rule.dart';
 
 // A stand-in for the Public Suffix List: the last two labels of a host, and okta.com tenants kept whole
 final _sites = SiteResolver(

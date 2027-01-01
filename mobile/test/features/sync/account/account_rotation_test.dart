@@ -4,28 +4,28 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/features/spaces/fingerprint_check.dart' show fingerprintCheckKey;
-import 'package:kemlock/features/sync/account/account_rotation.dart';
-import 'package:kemlock/features/sync/account/kemlock_marks.dart';
-import 'package:kemlock/features/sync/account/kemlock_replace_note.dart';
-import 'package:kemlock/features/sync/account/kemlock_replace_offer.dart';
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart' show KmConnection;
-import 'package:kemlock/features/sync/kemlock/km_host.dart' show KmHost, KmVaultValues;
-import 'package:kemlock/features/sync/kemlock/km_models.dart' show KemlockTarget;
-import 'package:kemlock/features/sync/kemlock/km_rotation.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart' show keyKemlockAccount;
-import 'package:kemlock/features/sync/kemlock/km_trust.dart';
-import 'package:kemlock/features/sync/kemlock/km_unreadable.dart';
-import 'package:kemlock/features/sync/kemlock_flow.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/vault/owner_check.dart';
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/vault/vault_registry.dart' show mainVault;
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/features/spaces/fingerprint_check.dart' show fingerprintCheckKey;
+import 'package:klavidor/features/sync/account/account_rotation.dart';
+import 'package:klavidor/features/sync/account/klavidor_marks.dart';
+import 'package:klavidor/features/sync/account/klavidor_replace_note.dart';
+import 'package:klavidor/features/sync/account/klavidor_replace_offer.dart';
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_account_changes.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart' show KmConnection;
+import 'package:klavidor/features/sync/klavidor/km_host.dart' show KmHost, KmVaultValues;
+import 'package:klavidor/features/sync/klavidor/km_models.dart' show KlavidorTarget;
+import 'package:klavidor/features/sync/klavidor/km_rotation.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart' show keyKlavidorAccount;
+import 'package:klavidor/features/sync/klavidor/km_trust.dart';
+import 'package:klavidor/features/sync/klavidor/km_unreadable.dart';
+import 'package:klavidor/features/sync/klavidor_flow.dart';
+import 'package:klavidor/features/sync/klavidor_host_factory.dart' show VaultKmValues;
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/vault/owner_check.dart';
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/vault/vault_registry.dart' show mainVault;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_device_keys.dart';
@@ -111,7 +111,7 @@ class _Engine implements KmRotation {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Rotations extends KemlockRotations {
+class _Rotations extends KlavidorRotations {
   _Rotations(this.fake);
 
   final _Engine fake;
@@ -133,7 +133,7 @@ class _Rotations extends KemlockRotations {
   @override
   Future<void> deleteUnreadable(
     KmHost host,
-    KemlockTarget target,
+    KlavidorTarget target,
     String id, {
     required int revision,
     String? hash,
@@ -173,9 +173,9 @@ KmAccount _newAccount() => KmAccount(
 /// Writes down that the signed-in account, whose keys are at version 1, owes a replacement made at version [noted]. The
 /// app's host keeps its values in the open vault; the test's host has a memory of its own, so the account goes into both.
 Future<void> _owe(SyncSheetKit kit, {int noted = 1}) async {
-  final host = kit.container.read(kemlockHostProvider)!.values;
+  final host = kit.container.read(klavidorHostProvider)!.values;
   final vault = VaultKmValues(kit.vaultStore, kit.session);
-  await vault.save(keyKemlockAccount, (await host.load(keyKemlockAccount))!);
+  await vault.save(keyKlavidorAccount, (await host.load(keyKlavidorAccount))!);
   await kmNoteReplaceKey(host, accountUserId, noted);
   await kmNoteReplaceKey(vault, accountUserId, noted);
 }
@@ -208,10 +208,10 @@ void main() {
     return openAccountWidget(
       tester,
       routes,
-      () => KemlockRotationSheet(newSecretKeyRequired: offered),
+      () => KlavidorRotationSheet(newSecretKeyRequired: offered),
       overrides: [
-        kemlockRotationsProvider.overrideWithValue(rotations),
-        kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(deviceKeys, protection: 'keystore'))),
+        klavidorRotationsProvider.overrideWithValue(rotations),
+        klavidorTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(deviceKeys, protection: 'keystore'))),
         ownerCheckProvider.overrideWithValue((context, ref, reason) async => owner),
         files.asOverride,
       ],
@@ -228,7 +228,7 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester) async {
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
     await tapKey(tester, 'rotation-start');
   }
@@ -255,9 +255,9 @@ void main() {
         'vaults': <Object?>[],
       })
       ..on('GET /account/profile', profileJson());
-    await openAccountWidget(tester, routes, () => const KemlockRotationSheet());
+    await openAccountWidget(tester, routes, () => const KlavidorRotationSheet());
 
-    expect(find.text(t('kemlock.rotate.problem.unsupportedServer')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.problem.unsupportedServer')), findsOneWidget);
     expect(find.byKey(const ValueKey('rotation-start')), findsNothing);
     expect(find.byKey(const ValueKey('rotation-resume')), findsNothing);
     expect(find.byKey(const ValueKey('rotation-retry')), findsOneWidget);
@@ -269,7 +269,7 @@ void main() {
     expect(toggle(tester, 'rotation-new-secret-key').value, isTrue);
 
     await tapKey(tester, 'rotation-new-secret-key');
-    expect(find.text(t('kemlock.rotate.secretKey.keepHint')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.secretKey.keepHint')), findsOneWidget);
     await start(tester);
     expect(engine.asked!.newSecretKey, isFalse);
     expect(engine.asked!.mayBeCopied, isFalse);
@@ -285,15 +285,15 @@ void main() {
   testWidgets('with a copy that may be out, an account with no password keeps its passkeys under a new Secret Key', (tester) async {
     engine.planned = _plan(hasPassword: false);
     await open(tester);
-    expect(find.text(t('kemlock.rotate.passkeysLost', {'count': 1})), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.passkeysLost', {'count': 1})), findsOneWidget);
 
     await tapKey(tester, 'rotation-someone');
 
-    expect(find.text(t('kemlock.rotate.passkeys', {'count': 1})), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.passkeys', {'count': 1})), findsOneWidget);
   });
 
   testWidgets('while a replacement is owed, the new Secret Key is not a choice, however the sheet was opened', (tester) async {
-    await open(tester, before: (kit) => kmNoteReplaceKey(kit.container.read(kemlockHostProvider)!.values, accountUserId, 1));
+    await open(tester, before: (kit) => kmNoteReplaceKey(kit.container.read(klavidorHostProvider)!.values, accountUserId, 1));
 
     expect(toggle(tester, 'rotation-someone').value, isTrue);
     expect(toggle(tester, 'rotation-someone').onChanged, isNull);
@@ -302,8 +302,8 @@ void main() {
   testWidgets('on a server that has to be updated first, an owed replacement can’t be started', (tester) async {
     await open(tester, config: configJson(const []), before: _owe);
 
-    expect(find.text(t('kemlock.rotate.problem.unsupportedServer')), findsOneWidget);
-    expect(field(t('kemlock.acct.password.current')), findsNothing);
+    expect(find.text(t('klavidor.rotate.problem.unsupportedServer')), findsOneWidget);
+    expect(field(t('klavidor.acct.password.current')), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rotation-start'))).onPressed, isNull);
     expect(toggle(tester, 'rotation-someone').onChanged, isNull);
   });
@@ -315,7 +315,7 @@ void main() {
     await open(tester, config: configJson(const []));
 
     await tapKey(tester, 'rotation-someone');
-    expect(find.text(t('kemlock.rotate.problem.unsupportedServer')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.problem.unsupportedServer')), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byKey(const ValueKey('rotation-start'))).onPressed, isNull);
 
     await tapKey(tester, 'rotation-someone');
@@ -332,10 +332,10 @@ void main() {
 
     await start(tester);
 
-    expect(find.text(t('kemlock.rotate.problem.unconfirmed')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.pending.body')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.notReplaced')), findsNothing);
-    expect(find.text(t('kemlock.rotate.problem.cancelled')), findsNothing);
+    expect(find.text(t('klavidor.rotate.problem.unconfirmed')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.pending.body')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.notReplaced')), findsNothing);
+    expect(find.text(t('klavidor.rotate.problem.cancelled')), findsNothing);
   });
 
   testWidgets('once the new keys are in, a failure does not say that nothing changed', (tester) async {
@@ -345,8 +345,8 @@ void main() {
 
     await start(tester);
 
-    expect(find.text(t('kemlock.rotate.problem.failed.keysIn')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.problem.failed')), findsNothing);
+    expect(find.text(t('klavidor.rotate.problem.failed.keysIn')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.problem.failed')), findsNothing);
   });
 
   testWidgets('offered after an old passkey copy, the new Secret Key is not a choice', (tester) async {
@@ -400,10 +400,10 @@ void main() {
     expect((await store.loadSecretKeyV2(_server, accountUserId))!.format(), key.format());
     expect(await store.secretKeyKeyVersion(_server, accountUserId), 2);
     expect(await store.minSecretKeyVersion(_server, accountEmail), 2);
-    final values = kit.container.read(kemlockHostProvider)!.values;
+    final values = kit.container.read(klavidorHostProvider)!.values;
     expect((await VaultKmMarks(values).keyMark(accountUserId))!.keyVersion, 2);
-    expect(find.text(t('kemlock.rotate.valid.kit')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.secretKey')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.kit')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.secretKey')), findsOneWidget);
 
     // The kit again takes the owner
     owner = false;
@@ -420,7 +420,7 @@ void main() {
       return done(null);
     };
     await open(tester);
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rotation-start')));
     await tester.tap(find.byKey(const ValueKey('rotation-start')));
@@ -437,7 +437,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('rotation-kit-cancel')));
     await tester.pumpAndSettle();
-    expect(find.text(t('kemlock.rotate.notReplaced')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.notReplaced')), findsOneWidget);
   });
 
   testWidgets('each of the two confirmations says what it is for', (tester) async {
@@ -447,20 +447,20 @@ void main() {
       return done(null);
     };
     await open(tester);
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
     await tester.ensureVisible(find.byKey(const ValueKey('rotation-start')));
     await tester.tap(find.byKey(const ValueKey('rotation-start')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text(t('kemlock.rotate.proof.install')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.proof.previousKeys')), findsNothing);
+    expect(find.text(t('klavidor.rotate.proof.install')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.proof.previousKeys')), findsNothing);
 
     await tester.tap(find.text(t('changePw.cancel')).last);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text(t('kemlock.rotate.proof.previousKeys')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.proof.install')), findsNothing);
+    expect(find.text(t('klavidor.rotate.proof.previousKeys')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.proof.install')), findsNothing);
 
     await tester.tap(find.text(t('changePw.cancel')).last);
     await tester.pumpAndSettle();
@@ -479,12 +479,12 @@ void main() {
     await open(tester);
 
     await start(tester);
-    expect(find.text(t('kemlock.rotate.notInstalled')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.problem.proofRefused')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.notInstalled')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.problem.proofRefused')), findsOneWidget);
     expect(find.byKey(const ValueKey('rotation-resume')), findsOneWidget);
 
     await tapKey(tester, 'rotation-abandon');
-    expect(find.text(t('kemlock.rotate.dropped')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.dropped')), findsOneWidget);
     expect(find.byKey(const ValueKey('rotation-start')), findsOneWidget);
   });
 
@@ -498,9 +498,9 @@ void main() {
 
     await tapKey(tester, 'rotation-abandon');
 
-    expect(find.text(t('kemlock.rotate.done')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.kit')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.dropped')), findsNothing);
+    expect(find.text(t('klavidor.rotate.done')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.kit')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.dropped')), findsNothing);
   });
 
   testWidgets('a kept run nothing can read is only forgotten, after a warning', (tester) async {
@@ -509,7 +509,7 @@ void main() {
     expect(find.byKey(const ValueKey('rotation-resume')), findsNothing);
 
     await tapKey(tester, 'rotation-forget');
-    expect(find.text(t('kemlock.rotate.forget.body')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.forget.body')), findsOneWidget);
     await tapKey(tester, 'rotation-forget-confirm');
 
     expect(rotations.forgotten, 1);
@@ -535,8 +535,8 @@ void main() {
     engine.rotates = (prompts) async {
       await prompts.deviceCopy!(accountOwner.root, accountUserId, 2);
       // As the engine keeps the new keys once the server took them
-      final values = kit.container.read(kemlockHostProvider)!.values;
-      await values.save(keyKemlockAccount, _newAccount().toJson());
+      final values = kit.container.read(klavidorHostProvider)!.values;
+      await values.save(keyKlavidorAccount, _newAccount().toJson());
       return done(null);
     };
     kit = await open(tester);
@@ -544,7 +544,7 @@ void main() {
     await start(tester);
 
     expect(deviceKeys.wrapping.keys, ['$_tag.2']);
-    expect(find.text(t('kemlock.rotate.trustLost')), findsNothing);
+    expect(find.text(t('klavidor.rotate.trustLost')), findsNothing);
   });
 
   testWidgets('an item that doesn’t open is deleted over its revision, once the person agreed', (tester) async {
@@ -554,7 +554,7 @@ void main() {
 
     await tapKey(tester, 'rotation-delete-i1');
     expect(rotations.deleted, isEmpty);
-    await tester.tap(find.widgetWithText(FilledButton, t('kemlock.rotate.unreadable.delete')));
+    await tester.tap(find.widgetWithText(FilledButton, t('klavidor.rotate.unreadable.delete')));
     await tester.pumpAndSettle();
 
     expect(rotations.deleted, [(id: 'i1', revision: 4)]);
@@ -567,10 +567,10 @@ void main() {
     await open(tester);
 
     await tapKey(tester, 'rotation-delete-i1');
-    await tester.tap(find.widgetWithText(FilledButton, t('kemlock.rotate.unreadable.delete')));
+    await tester.tap(find.widgetWithText(FilledButton, t('klavidor.rotate.unreadable.delete')));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.rotate.unreadable.problem.changed')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.unreadable.problem.changed')), findsOneWidget);
     expect(find.byKey(const ValueKey('rotation-delete-i1')), findsOneWidget);
   });
 
@@ -583,7 +583,7 @@ void main() {
 
     await start(tester);
 
-    expect(find.text(t('kemlock.rotate.trustLost')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.trustLost')), findsOneWidget);
     expect(find.byKey(const ValueKey('rotation-trust')), findsOneWidget);
   });
 
@@ -600,9 +600,9 @@ void main() {
 
     await start(tester);
 
-    expect(find.text(t('kemlock.rotate.superseded.keep')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.superseded')), findsNothing);
-    expect(find.text(t('kemlock.rotate.spaces.thisPhone')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.superseded.keep')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.superseded')), findsNothing);
+    expect(find.text(t('klavidor.rotate.spaces.thisPhone')), findsOneWidget);
     expect(find.textContaining('ask an owner to confirm you again'), findsOneWidget);
     expect(find.textContaining('until an owner or admin replaces their key'), findsOneWidget);
   });
@@ -612,15 +612,15 @@ void main() {
       ..planned = _plan(previousKeys: true)
       ..finishes = () async => const KmRotationResult(stage: KmRotationStage.done, keyVersion: 2);
     await open(tester);
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
 
     await tapKey(tester, 'rotation-spaces');
 
-    expect(find.text(t('kemlock.rotate.done')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.unchanged')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.noKit')), findsNothing);
-    expect(find.text(t('kemlock.rotate.valid.kit')), findsNothing);
+    expect(find.text(t('klavidor.rotate.done')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.unchanged')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.noKit')), findsNothing);
+    expect(find.text(t('klavidor.rotate.valid.kit')), findsNothing);
   });
 
   testWidgets('a run kept from before a restart is finished from the sheet, and says which kit counts', (tester) async {
@@ -630,14 +630,14 @@ void main() {
       return done(null);
     };
     await open(tester);
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
 
     await tapKey(tester, 'rotation-resume');
 
-    expect(find.text(t('kemlock.rotate.done')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.kit')), findsOneWidget);
-    expect(find.text(t('kemlock.rotate.valid.unchanged')), findsNothing);
+    expect(find.text(t('klavidor.rotate.done')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.kit')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.valid.unchanged')), findsNothing);
   });
 
   testWidgets('an unfinished run is said outside the sheet, with one button that goes on', (tester) async {
@@ -645,10 +645,10 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes()..on('GET /account/profile', profileJson({'secretKeyVersion': 2})),
-      () => const KemlockRotationNotice(),
-      overrides: [kemlockRotationsProvider.overrideWithValue(rotations)],
+      () => const KlavidorRotationNotice(),
+      overrides: [klavidorRotationsProvider.overrideWithValue(rotations)],
     );
-    expect(find.text(t('kemlock.rotate.unfinished')), findsOneWidget);
+    expect(find.text(t('klavidor.rotate.unfinished')), findsOneWidget);
 
     await tapKey(tester, 'rotation-go-on');
 
@@ -659,7 +659,7 @@ void main() {
     engine.rotates = (prompts) async => const KmRotationResult(stage: KmRotationStage.spacesPending, keyVersion: 2);
     final kit = await open(tester);
     await start(tester);
-    expect(await kit.container.read(kemlockRotationUnfinishedProvider.future), isTrue);
+    expect(await kit.container.read(klavidorRotationUnfinishedProvider.future), isTrue);
   });
 
   /// The notice of an owed replacement, beside another way to start one, as the sync sheet shows them.
@@ -670,14 +670,14 @@ void main() {
       builder: (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const KemlockReplaceOwed(),
-          TextButton(key: const ValueKey('elsewhere'), onPressed: () => showKemlockRotation(context), child: const Text('elsewhere')),
+          const KlavidorReplaceOwed(),
+          TextButton(key: const ValueKey('elsewhere'), onPressed: () => showKlavidorRotation(context), child: const Text('elsewhere')),
         ],
       ),
     ),
     overrides: [
-      kemlockRotationsProvider.overrideWithValue(rotations),
-      kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(deviceKeys, protection: 'keystore'))),
+      klavidorRotationsProvider.overrideWithValue(rotations),
+      klavidorTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(deviceKeys, protection: 'keystore'))),
       ownerCheckProvider.overrideWithValue((context, ref, reason) async => owner),
     ],
     before: _owe,
@@ -686,34 +686,34 @@ void main() {
   testWidgets('the notice of an owed replacement goes once one started elsewhere went through', (tester) async {
     late SyncSheetKit kit;
     engine.rotates = (prompts) async {
-      await VaultKmValues(kit.vaultStore, kit.session).save(keyKemlockAccount, _newAccount().toJson());
+      await VaultKmValues(kit.vaultStore, kit.session).save(keyKlavidorAccount, _newAccount().toJson());
       return done(null);
     };
     kit = await openOwed(tester);
-    expect(find.byKey(const ValueKey('kemlock-replace-owed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('klavidor-replace-owed')), findsOneWidget);
 
     await tapKey(tester, 'elsewhere');
     await start(tester);
-    Navigator.of(tester.element(find.byType(KemlockRotationSheet))).pop();
+    Navigator.of(tester.element(find.byType(KlavidorRotationSheet))).pop();
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('kemlock-replace-owed')), findsNothing);
-    expect(find.text(t('kemlock.replaceVaultKey.owed')), findsNothing);
+    expect(find.byKey(const ValueKey('klavidor-replace-owed')), findsNothing);
+    expect(find.text(t('klavidor.replaceVaultKey.owed')), findsNothing);
   });
 
   testWidgets('its button opens a replacement that makes a new Secret Key, and none once one was made', (tester) async {
     final kit = await openOwed(tester);
-    await tapKey(tester, 'kemlock-replace-owed');
+    await tapKey(tester, 'klavidor-replace-owed');
     expect(toggle(tester, 'rotation-someone').onChanged, isNull);
-    Navigator.of(tester.element(find.byType(KemlockRotationSheet))).pop();
+    Navigator.of(tester.element(find.byType(KlavidorRotationSheet))).pop();
     await tester.pumpAndSettle();
 
     // Replaced by another way than a sheet of this phone's, which the notice hears nothing of
-    await VaultKmValues(kit.vaultStore, kit.session).save(keyKemlockAccount, _newAccount().toJson());
-    await tapKey(tester, 'kemlock-replace-owed');
+    await VaultKmValues(kit.vaultStore, kit.session).save(keyKlavidorAccount, _newAccount().toJson());
+    await tapKey(tester, 'klavidor-replace-owed');
 
-    expect(find.byType(KemlockRotationSheet), findsNothing);
-    expect(find.byKey(const ValueKey('kemlock-replace-owed')), findsNothing);
+    expect(find.byType(KlavidorRotationSheet), findsNothing);
+    expect(find.byKey(const ValueKey('klavidor-replace-owed')), findsNothing);
   });
 
   testWidgets('a screen reader is told each phase as it begins and what the run came to', (tester) async {
@@ -721,7 +721,7 @@ void main() {
     final run = Completer<KmRotationResult>();
     engine.rotates = (prompts) => run.future;
     await open(tester);
-    await tester.enterText(field(t('kemlock.acct.password.current')), 'the password');
+    await tester.enterText(field(t('klavidor.acct.password.current')), 'the password');
     await tester.pump();
     final begin = find.byKey(const ValueKey('rotation-start'));
     await tester.ensureVisible(begin);
@@ -734,13 +734,13 @@ void main() {
     engine.report!((phase: KmRotationPhase.items, done: 1, total: 3));
     await tester.pump();
 
-    expect(tester.getSemantics(find.bySemanticsLabel(t('kemlock.rotate.phaseName.items'))), isSemantics(isLiveRegion: true));
-    expect(find.text(t('kemlock.rotate.phase.items', {'done': 1, 'total': 3})), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel(t('klavidor.rotate.phaseName.items'))), isSemantics(isLiveRegion: true));
+    expect(find.text(t('klavidor.rotate.phase.items', {'done': 1, 'total': 3})), findsOneWidget);
 
     run.complete(done(null));
     await tester.pumpAndSettle();
 
-    expect(tester.getSemantics(find.text(t('kemlock.rotate.done'))), isSemantics(isLiveRegion: true));
+    expect(tester.getSemantics(find.text(t('klavidor.rotate.done'))), isSemantics(isLiveRegion: true));
     semantics.dispose();
   });
 
@@ -748,6 +748,6 @@ void main() {
     engine.rotates = (prompts) async => done(null);
     final kit = await open(tester);
     await start(tester);
-    expect(await kit.container.read(kemlockRotationUnfinishedProvider.future), isFalse);
+    expect(await kit.container.read(klavidorRotationUnfinishedProvider.future), isFalse);
   });
 }

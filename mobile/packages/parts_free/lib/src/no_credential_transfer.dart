@@ -1,4 +1,4 @@
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// The free build's credential transfer, which is none (openspec: plan add-credential-exchange,
 /// design decision 8): the system's list of exporters runs on Google Play services, and this

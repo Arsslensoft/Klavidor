@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/biometric_name.dart';
+import 'package:klavidor/platform/biometric_name.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../helpers/test_app.dart';

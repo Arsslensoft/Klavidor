@@ -5,36 +5,36 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show Owner;
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
-import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
-import 'package:kemlock/features/sync/kemlock/km_backend.dart';
-import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmFileKey;
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
-import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_scheduler.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/features/vault/last_used.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/attachment_store.dart';
-import 'package:kemlock/vault/new_ids.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
-import 'package:kemlock_core/models/item_link.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show Owner;
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart' show JoinOffer;
+import 'package:klavidor/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
+import 'package:klavidor/features/sync/klavidor/km_backend.dart';
+import 'package:klavidor/features/sync/klavidor/km_files.dart' show kmFileKey;
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor/km_move.dart' show kmMovedId;
+import 'package:klavidor/features/sync/removal_guard.dart' show RemovalChoice;
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_scheduler.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/features/vault/last_used.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/attachment_store.dart';
+import 'package:klavidor/vault/new_ids.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
+import 'package:klavidor_core/models/item_link.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_autofill.dart';
@@ -43,15 +43,15 @@ import '../../vault/fast_kdf.dart';
 import '../spaces/chain_kit.dart';
 import 'fake_webdav.dart';
 
-const _target = KemlockTarget(
+const _target = KlavidorTarget(
   accountId: '00000000-0000-4000-8000-000000000001',
   email: 'me@example.com',
-  servers: [KemlockServer(url: 'https://kem.example.com')],
+  servers: [KlavidorServer(url: 'https://kem.example.com')],
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
 
 /// The server's rule: an id belongs to the scope that first wrote it, deleted or not, and another scope's write is left out.
-class _Server implements KemlockBackend, KemlockSpacesBackend {
+class _Server implements KlavidorBackend, KlavidorSpacesBackend {
   _Server(this.space);
 
   final String space;
@@ -100,15 +100,15 @@ class _Server implements KemlockBackend, KemlockSpacesBackend {
   }
 
   @override
-  Future<KmSyncResult> sync(KemlockTarget target, Lists local, ScopeState state, {required int now, RemovalChoice? choice}) async =>
+  Future<KmSyncResult> sync(KlavidorTarget target, Lists local, ScopeState state, {required int now, RemovalChoice? choice}) async =>
       _run(own, local, state);
 
   @override
-  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async => {space: null};
+  Future<Map<String, String?>> confirmedSpaces(KlavidorTarget target) async => {space: null};
 
   @override
   Future<KmSyncResult> syncSpace(
-    KemlockTarget target,
+    KlavidorTarget target,
     String space,
     Lists local,
     ScopeState state, {
@@ -129,7 +129,7 @@ class _Server implements KemlockBackend, KemlockSpacesBackend {
   }
 
   @override
-  Future<JoinOffer?> joinOffer(KemlockTarget target, String space, {required int now}) async => null;
+  Future<JoinOffer?> joinOffer(KlavidorTarget target, String space, {required int now}) async => null;
 
   @override
   void dispose() {}
@@ -202,7 +202,7 @@ void main() {
     );
     final session = await vaultStore.setupVault('pw');
     await vault().open(session);
-    await vaultStore.saveEncryptedValue('backmycodes_sync', const SyncSettings(kemlock: _target).toJson(), session);
+    await vaultStore.saveEncryptedValue('backmycodes_sync', const SyncSettings(klavidor: _target).toJson(), session);
     final sync = container.read(syncProvider.notifier);
     await sync.load(session);
     // A member who may change what the space holds
@@ -221,7 +221,7 @@ void main() {
       session: session,
       getLists: lists,
       applySynced: vault().applySynced,
-      kemlock: server,
+      klavidor: server,
       serverSpaces: server,
       renewIds: (refused) async {
         final done = await vault().renewRefused(refused, copyKey);

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/reminders.dart';
+import 'package:klavidor/platform/reminders.dart';
 
 import '../fakes/fake_reminders.dart';
 

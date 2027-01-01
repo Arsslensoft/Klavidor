@@ -6,7 +6,7 @@
 // the QR's text, and compares what a scan gave with the bundle the server
 // served, in constant time.
 //
-// Pure Dart, no Flutter, so the move into `packages/kemlock_core` takes it as it is.
+// Pure Dart, no Flutter, so the move into `packages/klavidor_core` takes it as it is.
 
 library;
 

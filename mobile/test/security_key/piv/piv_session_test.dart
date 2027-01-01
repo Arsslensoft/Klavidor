@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/connection.dart';
-import 'package:kemlock/security_key/piv/piv_commands.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
-import 'package:kemlock/security_key/piv/piv_session.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/connection.dart';
+import 'package:klavidor/security_key/piv/piv_commands.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
+import 'package:klavidor/security_key/piv/piv_session.dart';
 
 import '../../fakes/fake_piv_card.dart';
 import '../../fakes/fake_security_keys.dart';

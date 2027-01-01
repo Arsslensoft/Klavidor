@@ -104,7 +104,7 @@ const matchingNoticeKey = ValueKey('space-matching-notice');
 const matchingGotItKey = ValueKey('space-matching-got-it');
 
 /// The key under which the vault's settings remember that the member saw [space]'s matching notice
-/// (`KemlockTarget.matchingSeen`). It can't be a key of the duplicate cleaner's own notices, which are `space:<id>`.
+/// (`KlavidorTarget.matchingSeen`). It can't be a key of the duplicate cleaner's own notices, which are `space:<id>`.
 String matchingSeenKey(String space) => 'chain:$space:duplicateMatching';
 
 /// What the server can learn once a space's admins turn on server matching of duplicates, shown to every confirmed member

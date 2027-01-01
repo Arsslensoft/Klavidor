@@ -4,18 +4,18 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/sync/attachment_downloads.dart';
-import 'package:kemlock/features/sync/attachment_sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/vault/attachment_store.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/sync/attachment_downloads.dart';
+import 'package:klavidor/features/sync/attachment_sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/vault/attachment_store.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../flows/flow_kit.dart';
@@ -23,8 +23,8 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
 import 'fake_webdav.dart';
 
-const dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const folder = '/files/me/Kemlock/';
+const dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const folder = '/files/me/Klavidor/';
 
 void main() {
   late FakeWebDav server;

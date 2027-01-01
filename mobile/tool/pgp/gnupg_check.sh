@@ -2,7 +2,7 @@
 # Checks that GnuPG accepts every message and signature Klavidor writes
 # (tasks 8.2 and 13.2 of the add-pgp-messages change). It imports the
 # fixture keys into a throwaway GNUPGHOME, then, for each file that
-# test/fixtures/pgp/kemlock/manifest.txt lists:
+# test/fixtures/pgp/klavidor/manifest.txt lists:
 #
 #   - a message: `gpg --decrypt` must report DECRYPTION_OKAY, give back the
 #     plain file byte for byte, and report GOODSIG from each signer listed;
@@ -27,8 +27,8 @@ set -eu
 
 PASS='fixture passphrase'
 FIXTURES=$(pwd)/test/fixtures
-SAMPLES=$FIXTURES/pgp/kemlock
-WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/kemlock-pgp.XXXXXX")}
+SAMPLES=$FIXTURES/pgp/klavidor
+WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/klavidor-pgp.XXXXXX")}
 mkdir -p "$WORK"
 HOME_DIR="$WORK/home"
 cleanup() {
@@ -47,7 +47,7 @@ mkdir "$HOME_DIR"
 chmod 700 "$HOME_DIR" 2> /dev/null || true
 g() { gpg --homedir "$HOME_DIR" --batch --no-tty --pinentry-mode loopback "$@"; }
 
-for key in keys/gnupg/ed25519.secret.asc keys/gnupg/rsa3072.secret.asc keys/kemlock/pgp-ed25519.unprotected.asc keys/kemlock/pgp-rsa4096.unprotected.asc; do
+for key in keys/gnupg/ed25519.secret.asc keys/gnupg/rsa3072.secret.asc keys/klavidor/pgp-ed25519.unprotected.asc keys/klavidor/pgp-rsa4096.unprotected.asc; do
   g --import "$FIXTURES/$key" 2> "$WORK/stderr" || fail "import $key: $(cat "$WORK/stderr")"
 done
 # The keys are the person's own: without that, gpg warns that a good

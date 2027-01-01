@@ -1,15 +1,15 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/export_sheet.dart';
-import 'package:kemlock/features/export/qr_export_sheet.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/spaces/remembered_export_policies.dart';
-import 'package:kemlock/features/spaces/space_policies_provider.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/features/export/export_sheet.dart';
+import 'package:klavidor/features/export/qr_export_sheet.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/spaces/remembered_export_policies.dart';
+import 'package:klavidor/features/spaces/space_policies_provider.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/vault_export.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

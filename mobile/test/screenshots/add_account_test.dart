@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/now.dart';
-import 'package:kemlock/features/accounts/add_account_sheet.dart';
-import 'package:kemlock/features/accounts/service_icons.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/core/now.dart';
+import 'package:klavidor/features/accounts/add_account_sheet.dart';
+import 'package:klavidor/features/accounts/service_icons.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/storage/preferences_backend.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/storage/preferences_backend.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';

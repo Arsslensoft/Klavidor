@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock/features/pgp/pgp_job.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/features/pgp/pgp_job.dart';
 
 Uint8List _key(String name) => File('test/fixtures/keys/gnupg/$name.gpg').readAsBytesSync();
 Uint8List _mail(String name) => File('test/fixtures/mail/$name').readAsBytesSync();

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/platform/device_keys.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/platform/device_keys.dart';
 
 /// Stands in for the phone's hardware keys: a P-256 key per signing tag, an AES-256-GCM key per
 /// wrapping tag, all in memory. [hasHardware] false answers `unavailable` as a simulator does, and

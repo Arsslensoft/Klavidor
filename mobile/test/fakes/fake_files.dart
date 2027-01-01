@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/platform/files.dart';
 
 /// Stands in for the system's pickers, save dialog and share sheet.
 ///

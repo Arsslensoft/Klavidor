@@ -14,7 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
-import '../sync/kemlock/km_cache.dart' show KmCache;
+import '../sync/klavidor/km_cache.dart' show KmCache;
 import '../sync/sync_store.dart';
 import 'hidden_passwords.dart';
 import 'kept_space_names.dart';
@@ -49,7 +49,7 @@ List<WritableCollection> writableCollections(Map<String, SpaceHold> holds) {
 /// a run.
 final storedSpaceHoldsProvider = FutureProvider.autoDispose<Map<String, SpaceHold>>((ref) async {
   final session = ref.watch(vaultControllerProvider.select((state) => state.session));
-  final account = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock?.accountId));
+  final account = ref.watch(syncProvider.select((sync) => sync.settings?.klavidor?.accountId));
   final listed = ref.watch(syncProvider.select((sync) => sync.listedSpaces));
   final holds = <String, SpaceHold>{};
   if (session == null || account == null || listed == null) return holds;
@@ -120,7 +120,7 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
   if (source == null) return answer();
   // Taken before the first wait: what was read is kept also when the picker closed meanwhile
   final sync = ref.read(syncProvider.notifier);
-  final account = sync.snapshot.settings?.kemlock?.accountId;
+  final account = sync.snapshot.settings?.klavidor?.accountId;
   // Waited for, so the server isn't asked once before they are read and again after, which it may refuse
   var offered = const <String, SpaceHold>{};
   try {

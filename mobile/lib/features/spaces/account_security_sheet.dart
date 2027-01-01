@@ -44,7 +44,7 @@ class _AccountSecuritySheetState extends ConsumerState<AccountSecuritySheet> {
   Future<void> _read() async {
     try {
       final load = widget.load;
-      final bundle = load != null ? await load() : await ref.read(kemlockHostProvider)?.ownBundle();
+      final bundle = load != null ? await load() : await ref.read(klavidorHostProvider)?.ownBundle();
       if (mounted) {
         setState(() {
           _bundle = bundle;

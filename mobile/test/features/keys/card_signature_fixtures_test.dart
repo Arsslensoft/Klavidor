@@ -15,16 +15,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
-import 'package:kemlock/crypto/keys/openpgp/packets.dart';
-import 'package:kemlock/crypto/keys/openpgp/writer.dart' show cardStubKey;
-import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/connection.dart';
-import 'package:kemlock/security_key/openpgp_card/card_commands.dart';
-import 'package:kemlock/security_key/openpgp_card/card_operations.dart';
-import 'package:kemlock/security_key/openpgp_card/card_session.dart';
+import 'package:klavidor/crypto/keys/openpgp/key_info.dart';
+import 'package:klavidor/crypto/keys/openpgp/packets.dart';
+import 'package:klavidor/crypto/keys/openpgp/writer.dart' show cardStubKey;
+import 'package:klavidor/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/connection.dart';
+import 'package:klavidor/security_key/openpgp_card/card_commands.dart';
+import 'package:klavidor/security_key/openpgp_card/card_operations.dart';
+import 'package:klavidor/security_key/openpgp_card/card_session.dart';
 
 import '../../fakes/fake_openpgp_card.dart';
 import '../../fakes/fake_security_keys.dart';

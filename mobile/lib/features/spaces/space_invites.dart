@@ -20,7 +20,7 @@ library;
 
 import '../../crypto/account/bundle.dart';
 import '../../crypto/account/encoding.dart';
-import '../sync/kemlock/km_api.dart';
+import '../sync/klavidor/km_api.dart';
 import 'space_chain.dart' show ChainCrypto, RealChainCrypto;
 
 /// The account an invitation by email would reach, and the bundle the server holds for it.

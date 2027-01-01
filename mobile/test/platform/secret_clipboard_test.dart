@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
+import 'package:klavidor/platform/secret_clipboard.dart';
 
 import '../fakes/fake_clipboard.dart';
 

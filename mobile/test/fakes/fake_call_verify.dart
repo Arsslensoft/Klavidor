@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/call_verify.dart';
+import 'package:klavidor/platform/call_verify.dart';
 
 /// In-memory stand-in for [CallVerifyPlatform] matching native single-vault
 /// ownership semantics for host and settings tests.

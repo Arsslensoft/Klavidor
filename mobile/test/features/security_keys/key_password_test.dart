@@ -6,16 +6,16 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/security_keys/key_codes.dart';
-import 'package:kemlock/features/security_keys/key_codes_flow.dart';
-import 'package:kemlock/features/security_keys/key_codes_sheet.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/security_keys/key_codes.dart';
+import 'package:klavidor/features/security_keys/key_codes_flow.dart';
+import 'package:klavidor/features/security_keys/key_codes_sheet.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
+import 'package:klavidor/vault/vault_export.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_oath_key.dart';

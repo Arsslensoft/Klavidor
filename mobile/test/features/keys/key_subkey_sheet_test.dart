@@ -2,11 +2,11 @@
 // with a generator the test finishes.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_sheet.dart';
-import 'package:kemlock/features/keys/key_subkey_sheet.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_sheet.dart';
+import 'package:klavidor/features/keys/key_subkey_sheet.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -127,7 +127,7 @@ void main() {
 
     testWidgets('a version 6 key offers its own kind alone: ML-KEM-768 to encrypt, ML-DSA-65 to sign', (tester) async {
       final keys = KeysApp(tester);
-      await keys.openPgpKey('kemlock/pgp-pq-standard.unprotected.asc');
+      await keys.openPgpKey('klavidor/pgp-pq-standard.unprotected.asc');
       await keys.openChange('keys.change.addSubkey');
 
       expect(inSheet(find.text(t('keys.change.subkey.pqStandard'))), findsOneWidget);

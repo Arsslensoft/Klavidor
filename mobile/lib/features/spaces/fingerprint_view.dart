@@ -76,7 +76,7 @@ class FingerprintView extends StatelessWidget {
           label: numbered
               ? [
                   for (final (index, group) in fingerprintDigitsOf(fingerprint).split(' ').indexed)
-                    '${context.t('kemlock.compare.group', {'number': index + 1})}: $group',
+                    '${context.t('klavidor.compare.group', {'number': index + 1})}: $group',
                 ].join(', ')
               : fingerprintDigitsOf(fingerprint),
           child: ExcludeSemantics(

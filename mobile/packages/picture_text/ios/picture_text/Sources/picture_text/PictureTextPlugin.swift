@@ -6,10 +6,10 @@ import Vision
 /// phone by Apple's Vision. A line is a list of words, a word its text and the left, top, right and
 /// bottom of its box in pixels.
 public class PictureTextPlugin: NSObject, FlutterPlugin {
-  private let queue = DispatchQueue(label: "com.kemlock.app.picture_text", qos: .userInitiated)
+  private let queue = DispatchQueue(label: "com.klavidor.app.picture_text", qos: .userInitiated)
 
   public static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/picture_text", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/picture_text", binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(PictureTextPlugin(), channel: channel)
   }
 

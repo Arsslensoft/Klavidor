@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/custom_field.dart';
+export 'package:klavidor_core/models/custom_field.dart';

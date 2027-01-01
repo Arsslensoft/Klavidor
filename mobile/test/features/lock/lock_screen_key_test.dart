@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/lock/key_reader.dart';
-import 'package:kemlock/features/lock/lock_screen.dart';
-import 'package:kemlock/features/lock/unlock_attempts.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/features/lock/key_reader.dart';
+import 'package:klavidor/features/lock/lock_screen.dart';
+import 'package:klavidor/features/lock/unlock_attempts.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_security_keys.dart';

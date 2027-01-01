@@ -8,7 +8,7 @@ protocol CaptureSource: AnyObject {
 
 extension UIScreen: CaptureSource {}
 
-/// The phone's side of `com.kemlock.app/capture` (lib/platform/screen_capture.dart): whether the
+/// The phone's side of `com.klavidor.app/capture` (lib/platform/screen_capture.dart): whether the
 /// screen is being recorded or mirrored (a screen recording, AirPlay, a cable to a display), which iOS
 /// says through `UIScreen.isCaptured` and tells with `capturedDidChangeNotification`. Dart covers the
 /// app while it is. The notification calls `changed` on the channel with the new state.
@@ -19,7 +19,7 @@ final class ScreenCapture {
   private static var shared: ScreenCapture?
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/capture", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/capture", binaryMessenger: registrar.messenger())
     let capture = ScreenCapture(
       source: { ScreenCapture.currentScreen() },
       announce: { captured in channel.invokeMethod("changed", arguments: captured) }

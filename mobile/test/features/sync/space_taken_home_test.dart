@@ -1,15 +1,15 @@
 // An item taken home from a space the server stopped listing, when the space is listed again: the other members still have
 // it and this phone keeps the copy it took home. Against the fake server with real keys, through the real space source.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show uuidBytes;
-import 'package:kemlock/crypto/account/manifest_compare.dart' show DeletedItems;
-import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_store.dart' show syncProvider;
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show uuidBytes;
+import 'package:klavidor/crypto/account/manifest_compare.dart' show DeletedItems;
+import 'package:klavidor/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_store.dart' show syncProvider;
+import 'package:klavidor/models/otp_account.dart';
 
 import 'space_bridge_kit.dart';
 import 'space_scheduler_kit.dart';
@@ -24,7 +24,7 @@ void main() {
   test('is never written as deleted there, and nothing is lost on either side', () async {
     final family = await MovedFamily.make(sam);
     final phone = await openRig(
-      settings: const SyncSettings(kemlock: rigTarget),
+      settings: const SyncSettings(klavidor: rigTarget),
       source: sourceOn(family.server, sam, comparedStore(family.server)),
       webDav: family.webDav,
     );
@@ -75,7 +75,7 @@ void main() {
   test('an item moved to Just me on purpose is deleted in the space, and stays that way', () async {
     final family = await MovedFamily.make(sam);
     final phone = await openRig(
-      settings: const SyncSettings(kemlock: rigTarget),
+      settings: const SyncSettings(klavidor: rigTarget),
       source: sourceOn(family.server, sam, comparedStore(family.server)),
       webDav: family.webDav,
     );
@@ -103,7 +103,7 @@ void main() {
   test('a sync between accepting a restore and comparing takes nothing off, and the unsent edits go after', () async {
     final family = await MovedFamily.make(sam);
     final phone = await openRig(
-      settings: const SyncSettings(kemlock: rigTarget),
+      settings: const SyncSettings(klavidor: rigTarget),
       source: sourceOn(family.server, sam, comparedStore(family.server)),
       webDav: family.webDav,
     );
@@ -140,7 +140,7 @@ void main() {
   test('starting a space over drops what its cache held, keeping what it knows was deleted', () async {
     final family = await MovedFamily.make(sam);
     final phone = await openRig(
-      settings: const SyncSettings(kemlock: rigTarget),
+      settings: const SyncSettings(klavidor: rigTarget),
       source: sourceOn(family.server, sam, comparedStore(family.server)),
       webDav: family.webDav,
     );

@@ -14,7 +14,7 @@
 # The key's fingerprint is the owner's to fill in
 # (mobile/tool/release/release-key.sha256).
 #
-# 0.2.1 is the first version with this app id. 0.1.0 and 0.2.0 were com.kemlock.app and were never
+# 0.2.1 is the first version with this app id. 0.1.0 and 0.2.0 had another and were never
 # published.
 Categories:
   - Password & 2FA

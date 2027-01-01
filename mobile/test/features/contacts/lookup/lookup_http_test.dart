@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/keys/keys.dart' show maxKeyInputLength;
-import 'package:kemlock/features/contacts/lookup/lookup_http.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/crypto/keys/keys.dart' show maxKeyInputLength;
+import 'package:klavidor/features/contacts/lookup/lookup_http.dart';
+import 'package:klavidor/platform/network.dart';
 
 final _url = Uri.parse('https://openpgpkey.example.org/.well-known/openpgpkey/example.org/hu/abc?l=grace');
 

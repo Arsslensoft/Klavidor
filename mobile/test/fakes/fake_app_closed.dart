@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/app_closed.dart';
+import 'package:klavidor/platform/app_closed.dart';
 
 /// Stands in for Android saying the main screen was closed for good. On
 /// iOS nothing ever calls [close].

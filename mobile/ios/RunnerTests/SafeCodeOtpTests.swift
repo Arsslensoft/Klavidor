@@ -13,7 +13,7 @@ final class SafeCodeOtpTests: XCTestCase {
   }
 
   func testMatchesDartGoldenWordVectors() {
-    // Pinned cross-platform vectors matching kemlock-core safe_code_otp_test.dart and Android SafeCodeOtpTest.kt
+    // Pinned cross-platform vectors matching klavidor-core safe_code_otp_test.dart and Android SafeCodeOtpTest.kt
     let v0 = SafeCodeOtp.wordIndices(key: rfcKey, counter: 1, wordlistCount: 7776)
     let v1 = SafeCodeOtp.wordIndices(key: rfcKey, counter: 5_666_667, wordlistCount: 7776)
     XCTAssertEqual(v0?.0, 2997)

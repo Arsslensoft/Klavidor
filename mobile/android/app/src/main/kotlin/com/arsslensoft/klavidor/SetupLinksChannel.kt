@@ -8,13 +8,13 @@ import io.flutter.plugin.common.MethodChannel
  * the app was opened with, asked for once, and those that arrive while it runs. Flutter's own
  * deep linking is off in the manifest, since it would hand the router only the link's path.
  *
- * It belongs to the process's engine (`KemlockEngine`), not to an activity: the engine may have
+ * It belongs to the process's engine (`KlavidorEngine`), not to an activity: the engine may have
  * started without one, for a mail app, and Dart asks for the first link only once. So a link a
  * new activity was opened with is the answer to that question while Dart has not asked yet, and
  * arrives like any other once it has.
  */
 class SetupLinksChannel(messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/links")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/links")
     private var initial: String? = null
     private var asked = false
 

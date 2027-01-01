@@ -11,7 +11,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 
 import '../../crypto/keys/pgp.dart' as pgp;
 

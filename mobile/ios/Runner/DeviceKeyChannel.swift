@@ -538,16 +538,16 @@ enum SecondDeviceKey {
   }
 }
 
-/// The phone's side of `lib/platform/device_keys.dart`, `com.kemlock.app/device_keys`. Secure Enclave work can
+/// The phone's side of `lib/platform/device_keys.dart`, `com.klavidor.app/device_keys`. Secure Enclave work can
 /// take a moment, so it runs off the main thread, one call at a time.
 final class DeviceKeyChannel {
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/device_keys", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/device_keys", binaryMessenger: registrar.messenger())
     let handler = DeviceKeyChannel()
     channel.setMethodCallHandler { call, result in handler.handle(call, result: result) }
   }
 
-  private let queue = DispatchQueue(label: "com.kemlock.app.devicekeys")
+  private let queue = DispatchQueue(label: "com.klavidor.app.devicekeys")
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     if call.method == "hardware" { return result(SecureEnclave.isAvailable) }

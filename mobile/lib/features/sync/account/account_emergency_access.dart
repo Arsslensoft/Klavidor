@@ -20,10 +20,10 @@ import '../../../platform/network.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../spaces/fingerprint_check.dart';
-import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_emergency_access.dart';
-import '../kemlock/km_two_step_api.dart';
+import '../klavidor/km_account_changes.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_emergency_access.dart';
+import '../klavidor/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail;
@@ -32,8 +32,8 @@ import 'account_support.dart';
 /// How many emergency access grants wait on the person, a contact to confirm or a request to answer; 0 when it can't
 /// be read. The sync sheet says so, or a request would run out its wait unseen.
 final emergencyWaitingProvider = FutureProvider.autoDispose<int>((ref) async {
-  final host = ref.watch(kemlockHostProvider);
-  final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
+  final host = ref.watch(klavidorHostProvider);
+  final target = ref.watch(syncProvider.select((sync) => sync.settings?.klavidor));
   if (host == null || target == null || ref.watch(offlineProvider)) return 0;
   try {
     return await host.withAccount(
@@ -57,15 +57,15 @@ class EmergencyRequests extends Notifier<List<KmEmergencyView>> {
   List<KmEmergencyView> build() {
     // Another vault, or another account, has other requests
     ref.watch(vaultControllerProvider.select((state) => state.session));
-    ref.watch(syncProvider.select((sync) => sync.settings?.kemlock?.accountId));
+    ref.watch(syncProvider.select((sync) => sync.settings?.klavidor?.accountId));
     _reads++;
     return const [];
   }
 
   /// Reads the requests. What was read before stays when the server can't be reached or offline mode is on.
   Future<void> refresh() async {
-    final host = ref.read(kemlockHostProvider);
-    final target = ref.read(syncProvider).settings?.kemlock;
+    final host = ref.read(klavidorHostProvider);
+    final target = ref.read(syncProvider).settings?.klavidor;
     if (host == null || target == null || ref.read(offlineProvider)) return;
     final read = ++_reads;
     try {
@@ -90,8 +90,8 @@ class EmergencyRequests extends Notifier<List<KmEmergencyView>> {
 
   /// Refuses the request of the grant [id]; false when the server still holds it or can't say.
   Future<bool> refuse(String id) async {
-    final host = ref.read(kemlockHostProvider);
-    final target = ref.read(syncProvider).settings?.kemlock;
+    final host = ref.read(klavidorHostProvider);
+    final target = ref.read(syncProvider).settings?.klavidor;
     if (host == null || target == null) return false;
     try {
       await host.withAccount(target, (connection, account) => KmEmergencyAccess(connection: connection, account: account).reject(id));
@@ -155,16 +155,16 @@ class _EmergencyRequestsNoticeState extends ConsumerState<EmergencyRequestsNotic
                 children: [
                   Text(
                     grant.granteeEmail.isEmpty
-                        ? context.t('kemlock.acct.emergency.requestNotice.unknown')
-                        : context.t('kemlock.acct.emergency.requestNotice', {'email': grant.granteeEmail}),
+                        ? context.t('klavidor.acct.emergency.requestNotice.unknown')
+                        : context.t('klavidor.acct.emergency.requestNotice', {'email': grant.granteeEmail}),
                   ),
                   if (grant.daysLeft(now) case final left? when left > 0)
-                    Text(context.t('kemlock.acct.emergency.state.waiting', {'days': left})),
-                  if (_failed == grant.id) Text(context.t('kemlock.acct.emergency.refuseFailed')),
+                    Text(context.t('klavidor.acct.emergency.state.waiting', {'days': left})),
+                  if (_failed == grant.id) Text(context.t('klavidor.acct.emergency.refuseFailed')),
                   TextButton(
                     key: ValueKey('emergency-refuse-${grant.id}'),
                     onPressed: offline || _refusing != null ? null : () => unawaited(_refuse(grant.id)),
-                    child: Text(context.t('kemlock.acct.emergency.reject')),
+                    child: Text(context.t('klavidor.acct.emergency.reject')),
                   ),
                 ],
               ),
@@ -191,14 +191,14 @@ Future<bool?> _mailConfigured(KmConnection connection) async {
 /// The waits the person picks from, in days; the server takes any from 1 to 90.
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];
 
-class KemlockEmergencySheet extends ConsumerStatefulWidget {
-  const KemlockEmergencySheet({super.key});
+class KlavidorEmergencySheet extends ConsumerStatefulWidget {
+  const KlavidorEmergencySheet({super.key});
 
   @override
-  ConsumerState<KemlockEmergencySheet> createState() => _KemlockEmergencySheetState();
+  ConsumerState<KlavidorEmergencySheet> createState() => _KlavidorEmergencySheetState();
 }
 
-class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> with AccountRun<KemlockEmergencySheet> {
+class _KlavidorEmergencySheetState extends ConsumerState<KlavidorEmergencySheet> with AccountRun<KlavidorEmergencySheet> {
   KmEmergencyOverview? _overview;
 
   /// False when the server said it can't send email.
@@ -275,7 +275,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   Future<void> _invite() => _step((access) async {
     await access.invite(_email.text, 'view', _wait);
     _email.clear();
-  }, context.t('kemlock.acct.emergency.invited'));
+  }, context.t('klavidor.acct.emergency.invited'));
 
   Future<void> _beginCheck(KmEmergencyGrant grant) async {
     final check = await run((connection, account) => KmEmergencyAccess(connection: connection, account: account).contact(grant.id));
@@ -320,7 +320,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   Future<void> _approve(KmEmergencyGrant grant) async {
     final typed = _typed;
     if (typed.isEmpty) return;
-    final done = context.t('kemlock.acct.emergency.approved');
+    final done = context.t('klavidor.acct.emergency.approved');
     final ok = await run((connection, account) async {
       final proof = await freshProofOf(context, ref, connection, typed)?.resolve();
       if (proof == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
@@ -359,8 +359,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
         severity: AlertSeverity.warning,
         child: Text(
           grant.granteeEmail.isEmpty
-              ? context.t('kemlock.acct.emergency.approveNow.unknown')
-              : context.t('kemlock.acct.emergency.approveNow', {'email': grant.granteeEmail}),
+              ? context.t('klavidor.acct.emergency.approveNow.unknown')
+              : context.t('klavidor.acct.emergency.approveNow', {'email': grant.granteeEmail}),
         ),
       ),
       FreshProofFields(
@@ -381,7 +381,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
           FilledButton(
             key: const ValueKey('emergency-approve-confirm'),
             onPressed: busy || _typed.isEmpty ? null : () => unawaited(_approve(grant)),
-            child: Text(context.t('kemlock.acct.emergency.approve')),
+            child: Text(context.t('klavidor.acct.emergency.approve')),
           ),
           TextButton(
             key: const ValueKey('emergency-approve-cancel'),
@@ -399,16 +399,16 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   String _kindText(String kind) =>
-      context.t(kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeover' : 'kemlock.acct.emergency.kind.view');
+      context.t(kind == 'takeover' ? 'klavidor.acct.emergency.kind.takeover' : 'klavidor.acct.emergency.kind.view');
 
   String _stateText(KmEmergencyGrant grant) {
     final now = ref.read(clockProvider)();
     final left = grant.daysLeft(now);
     return switch (grant.state) {
-      'recovery-initiated' when grant.awaitsWarning(now) => context.t('kemlock.acct.emergency.state.awaitingWarning'),
-      'recovery-initiated' when left != null => context.t('kemlock.acct.emergency.state.waiting', {'days': left}),
-      'recovery-initiated' => context.t('kemlock.acct.emergency.state.recoveryInitiated'),
-      final state => context.t('kemlock.acct.emergency.state.$state'),
+      'recovery-initiated' when grant.awaitsWarning(now) => context.t('klavidor.acct.emergency.state.awaitingWarning'),
+      'recovery-initiated' when left != null => context.t('klavidor.acct.emergency.state.waiting', {'days': left}),
+      'recovery-initiated' => context.t('klavidor.acct.emergency.state.recoveryInitiated'),
+      final state => context.t('klavidor.acct.emergency.state.$state'),
     };
   }
 
@@ -416,7 +416,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
     final p = context.palette;
     final grant = view.grant;
     final email = mine ? grant.granteeEmail : (view.grantorEmail ?? '');
-    final who = email.isEmpty ? context.t('kemlock.acct.emergency.unknownAddress') : email;
+    final who = email.isEmpty ? context.t('klavidor.acct.emergency.unknownAddress') : email;
     final opened = _opened[grant.id];
     final actions = <Widget>[
       if (mine) ...[
@@ -425,51 +425,51 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
           FilledButton(
             key: ValueKey('emergency-review-${grant.id}'),
             onPressed: busy ? null : () => _beginCheck(grant),
-            child: Text(context.t('kemlock.acct.emergency.review')),
+            child: Text(context.t('klavidor.acct.emergency.review')),
           ),
         if (grant.state == 'recovery-initiated') ...[
           if (_approving != grant.id)
             FilledButton(
               key: ValueKey('emergency-approve-${grant.id}'),
               onPressed: busy ? null : () => unawaited(_beginApprove(grant)),
-              child: Text(context.t('kemlock.acct.emergency.approve')),
+              child: Text(context.t('klavidor.acct.emergency.approve')),
             ),
           OutlinedButton(
             key: ValueKey('emergency-reject-${grant.id}'),
-            onPressed: busy ? null : () => _step((access) => access.reject(grant.id), context.t('kemlock.acct.emergency.rejected')),
-            child: Text(context.t('kemlock.acct.emergency.reject')),
+            onPressed: busy ? null : () => _step((access) => access.reject(grant.id), context.t('klavidor.acct.emergency.rejected')),
+            child: Text(context.t('klavidor.acct.emergency.reject')),
           ),
         ],
         TextButton(
           key: ValueKey('emergency-remove-${grant.id}'),
           style: TextButton.styleFrom(foregroundColor: p.error),
-          onPressed: busy ? null : () => _step((access) => access.revoke(grant.id), context.t('kemlock.acct.emergency.removed')),
-          child: Text(context.t('kemlock.acct.emergency.remove')),
+          onPressed: busy ? null : () => _step((access) => access.revoke(grant.id), context.t('klavidor.acct.emergency.removed')),
+          child: Text(context.t('klavidor.acct.emergency.remove')),
         ),
       ] else ...[
         if (grant.state == 'invited')
           FilledButton(
             key: ValueKey('emergency-accept-${grant.id}'),
-            onPressed: busy ? null : () => _step((access) => access.accept(grant.id), context.t('kemlock.acct.emergency.accepted')),
-            child: Text(context.t('kemlock.acct.emergency.accept')),
+            onPressed: busy ? null : () => _step((access) => access.accept(grant.id), context.t('klavidor.acct.emergency.accepted')),
+            child: Text(context.t('klavidor.acct.emergency.accept')),
           ),
         if (grant.state == 'confirmed' || grant.state == 'rejected')
           FilledButton(
             key: ValueKey('emergency-initiate-${grant.id}'),
-            onPressed: busy ? null : () => _step((access) => access.initiate(grant.id), context.t('kemlock.acct.emergency.requested')),
-            child: Text(context.t('kemlock.acct.emergency.request')),
+            onPressed: busy ? null : () => _step((access) => access.initiate(grant.id), context.t('klavidor.acct.emergency.requested')),
+            child: Text(context.t('klavidor.acct.emergency.request')),
           ),
         if (grant.state == 'approved')
           FilledButton(
             key: ValueKey('emergency-key-${grant.id}'),
             onPressed: busy ? null : () => _openKey(grant),
-            child: Text(context.t('kemlock.acct.emergency.openKey')),
+            child: Text(context.t('klavidor.acct.emergency.openKey')),
           ),
         TextButton(
           key: ValueKey('emergency-leave-${grant.id}'),
           style: TextButton.styleFrom(foregroundColor: p.error),
-          onPressed: busy ? null : () => _step((access) => access.revoke(grant.id), context.t('kemlock.acct.emergency.left')),
-          child: Text(context.t(grant.state == 'invited' ? 'kemlock.acct.emergency.decline' : 'kemlock.acct.emergency.leave')),
+          onPressed: busy ? null : () => _step((access) => access.revoke(grant.id), context.t('klavidor.acct.emergency.left')),
+          child: Text(context.t(grant.state == 'invited' ? 'klavidor.acct.emergency.decline' : 'klavidor.acct.emergency.leave')),
         ),
       ],
     ];
@@ -483,12 +483,12 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
           style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
         ),
         SheetText(
-          context.t('kemlock.acct.emergency.detail', {'kind': _kindText(grant.kind), 'days': grant.waitDays, 'state': _stateText(grant)}),
+          context.t('klavidor.acct.emergency.detail', {'kind': _kindText(grant.kind), 'days': grant.waitDays, 'state': _stateText(grant)}),
         ),
         if (opened != null)
           AppAlert(
             severity: opened.opens ? AlertSeverity.success : AlertSeverity.warning,
-            child: Text(context.t(opened.opens ? 'kemlock.acct.emergency.keyOpens' : 'kemlock.acct.emergency.keyDoesNotOpen')),
+            child: Text(context.t(opened.opens ? 'klavidor.acct.emergency.keyOpens' : 'klavidor.acct.emergency.keyDoesNotOpen')),
           ),
         if (_checking == grant.id && _check != null) _checkBox(grant, _check!),
         if (_approving == grant.id && grant.state == 'recovery-initiated') _approveBox(grant),
@@ -506,8 +506,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
         severity: AlertSeverity.info,
         child: Text(
           check.email.isEmpty
-              ? context.t('kemlock.acct.emergency.compare.unknown')
-              : context.t('kemlock.acct.emergency.compare', {'email': check.email}),
+              ? context.t('klavidor.acct.emergency.compare.unknown')
+              : context.t('klavidor.acct.emergency.compare', {'email': check.email}),
         ),
       ),
       // Four groups are typed from what the contact reads out: ticking a box asked nothing of the person
@@ -525,8 +525,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
             key: const ValueKey('emergency-confirm'),
             onPressed: busy || _compared != check.fingerprint
                 ? null
-                : () => unawaited(_step((access) => access.confirm(grant.id, check), context.t('kemlock.acct.emergency.confirmed'))),
-            child: Text(context.t('kemlock.acct.emergency.confirm')),
+                : () => unawaited(_step((access) => access.confirm(grant.id, check), context.t('klavidor.acct.emergency.confirmed'))),
+            child: Text(context.t('klavidor.acct.emergency.confirm')),
           ),
           TextButton(
             onPressed: busy
@@ -549,45 +549,45 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.health_and_safety_outlined),
-        title: context.t('kemlock.acct.emergency.title'),
+        title: context.t('klavidor.acct.emergency.title'),
         actions: [accountClose(context, busy: busy)],
         children: [
-          SheetText(context.t('kemlock.acct.emergency.body')),
+          SheetText(context.t('klavidor.acct.emergency.body')),
           ?alert,
           if (busy && overview == null) const LinearProgressIndicator(),
           if (overview != null) ...[
             Text(
-              context.t('kemlock.acct.emergency.trusted'),
+              context.t('klavidor.acct.emergency.trusted'),
               style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700),
             ),
-            if (overview.trusted.isEmpty) SheetText(context.t('kemlock.acct.emergency.noneTrusted')),
+            if (overview.trusted.isEmpty) SheetText(context.t('klavidor.acct.emergency.noneTrusted')),
             for (final view in overview.trusted) _row(view, mine: true),
             if (_mail == false)
               AppAlert(
                 key: const ValueKey('emergency-no-mail'),
                 severity: AlertSeverity.info,
-                child: Text(context.t('kemlock.acct.emergency.noMail')),
+                child: Text(context.t('klavidor.acct.emergency.noMail')),
               ),
             accountField(
               context,
               controller: _email,
-              label: context.t('kemlock.acct.emergency.contactEmail'),
+              label: context.t('klavidor.acct.emergency.contactEmail'),
               enabled: !busy,
               keyboard: TextInputType.emailAddress,
               autofill: const [AutofillHints.email],
               fieldKey: const ValueKey('emergency-email'),
             ),
-            SheetText(context.t('kemlock.acct.emergency.kind.viewHint')),
+            SheetText(context.t('klavidor.acct.emergency.kind.viewHint')),
             DropdownButtonFormField<int>(
               key: const ValueKey('emergency-wait'),
               initialValue: _wait,
               decoration: InputDecoration(
-                labelText: context.t('kemlock.acct.emergency.wait'),
-                helperText: context.t('kemlock.acct.emergency.waitHint'),
+                labelText: context.t('klavidor.acct.emergency.wait'),
+                helperText: context.t('klavidor.acct.emergency.waitHint'),
               ),
               items: [
                 for (final days in kmEmergencyWaits)
-                  DropdownMenuItem(value: days, child: Text(context.t('kemlock.acct.emergency.waitDays', {'days': days}))),
+                  DropdownMenuItem(value: days, child: Text(context.t('klavidor.acct.emergency.waitDays', {'days': days}))),
               ],
               onChanged: busy ? null : (days) => setState(() => _wait = days ?? _wait),
             ),
@@ -596,15 +596,15 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
               child: FilledButton(
                 key: const ValueKey('emergency-invite'),
                 onPressed: busy || !looksLikeEmail(_email.text) ? null : _invite,
-                child: Text(context.t('kemlock.acct.emergency.invite')),
+                child: Text(context.t('klavidor.acct.emergency.invite')),
               ),
             ),
             const Divider(),
             Text(
-              context.t('kemlock.acct.emergency.grantors'),
+              context.t('klavidor.acct.emergency.grantors'),
               style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700),
             ),
-            if (overview.grantors.isEmpty) SheetText(context.t('kemlock.acct.emergency.noneGrantors')),
+            if (overview.grantors.isEmpty) SheetText(context.t('klavidor.acct.emergency.noneGrantors')),
             for (final view in overview.grantors) _row(view, mine: false),
           ],
           if (busy && overview != null) const LinearProgressIndicator(),

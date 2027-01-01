@@ -1,7 +1,7 @@
 // What the vault page says about sync when nothing else on it would.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
@@ -16,7 +16,7 @@ void main() {
     expect(find.text(t('sync.leftSpace')), findsNothing);
 
     final sync = app.container.read(syncProvider.notifier);
-    sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.kemlockOlder));
+    sync.setScopeStatus(klavidorScope, const ScopeStatus(problem: SyncProblem.klavidorOlder));
     sync.setLeftSpaces({'5a5a5a5a-0000-4000-8000-000000000001'});
     await tester.pumpAndSettle();
 

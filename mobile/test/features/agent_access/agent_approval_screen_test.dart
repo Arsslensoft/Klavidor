@@ -1,13 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/agent_access/agent_approval_screen.dart';
-import 'package:kemlock/features/agent_access/agent_approver_service.dart';
-import 'package:kemlock/features/agent_access/agent_home_screen.dart';
-import 'package:kemlock/features/agent_access/agent_models.dart';
-import 'package:kemlock/features/agent_access/agent_pairing_screen.dart';
-import 'package:kemlock/features/agent_access/agent_totp_standby_sheet.dart';
-import 'package:kemlock_core/crypto/account/agent1.dart';
+import 'package:klavidor/features/agent_access/agent_approval_screen.dart';
+import 'package:klavidor/features/agent_access/agent_approver_service.dart';
+import 'package:klavidor/features/agent_access/agent_home_screen.dart';
+import 'package:klavidor/features/agent_access/agent_models.dart';
+import 'package:klavidor/features/agent_access/agent_pairing_screen.dart';
+import 'package:klavidor/features/agent_access/agent_totp_standby_sheet.dart';
+import 'package:klavidor_core/crypto/account/agent1.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 

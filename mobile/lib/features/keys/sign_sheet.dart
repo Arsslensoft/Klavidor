@@ -6,7 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/toasts.dart';

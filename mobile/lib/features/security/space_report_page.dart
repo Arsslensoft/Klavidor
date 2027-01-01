@@ -11,12 +11,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/features/reports/space_report.dart' show SiteReport;
-import 'package:kemlock_core/features/reports/space_report_access.dart' show isSpaceAdmin;
-import 'package:kemlock_core/features/spaces/space_report_store.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
-import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/space_report.dart' show SiteReport;
+import 'package:klavidor_core/features/reports/space_report_access.dart' show isSpaceAdmin;
+import 'package:klavidor_core/features/spaces/space_report_store.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmSpaceHomeOnly;
+import 'package:klavidor_core/models/space_report_meta.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
@@ -30,7 +30,7 @@ import '../../vault/vault_controller.dart';
 import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/space_overview.dart' show shortId;
-import '../sync/kemlock/km_api.dart' show KmError;
+import '../sync/klavidor/km_api.dart' show KmError;
 import '../sync/sync_store.dart' show syncProvider;
 import '../vault/vault_items.dart' show VaultItemKind;
 import 'change_password_request_widgets.dart';

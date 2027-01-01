@@ -2,13 +2,13 @@
 // start page of an empty vault, and nowhere else.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/pgp/decrypt_sheet.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_actions.dart';
-import 'package:kemlock/features/pgp/sign_sheet.dart';
-import 'package:kemlock/features/pgp/verify_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/pgp/decrypt_sheet.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_actions.dart';
+import 'package:klavidor/features/pgp/sign_sheet.dart';
+import 'package:klavidor/features/pgp/verify_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

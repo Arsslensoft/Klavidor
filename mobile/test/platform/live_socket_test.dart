@@ -1,10 +1,10 @@
-// The live socket opened through the gate (add-kemlock-server-sync, task 11.3), against a real WebSocket server on
+// The live socket opened through the gate (add-klavidor-server-sync, task 11.3), against a real WebSocket server on
 // loopback: the upgrade carries the headers it was given, frames arrive as text, offline mode refuses it before
 // anything is opened, and an address that isn't wss is refused.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/platform/network.dart';
 
 void main() {
   late HttpServer server;

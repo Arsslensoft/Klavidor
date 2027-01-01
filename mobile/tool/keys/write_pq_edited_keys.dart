@@ -1,4 +1,4 @@
-// Changes the post-quantum PGP keys of test/fixtures/keys/kemlock with
+// Changes the post-quantum PGP keys of test/fixtures/keys/klavidor with
 // Klavidor's code, each kind of change on its own, and adds post-quantum
 // subkeys to the Ed25519 key, writing the results armored into a new
 // directory for tool/keys/pq_edit_check.sh to give Sequoia and GnuPG
@@ -24,8 +24,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/keys/keys.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
 
 const passphrase = 'fixture passphrase';
 
@@ -42,7 +42,7 @@ Future<void> main(List<String> args) async {
   out.createSync(recursive: true);
   final now = DateTime.now().toUtc();
   final inTwoYears = DateTime.utc(now.year + 2, now.month, now.day, 12);
-  Uint8List fixture(String name) => readArmorBlock(File('test/fixtures/keys/kemlock/$name').readAsBytesSync());
+  Uint8List fixture(String name) => readArmorBlock(File('test/fixtures/keys/klavidor/$name').readAsBytesSync());
 
   Future<void> write(String name, Uint8List secret) async {
     final parsed = await readPrivateKey(secret);

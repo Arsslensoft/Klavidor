@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/kdf.dart';
+export 'package:klavidor_core/crypto/kdf.dart';

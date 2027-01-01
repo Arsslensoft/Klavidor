@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/duplicates/duplicate_normalise.dart';
+export 'package:klavidor_core/features/duplicates/duplicate_normalise.dart';

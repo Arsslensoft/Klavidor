@@ -1,4 +1,4 @@
-name: kemlock
+name: klavidor
 description: "A post-quantum encrypted authenticator: one-time codes and backup codes, kept on the phone."
 publish_to: "none"
 
@@ -30,16 +30,16 @@ dependencies:
   # The platform-free Dart the app shares with the browser extension: the crypto, the models, the
   # vault store and the sync engines. Pinned to a commit of Klavidor-core; each old path in lib/
   # exports its file from here.
-  kemlock_core:
+  klavidor_core:
     git:
       url: https://github.com/Arsslensoft/Klavidor-core.git
-      ref: 30ae830d983c1622ca22a08467d56be727f98c71
+      ref: c8283b33efee3843a99b3bbeb146772cb98af27d
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
-  kemlock_ports:
-    path: packages/kemlock_ports
+  klavidor_ports:
+    path: packages/klavidor_ports
   # The store build's parts: mobile_scanner, text recognition (picture_text) and pdfrx.
   # tool/build/use_free.sh points this at packages/parts_free for the free build.
-  kemlock_parts:
+  klavidor_parts:
     path: packages/parts_store
   qr_flutter: ^4.1.0
   local_auth: ^3.0.4
@@ -75,7 +75,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/brand/kemlock-icon.svg
+    - assets/brand/klavidor-icon.svg
     - assets/brand/klavidor-wordmark-dark.svg
     - assets/brand/klavidor-wordmark-light.svg
     - assets/data/

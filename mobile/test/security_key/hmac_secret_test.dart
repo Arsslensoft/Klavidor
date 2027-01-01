@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/cbor.dart';
-import 'package:kemlock/security_key/fido/client_pin.dart';
-import 'package:kemlock/security_key/fido/ctap.dart';
-import 'package:kemlock/security_key/hmac_secret.dart';
+import 'package:klavidor/security_key/cbor.dart';
+import 'package:klavidor/security_key/fido/client_pin.dart';
+import 'package:klavidor/security_key/fido/ctap.dart';
+import 'package:klavidor/security_key/hmac_secret.dart';
 
 import 'fido/rig.dart';
 import 'hex.dart';

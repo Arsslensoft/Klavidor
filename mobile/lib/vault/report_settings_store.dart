@@ -4,7 +4,7 @@
 // takes precedence over these.
 library;
 
-import 'package:kemlock_core/models/report_settings.dart';
+import 'package:klavidor_core/models/report_settings.dart';
 
 import 'vault_store.dart';
 

@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
-import 'package:kemlock_core/core/storage/key_value_store.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart';
 
 /// The SHA-256 of a certificate's DER bytes, as pairs of upper-case hex
 /// digits joined by colons, the way browsers and `openssl` show it.

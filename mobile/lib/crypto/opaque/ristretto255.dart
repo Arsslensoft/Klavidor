@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/opaque/ristretto255.dart';
+export 'package:klavidor_core/crypto/opaque/ristretto255.dart';

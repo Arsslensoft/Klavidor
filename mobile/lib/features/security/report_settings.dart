@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/report_settings.dart';
+import 'package:klavidor_core/models/report_settings.dart';
 
 import '../../platform/network.dart' show offlineProvider;
 import '../../vault/vault_controller.dart';
@@ -20,7 +20,7 @@ import 'security_local.dart';
 
 /// The id of the open vault's settings item: the account's, when the vault syncs to a Klavidor Server, else the vault's own.
 String reportSettingsId(Ref ref) =>
-    reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, ref.read(vaultControllerProvider).vault.id);
+    reportSettingsIdFor(ref.read(syncProvider).settings?.klavidor?.accountId, ref.read(vaultControllerProvider).vault.id);
 
 /// The open vault's report settings: the item or items it holds merged, or the defaults while none is written.
 final reportSettingsProvider = Provider<ReportSettings>((ref) {

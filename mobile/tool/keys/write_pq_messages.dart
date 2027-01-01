@@ -18,8 +18,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/pgp.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/pgp.dart';
 
 Future<void> main(List<String> args) async {
   if (args.length != 1) {

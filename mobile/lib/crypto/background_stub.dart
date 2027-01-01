@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/background_stub.dart';
+export 'package:klavidor_core/crypto/background_stub.dart';

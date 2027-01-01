@@ -3,13 +3,13 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/security_keys/security_key_controller.dart';
-import 'package:kemlock/features/security_keys/security_key_sheet.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/security_keys/security_key_controller.dart';
+import 'package:klavidor/features/security_keys/security_key_sheet.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_fido_key.dart';

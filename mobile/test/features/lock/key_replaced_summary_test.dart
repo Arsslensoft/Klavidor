@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/lock/key_replaced_summary.dart';
-import 'package:kemlock/features/lock/replace_key_sheet.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/features/lock/key_replaced_summary.dart';
+import 'package:klavidor/features/lock/replace_key_sheet.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -133,7 +133,7 @@ void main() {
     await vaults.vaults.saveNotes([_note], session);
     final settings = SyncSettings.fromJson({
       'personal': {
-        'dav': {'url': 'https://dav.example.com/files/me/Kemlock/', 'username': 'me', 'password': 'app-pw'},
+        'dav': {'url': 'https://dav.example.com/files/me/Klavidor/', 'username': 'me', 'password': 'app-pw'},
         'file': 'backmycodes-sync.json',
         'key': 'a2V5',
       },

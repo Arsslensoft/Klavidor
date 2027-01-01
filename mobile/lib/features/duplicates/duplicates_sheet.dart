@@ -58,7 +58,7 @@ class _DuplicatesSheetState extends ConsumerState<_DuplicatesSheet> {
                     Expanded(
                       child: Text(
                         // With server matching on, the server suggests groups of logins, which this phone checks
-                        (settings?.kemlock?.matching ?? false) ? context.t('duplicates.onDeviceServer') : context.t('duplicates.onDevice'),
+                        (settings?.klavidor?.matching ?? false) ? context.t('duplicates.onDeviceServer') : context.t('duplicates.onDevice'),
                         style: AppType.caption.copyWith(color: p.textSecondary),
                       ),
                     ),

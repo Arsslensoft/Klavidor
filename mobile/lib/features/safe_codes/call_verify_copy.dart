@@ -6,7 +6,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/models/trash.dart';
+import 'package:klavidor_core/models/trash.dart';
 
 import '../../models/safe_code.dart';
 import '../accounts/otp.dart';

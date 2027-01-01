@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/settings/prefs.dart';
 
-/// The phone's side of copying codes and secrets, `com.kemlock.app/clipboard`
+/// The phone's side of copying codes and secrets, `com.klavidor.app/clipboard`
 /// (openspec: harden-unlock-and-clipboard, secret-clipboard): on Android the
 /// copy carries the sensitive mark, so Android 13 and later show no preview
 /// and keyboards don't suggest it; on iOS it is local only, so Universal
@@ -26,7 +26,7 @@ abstract interface class SensitiveClipboard {
 class ChannelSensitiveClipboard implements SensitiveClipboard {
   const ChannelSensitiveClipboard();
 
-  static const _channel = MethodChannel('com.kemlock.app/clipboard');
+  static const _channel = MethodChannel('com.klavidor.app/clipboard');
 
   @override
   Future<String> copy(String text, int? seconds) async =>

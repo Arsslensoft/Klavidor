@@ -8,8 +8,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/vault/item_links.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/vault/item_links.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/account/encoding.dart' show Owner;

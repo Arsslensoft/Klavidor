@@ -1,6 +1,6 @@
 # Mail fixtures
 
-What a mail app hands Kemlock's OpenPGP provider, and what a correspondent's
+What a mail app hands Klavidor's OpenPGP provider, and what a correspondent's
 GnuPG wrote, for `test/features/mail` (openspec: add-pgp-mail-provider,
 task 1.5). The keys are the test keys of `../keys/gnupg`, imported and never
 regenerated: Fixture Ed25519 (`1FCDA135…661CF8DB`) and Fixture RSA

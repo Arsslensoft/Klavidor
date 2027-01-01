@@ -3,13 +3,13 @@ library;
 
 import 'dart:isolate';
 
-import 'package:kemlock_core/features/duplicates/dedup_cache.dart';
-import 'package:kemlock_core/features/duplicates/dedup_tagger.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_matcher.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_normalise.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_tags.dart';
+import 'package:klavidor_core/features/duplicates/dedup_cache.dart';
+import 'package:klavidor_core/features/duplicates/dedup_tagger.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_matcher.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_normalise.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_tags.dart';
 
-export 'package:kemlock_core/features/duplicates/duplicate_matcher.dart';
+export 'package:klavidor_core/features/duplicates/duplicate_matcher.dart';
 
 /// [findDuplicates], in an isolate above [isolateItemThreshold] items: 160,000 HMACs for 5,000 items shouldn't hold up
 /// the screen. The groups hold the very items given. An isolate that can't be started, or can't be sent what it needs,

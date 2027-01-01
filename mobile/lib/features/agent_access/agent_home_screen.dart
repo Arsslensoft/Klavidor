@@ -14,8 +14,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/crypto/account/agent1.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show wipe;
+import 'package:klavidor_core/crypto/account/agent1.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show wipe;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';

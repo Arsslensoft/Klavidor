@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kemlock/platform/push.dart';
+import 'package:klavidor/platform/push.dart';
 
 /// The phone's push, kept in memory: the token it gives (null for none), the distributors it has, the nudges and
 /// token changes a test makes arrive, and what the app asked of it.

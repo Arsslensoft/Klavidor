@@ -1,1 +1,1 @@
-export 'package:kemlock_core/security_key/cbor.dart';
+export 'package:klavidor_core/security_key/cbor.dart';

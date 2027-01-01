@@ -3,21 +3,21 @@ import 'dart:async';
 // An item of a space this account may only view offers nothing that would change it: the vault would refuse, and its sheet says
 // why. The same while the space hasn't said yet what the account may do.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/account_sheet.dart';
-import 'package:kemlock/features/cards/card_sheet.dart';
-import 'package:kemlock/features/identities/identity_sheet.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/features/safe_codes/safe_code_sheet.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/accounts/account_sheet.dart';
+import 'package:klavidor/features/cards/card_sheet.dart';
+import 'package:klavidor/features/identities/identity_sheet.dart';
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/features/safe_codes/safe_code_sheet.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/otp.dart';
-import 'package:kemlock/features/import/importers.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_export.dart';
+import 'package:klavidor/features/accounts/otp.dart';
+import 'package:klavidor/features/import/importers.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_export.dart';
 
 // "12345678901234567890", the RFC 4226 / 6238 test secret
 final rfcBytes = utf8.encode('12345678901234567890');

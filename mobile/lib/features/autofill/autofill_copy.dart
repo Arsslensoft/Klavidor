@@ -6,7 +6,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
+import 'package:klavidor_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
 
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';

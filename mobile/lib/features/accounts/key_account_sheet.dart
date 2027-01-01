@@ -15,7 +15,7 @@ import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../spaces/hidden_passwords.dart';
-import '../sync/kemlock/km_kinds.dart';
+import '../sync/klavidor/km_kinds.dart';
 import 'tag_input.dart';
 
 /// Opens the sheet of an account kept on a security key (openspec:

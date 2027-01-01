@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /**
- * Flutter MethodChannel (`com.kemlock.app/call_verify`) connecting Dart's
+ * Flutter MethodChannel (`com.klavidor.app/call_verify`) connecting Dart's
  * `CallVerifyHost` & Settings sheet to Android's isolated hardware-sealed
  * `CallVerifyStore` and AppWidget / Quick Settings tile updates.
  *
@@ -108,7 +108,7 @@ class CallVerifyChannel(
     }
 
     companion object {
-        const val CHANNEL_NAME = "com.kemlock.app/call_verify"
+        const val CHANNEL_NAME = "com.klavidor.app/call_verify"
         private val ioExecutor = Executors.newSingleThreadExecutor()
     }
 }

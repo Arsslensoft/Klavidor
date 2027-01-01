@@ -26,7 +26,7 @@ void main() {
   test('only lib/platform/security_keys.dart names the security key channels', () {
     final naming = [
       for (final file in _dartFiles('lib'))
-        if (file.readAsStringSync().contains('com.kemlock.app/security_keys')) _path(file),
+        if (file.readAsStringSync().contains('com.klavidor.app/security_keys')) _path(file),
     ];
 
     expect(naming, ['lib/platform/security_keys.dart']);

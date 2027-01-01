@@ -21,7 +21,7 @@ Future<PreferencesBackend?> openPhonePreferences() async {
   String? directory;
   try {
     // ios/Runner/AppDelegate.swift, which answers once the phone is unlocked and the files can be read
-    directory = await const MethodChannel('kemlock/vault_files').invokeMethod<String>('directory');
+    directory = await const MethodChannel('klavidor/vault_files').invokeMethod<String>('directory');
   } on PlatformException {
     directory = null;
   } on MissingPluginException {

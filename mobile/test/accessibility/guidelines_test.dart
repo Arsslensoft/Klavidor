@@ -4,15 +4,15 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/cards/card_sheet.dart';
-import 'package:kemlock/features/generator/generator_sheet.dart';
-import 'package:kemlock/features/generator/word_list.dart';
-import 'package:kemlock/features/identities/identity_sheet.dart';
-import 'package:kemlock/features/logins/login_sheet.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/payment_card.dart';
+import 'package:klavidor/features/cards/card_sheet.dart';
+import 'package:klavidor/features/generator/generator_sheet.dart';
+import 'package:klavidor/features/generator/word_list.dart';
+import 'package:klavidor/features/identities/identity_sheet.dart';
+import 'package:klavidor/features/logins/login_sheet.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/payment_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/vault/vault_kit.dart';

@@ -1,8 +1,8 @@
 // A version a key replacement displaced: a code's secret and recovery codes can be shown, one that can't be saved says so and
 // its button stays off.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/held_content_view.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart' show KmLostVersion;
+import 'package:klavidor/features/spaces/held_content_view.dart';
+import 'package:klavidor/features/sync/klavidor/km_cache.dart' show KmLostVersion;
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

@@ -5,25 +5,25 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/bytes.dart' show b64, randomBytes;
-import 'package:kemlock/features/sync/attachment_downloads.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
-import 'package:kemlock/features/sync/spaces_sheet.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/platform/pinned_http.dart';
-import 'package:kemlock/vault/attachment_store.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock_core/core/storage/key_value_store.dart';
+import 'package:klavidor/crypto/bytes.dart' show b64, randomBytes;
+import 'package:klavidor/features/sync/attachment_downloads.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart' show klavidorCertificateProbeProvider;
+import 'package:klavidor/features/sync/spaces_sheet.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/platform/pinned_http.dart';
+import 'package:klavidor/vault/attachment_store.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart';
 
 import '../fakes/fake_attachments.dart';
 import '../features/sync/account/account_kit.dart' show accountTarget, accountUserId;
-import '../features/sync/kemlock/fake_kemlock_server.dart';
-import '../features/sync/kemlock/km_signed_in_vault.dart';
+import '../features/sync/klavidor/fake_klavidor_server.dart';
+import '../features/sync/klavidor/km_signed_in_vault.dart';
 import '../features/sync/sync_screen_kit.dart';
 import '../helpers/test_app.dart' show t;
 
@@ -195,19 +195,21 @@ void main() {
 
   testWidgets('the server’s background sync and live socket use its certificate, and taking it back closes the socket', (tester) async {
     final kit = SyncSheetKit(ownNetwork: true);
-    final kemlock = FakeKemlockServer(userId: accountUserId)..checkTokens = false;
-    final net = _Network(kemlock.client);
+    final klavidor = FakeKlavidorServer(userId: accountUserId)..checkTokens = false;
+    final net = _Network(klavidor.client);
     await kit.pump(tester, showSyncSheet, syncHost: true, overrides: net.overrides);
     final pins = kit.container.read(certificatePinsProvider)..trust(Uri.parse(accountTarget.home.url), 'KEM');
 
-    await tester.runAsync(() => signInVault(kit, kemlock, account: true));
-    await kit.save(const SyncSettings(kemlock: accountTarget));
+    await tester.runAsync(() => signInVault(kit, klavidor, account: true));
+    await kit.save(const SyncSettings(klavidor: accountTarget));
     await _until(tester, () => net.to('kem.example.com').isNotEmpty && kit.live.current != null);
     expect(net.to('kem.example.com').toSet(), {'KEM'});
     expect(kit.live.current!.pin, 'KEM');
 
     // As the factory the sheets, the account's creation and the old server of a move take their clients from does
-    await tester.runAsync(() => kit.container.read(kemlockClientFactoryProvider)(null).get(Uri.parse('${accountTarget.home.url}/factory')));
+    await tester.runAsync(
+      () => kit.container.read(klavidorClientFactoryProvider)(null).get(Uri.parse('${accountTarget.home.url}/factory')),
+    );
     expect(net.to('kem.example.com', path: '/factory'), ['KEM']);
 
     final socket = kit.live.current!;
@@ -219,21 +221,21 @@ void main() {
   // The offers a saved connection makes, then a new start: what the person trusted there stays
   testWidgets('a certificate trusted on the sync sheet, for the saved folder, is still trusted at the next start', (tester) async {
     final kit = SyncSheetKit();
-    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.pump(tester, showSyncSheet, overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
     await kit.save(SyncSettings(personal: _target(folder, syncFile)));
     await kit.open(tester);
     kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.network));
     await tester.pumpAndSettle();
     expect(CertificatePins(kit.kv).pinFor(Uri.parse(folder)), isNull);
 
-    await tapButton(tester, t('kemlock.cert.trust'));
+    await tapButton(tester, t('klavidor.cert.trust'));
 
     expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(folder)), 'AB12');
   });
 
   testWidgets('a certificate trusted on a saved space’s card is still trusted at the next start', (tester) async {
     final kit = SyncSheetKit();
-    await kit.pump(tester, showSpacesSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.pump(tester, showSpacesSheet, overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
     await kit.save(
       SyncSettings(
         spaces: [Space(id: 'team', name: 'Team', target: _target(_spaceFolder, 'team.json'), joinedAt: 1)],
@@ -243,7 +245,7 @@ void main() {
     kit.sync.setScopeStatus('team', const ScopeStatus(problem: SyncProblem.network));
     await tester.pumpAndSettle();
 
-    await tapButton(tester, t('kemlock.cert.trust'));
+    await tapButton(tester, t('klavidor.cert.trust'));
 
     expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(_spaceFolder)), 'AB12');
   });

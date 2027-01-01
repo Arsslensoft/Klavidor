@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../crypto/account/encoding.dart';
-import '../features/sync/kemlock/km_device_key.dart';
-import '../features/sync/kemlock/km_trust.dart' show KmKeyWrapper, KmTrustCancelled, KmTrustUnavailable, kmTrustTags;
+import '../features/sync/klavidor/km_device_key.dart';
+import '../features/sync/klavidor/km_trust.dart' show KmKeyWrapper, KmTrustCancelled, KmTrustUnavailable, kmTrustTags;
 
 /// Why the phone's hardware key didn't give or keep what was asked of it.
 enum DeviceKeyProblem {
@@ -122,7 +122,7 @@ abstract interface class SecondDeviceKeys {
 class ChannelDeviceKeys implements DeviceKeys, SecondDeviceKeys {
   const ChannelDeviceKeys();
 
-  static const _channel = MethodChannel('com.kemlock.app/device_keys');
+  static const _channel = MethodChannel('com.klavidor.app/device_keys');
 
   @override
   Future<bool> hardware() async {
@@ -296,7 +296,7 @@ class DeviceKeyChoice {
   final Map<String, Object?> reference;
 
   /// Whether the phone has no hardware key and a software one signs instead: the sign-in sheet says so
-  /// (`kemlock.deviceKey.software`), as a token bound to it is only as safe as the vault is.
+  /// (`klavidor.deviceKey.software`), as a token bound to it is only as safe as the vault is.
   bool get software => key.protection == DeviceKeyProtection.software;
 }
 

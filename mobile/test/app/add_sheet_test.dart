@@ -2,17 +2,17 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
-import 'package:kemlock/features/accounts/add_account_sheet.dart';
-import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
-import 'package:kemlock/features/cards/card_edit_sheet.dart';
-import 'package:kemlock/features/logins/login_edit_sheet.dart';
-import 'package:kemlock/features/notes/note_page.dart';
-import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
-import 'package:kemlock/features/vault/shown_filter.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/app/tab_bar.dart';
+import 'package:klavidor/features/accounts/add_account_sheet.dart';
+import 'package:klavidor/features/backup/add_backup_service_sheet.dart';
+import 'package:klavidor/features/cards/card_edit_sheet.dart';
+import 'package:klavidor/features/logins/login_edit_sheet.dart';
+import 'package:klavidor/features/notes/note_page.dart';
+import 'package:klavidor/features/vault/add_to_vault_sheet.dart';
+import 'package:klavidor/features/vault/shown_filter.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../flows/flow_kit.dart';

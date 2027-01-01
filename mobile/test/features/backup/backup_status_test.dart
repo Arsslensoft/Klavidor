@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/backup_status.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/backup/backup_status.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 void main() {
   group('entriesSince', () {

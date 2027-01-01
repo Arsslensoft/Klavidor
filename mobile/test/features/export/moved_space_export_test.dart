@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/credential_export.dart';
-import 'package:kemlock/features/export/space_export.dart';
-import 'package:kemlock/features/spaces/space_scope.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/export/credential_export.dart';
+import 'package:klavidor/features/export/space_export.dart';
+import 'package:klavidor/features/spaces/space_scope.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 // A WebDAV space that moved to Klavidor Server keeps its WebDAV id on the phone, while its chain, and so its policies, are
 // reported under the UUID the server knows it by (`serverSpaceUuid`). The export policy looks the space up under both

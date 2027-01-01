@@ -7,20 +7,20 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/message.dart';
-import 'package:kemlock/crypto/keys/openpgp/stream.dart';
-import 'package:kemlock/crypto/keys/openpgp/usable_keys.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as openpgp;
-import 'package:kemlock/features/keys/key_bridge.dart' show vaultKeyOf;
-import 'package:kemlock/features/pgp/add_someone_sheet.dart';
-import 'package:kemlock/features/pgp/decrypt_sheet.dart';
-import 'package:kemlock/features/pgp/encrypt_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/message.dart';
+import 'package:klavidor/crypto/keys/openpgp/stream.dart';
+import 'package:klavidor/crypto/keys/openpgp/usable_keys.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as openpgp;
+import 'package:klavidor/features/keys/key_bridge.dart' show vaultKeyOf;
+import 'package:klavidor/features/pgp/add_someone_sheet.dart';
+import 'package:klavidor/features/pgp/decrypt_sheet.dart';
+import 'package:klavidor/features/pgp/encrypt_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
@@ -59,7 +59,7 @@ void main() {
 
   group('finding the key', () {
     testWidgets('a message to the second of three vault keys opens unasked', (tester) async {
-      final pgp = await open(tester, keys: ['kemlock-ed', 'rsa', 'ed']);
+      final pgp = await open(tester, keys: ['klavidor-ed', 'rsa', 'ed']);
       await decrypt(pgp, 'gnupg/to-rsa3072.seipd.gpg');
       expect(find.byType(Dialog), findsNothing);
       expect(find.text(t('pgp.decrypted.title')), findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
 
     testWidgets('an armored message chosen as a file, typed as text by its sender, is read on screen', (tester) async {
       final pgp = await open(tester);
-      await pick(pgp, 'kemlock/to-ed25519.asc');
+      await pick(pgp, 'klavidor/to-ed25519.asc');
       await pgp.tap(find.widgetWithText(FilledButton, t('pgp.decrypt.button')));
       expect(find.text(_message), findsOneWidget);
       expect(find.text(t('pgp.decrypted.copy')), findsOneWidget);

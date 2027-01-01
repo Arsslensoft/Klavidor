@@ -2,10 +2,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/crypto/keys/der.dart';
-import 'package:kemlock/security_key/piv/piv_commands.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/crypto/keys/der.dart';
+import 'package:klavidor/security_key/piv/piv_commands.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
 
 import 'fake_piv_card.dart';
 

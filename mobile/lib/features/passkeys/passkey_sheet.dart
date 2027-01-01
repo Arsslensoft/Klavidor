@@ -4,7 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:kemlock_core/features/passkeys/passkey_provider.dart' show canUsePasskey;
+import 'package:klavidor_core/features/passkeys/passkey_provider.dart' show canUsePasskey;
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';

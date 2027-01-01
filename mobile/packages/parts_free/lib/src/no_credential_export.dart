@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// The free build's export to another app, which is none: Credential Manager's transfer runs on Google
 /// Play services, and this build holds none of its classes (openspec: plan add-credential-exchange,

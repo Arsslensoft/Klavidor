@@ -10,7 +10,7 @@ export 'unlock_keys_interface.dart';
 class ChannelUnlockKeys implements UnlockKeys {
   const ChannelUnlockKeys();
 
-  static const _channel = MethodChannel('com.kemlock.app/unlock');
+  static const _channel = MethodChannel('com.klavidor.app/unlock');
 
   @override
   Future<bool> status() async {

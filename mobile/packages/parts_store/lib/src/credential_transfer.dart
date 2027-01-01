@@ -1,6 +1,6 @@
 import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 
 /// The store build's credential transfer: Android's list of exporters, over Play services, through
 /// the `credential_transfer` plugin (openspec: plan add-credential-exchange, design decision 8).

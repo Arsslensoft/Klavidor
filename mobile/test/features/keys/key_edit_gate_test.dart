@@ -3,11 +3,11 @@
 // them, then the key's own passphrase, asked for at each change.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/openpgp/pgp_error.dart';
-import 'package:kemlock/features/keys/key_edit_gate.dart';
-import 'package:kemlock/features/keys/key_expiry_sheet.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/openpgp/pgp_error.dart';
+import 'package:klavidor/features/keys/key_edit_gate.dart';
+import 'package:klavidor/features/keys/key_expiry_sheet.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/old_biometric_entry.dart';
@@ -15,7 +15,7 @@ import '../../helpers/test_app.dart';
 import 'keys_kit.dart';
 
 const _protected = 'gnupg/editing/protected.secret.asc';
-const _unprotected = 'kemlock/pgp-ed25519.unprotected.asc';
+const _unprotected = 'klavidor/pgp-ed25519.unprotected.asc';
 
 void main() {
   /// Opens the expiry sheet of the key in the sheet and taps Save.

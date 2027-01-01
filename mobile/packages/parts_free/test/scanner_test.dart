@@ -5,11 +5,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock_parts/src/camera.dart';
-import 'package:kemlock_parts/src/camera_scanner.dart';
-import 'package:kemlock_parts/src/picture_reader.dart';
-import 'package:kemlock_parts/src/qr_decoder.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_parts/src/camera.dart';
+import 'package:klavidor_parts/src/camera_scanner.dart';
+import 'package:klavidor_parts/src/picture_reader.dart';
+import 'package:klavidor_parts/src/qr_decoder.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:zxing2/qrcode.dart';
 
 const _otpauth = 'otpauth://totp/Example:alice@example.org?secret=JBSWY3DPEHPK3PXP&issuer=Example';

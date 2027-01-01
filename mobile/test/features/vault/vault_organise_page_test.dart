@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/tag_input.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/accounts/tag_input.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/ui/ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';

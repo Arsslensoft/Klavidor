@@ -6,13 +6,13 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/export/credential_export.dart';
+import 'package:klavidor/features/export/credential_export.dart';
 
 import '../../fakes/fake_credential_exchange.dart';
 
-const _android = 'KEMLOCK_CREDENTIAL_EXPORT_ANDROID';
-const _ios = 'KEMLOCK_CREDENTIAL_EXPORT_IOS';
-const _both = 'KEMLOCK_CREDENTIAL_EXPORT';
+const _android = 'KLAVIDOR_CREDENTIAL_EXPORT_ANDROID';
+const _ios = 'KLAVIDOR_CREDENTIAL_EXPORT_IOS';
+const _both = 'KLAVIDOR_CREDENTIAL_EXPORT';
 const _plugin = 'packages/credential_transfer/android';
 
 void main() {

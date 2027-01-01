@@ -1,1 +1,1 @@
-export 'package:kemlock_core/vault/item_links.dart';
+export 'package:klavidor_core/vault/item_links.dart';

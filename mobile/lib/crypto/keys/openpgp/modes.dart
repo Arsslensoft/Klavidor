@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/openpgp/modes.dart';
+export 'package:klavidor_core/crypto/keys/openpgp/modes.dart';

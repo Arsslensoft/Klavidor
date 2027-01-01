@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/secure_note.dart';
+export 'package:klavidor_core/models/secure_note.dart';

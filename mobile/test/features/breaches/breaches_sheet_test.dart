@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/breaches/breach_providers.dart';
+import 'package:klavidor/features/breaches/breach_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

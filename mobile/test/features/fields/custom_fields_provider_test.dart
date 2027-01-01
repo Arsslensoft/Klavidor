@@ -3,24 +3,24 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/features/fields/custom_fields_provider.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/models/custom_field.dart';
+import 'package:klavidor/features/fields/custom_fields_provider.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/models/custom_field.dart';
 
-import '../sync/kemlock/fake_kemlock_accounts.dart';
-import '../sync/kemlock/fake_kemlock_server.dart';
-import '../sync/kemlock/km_phone_kit.dart';
+import '../sync/klavidor/fake_klavidor_accounts.dart';
+import '../sync/klavidor/fake_klavidor_server.dart';
+import '../sync/klavidor/km_phone_kit.dart';
 import '../sync/sync_screen_kit.dart';
 
 const _account = '00000000-0000-4000-8000-000000000001';
 
-const _target = KemlockTarget(
+const _target = KlavidorTarget(
   accountId: _account,
   email: 'me@example.com',
-  servers: [KemlockServer(url: 'https://kem.example.com')],
-  deviceId: FakeKemlockServer.deviceId,
+  servers: [KlavidorServer(url: 'https://kem.example.com')],
+  deviceId: FakeKlavidorServer.deviceId,
 );
 
 late KmTestAccount _test;
@@ -39,19 +39,19 @@ http.Response _answer({bool allowOwn = true}) => http.Response(
 
 /// A container whose vault syncs to [target] (none for a vault with no Klavidor Server account), over a server that answers
 /// `GET /custom-fields` through its `respond` hook.
-Future<({ProviderContainer container, FakeKemlockServer server})> _open({KemlockTarget? target = _target, bool running = false}) async {
-  final server = FakeKemlockServer(userId: _account);
+Future<({ProviderContainer container, FakeKlavidorServer server})> _open({KlavidorTarget? target = _target, bool running = false}) async {
+  final server = FakeKlavidorServer(userId: _account);
   final host = await signedInHost(server, _test);
   server.respond = (request) async => request.url.path == '/kem/v1/custom-fields' ? _answer() : server.handle(request);
   final container = ProviderContainer(
     overrides: [
       fakeSync(
         SyncSnapshot(
-          settings: SyncSettings(kemlock: target),
+          settings: SyncSettings(klavidor: target),
           running: running,
         ),
       ),
-      kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
+      klavidorHostProvider.overrideWith(() => KmHostHolder(host)),
     ],
   );
   addTearDown(container.dispose);

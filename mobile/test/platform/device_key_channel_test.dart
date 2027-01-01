@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _app = 'android/app/src/main/kotlin/com/arsslensoft/klavidor';
-const _name = 'com.kemlock.app/device_keys';
+const _name = 'com.klavidor.app/device_keys';
 
 void main() {
   final source = File('$_app/devicekeys/DeviceKeyChannel.kt').readAsStringSync();
@@ -23,7 +23,7 @@ void main() {
 
   test('the engine sets the channel up under the name the app calls', () {
     expect(
-      File('$_app/engine/KemlockEngine.kt').readAsStringSync(),
+      File('$_app/engine/KlavidorEngine.kt').readAsStringSync(),
       contains('DeviceKeyChannel(engine.dartExecutor.binaryMessenger, context)'),
     );
     expect(handler, contains('MethodChannel(messenger, "$_name")'));

@@ -2,7 +2,7 @@
 /// Pwned with its own key, so the address goes to the person's server and no third party sees it from this phone.
 ///
 /// Nothing is asked until the person taps "Check my email": the lookup is theirs to start. When the operator asks for it, the
-/// address is proven first with a code mailed to it. [EmailBreachPanel] is the check and its result; [KemlockEmailBreachSheet]
+/// address is proven first with a code mailed to it. [EmailBreachPanel] is the check and its result; [KlavidorEmailBreachSheet]
 /// holds it in the account area, and [EmailBreachSection] puts it in the Security hub's breach area.
 library;
 
@@ -11,8 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
-import '../kemlock/km_api.dart';
-import '../kemlock/km_email_breach.dart';
+import '../klavidor/km_api.dart';
+import '../klavidor/km_email_breach.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
@@ -92,7 +92,7 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
   Future<void> _resend() async {
     final ok = await run(
       (connection, account) => KmEmailBreachApi(connection).startProof().then((_) => true),
-      done: context.t('kemlock.acct.breach.sent'),
+      done: context.t('klavidor.acct.breach.sent'),
     );
     if (ok == true && mounted) setState(() => _sent = true);
   }
@@ -104,15 +104,15 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        SheetText(context.t('kemlock.acct.breach.body', {'email': widget.email})),
+        SheetText(context.t('klavidor.acct.breach.body', {'email': widget.email})),
         ?alert,
-        if (_stage == _Stage.off) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.breach.off'))),
+        if (_stage == _Stage.off) AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.breach.off'))),
         if (_stage == _Stage.proof) ...[
-          AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.breach.proof', {'email': widget.email}))),
+          AppAlert(severity: AlertSeverity.info, child: Text(context.t('klavidor.acct.breach.proof', {'email': widget.email}))),
           accountField(
             context,
             controller: _code,
-            label: context.t('kemlock.acct.breach.code'),
+            label: context.t('klavidor.acct.breach.code'),
             enabled: !busy,
             keyboard: TextInputType.number,
             autofill: const [AutofillHints.oneTimeCode],
@@ -128,12 +128,12 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
               FilledButton(
                 key: const ValueKey('breach-prove'),
                 onPressed: busy || _code.text.trim().isEmpty ? null : _prove,
-                child: Text(context.t('kemlock.acct.breach.prove')),
+                child: Text(context.t('klavidor.acct.breach.prove')),
               ),
               TextButton(
                 key: const ValueKey('breach-resend'),
                 onPressed: busy ? null : _resend,
-                child: Text(context.t(_sent ? 'kemlock.acct.proof.sendAgain' : 'kemlock.acct.proof.send')),
+                child: Text(context.t(_sent ? 'klavidor.acct.proof.sendAgain' : 'klavidor.acct.proof.send')),
               ),
             ],
           ),
@@ -144,17 +144,21 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
               key: const ValueKey('breach-check'),
               onPressed: busy ? null : _check,
               icon: const Icon(Icons.mark_email_unread_outlined, size: 18),
-              label: Text(context.t(_stage == _Stage.done ? 'kemlock.acct.breach.again' : 'kemlock.acct.breach.check')),
+              label: Text(context.t(_stage == _Stage.done ? 'klavidor.acct.breach.again' : 'klavidor.acct.breach.check')),
             ),
           ),
         if (busy) const LinearProgressIndicator(),
         if (_stage == _Stage.done && _found.isEmpty)
-          AppAlert(key: const ValueKey('breach-none'), severity: AlertSeverity.success, child: Text(context.t('kemlock.acct.breach.none'))),
+          AppAlert(
+            key: const ValueKey('breach-none'),
+            severity: AlertSeverity.success,
+            child: Text(context.t('klavidor.acct.breach.none')),
+          ),
         if (_stage == _Stage.done && _found.isNotEmpty) ...[
           AppAlert(
             key: const ValueKey('breach-some'),
             severity: AlertSeverity.warning,
-            child: Text(context.t('kemlock.acct.breach.some', {'count': _found.length})),
+            child: Text(context.t('klavidor.acct.breach.some', {'count': _found.length})),
           ),
           for (final breach in _found)
             Column(
@@ -170,7 +174,7 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
                   [
                     if (breach.domain.isNotEmpty) breach.domain,
                     breach.breachDate,
-                    if (!breach.verified) context.t('kemlock.acct.breach.unverified'),
+                    if (!breach.verified) context.t('klavidor.acct.breach.unverified'),
                   ].join(' · '),
                 ),
                 if (breach.dataClasses.isNotEmpty) SheetText(breach.dataClasses.join(', ')),
@@ -183,15 +187,15 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
 }
 
 /// The account area's sheet for the check.
-class KemlockEmailBreachSheet extends StatelessWidget {
-  const KemlockEmailBreachSheet({super.key, required this.email});
+class KlavidorEmailBreachSheet extends StatelessWidget {
+  const KlavidorEmailBreachSheet({super.key, required this.email});
 
   final String email;
 
   @override
   Widget build(BuildContext context) => SyncSheetFrame(
     icon: const Icon(Icons.mark_email_unread_outlined),
-    title: context.t('kemlock.acct.breach.title'),
+    title: context.t('klavidor.acct.breach.title'),
     actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('export.close')))],
     children: [EmailBreachPanel(email: email)],
   );
@@ -203,7 +207,7 @@ class EmailBreachSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
+    final target = ref.watch(syncProvider.select((sync) => sync.settings?.klavidor));
     if (target == null) return const SizedBox.shrink();
     final p = context.palette;
     return Column(
@@ -219,7 +223,7 @@ class EmailBreachSection extends ConsumerWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(context.t('kemlock.acct.breach.section'), style: AppType.h6.copyWith(color: p.text)),
+                  child: Text(context.t('klavidor.acct.breach.section'), style: AppType.h6.copyWith(color: p.text)),
                 ),
               ),
             ],

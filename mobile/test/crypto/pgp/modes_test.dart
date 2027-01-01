@@ -5,11 +5,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/openpgp/armor.dart';
-import 'package:kemlock/crypto/keys/openpgp/modes.dart';
-import 'package:kemlock/crypto/keys/openpgp/pgp_error.dart';
-import 'package:kemlock/crypto/keys/openpgp/stream.dart';
-import 'package:kemlock/crypto/keys/openpgp/writer.dart';
+import 'package:klavidor/crypto/keys/openpgp/armor.dart';
+import 'package:klavidor/crypto/keys/openpgp/modes.dart';
+import 'package:klavidor/crypto/keys/openpgp/pgp_error.dart';
+import 'package:klavidor/crypto/keys/openpgp/stream.dart';
+import 'package:klavidor/crypto/keys/openpgp/writer.dart';
 
 import 'fixtures.dart';
 import 'stream_test.dart' show throwsPgp;

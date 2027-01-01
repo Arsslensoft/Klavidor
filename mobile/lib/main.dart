@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -107,5 +107,5 @@ Future<void> _start(MessageCatalog catalog) async {
   // the background, ready long before anyone types a password
   unawaited(loadStrengthData().then((_) {}, onError: (Object error) => debugPrint('Reading the strength data failed: $error')));
 
-  runApp(UncontrolledProviderScope(container: container, child: const KemlockApp()));
+  runApp(UncontrolledProviderScope(container: container, child: const KlavidorApp()));
 }

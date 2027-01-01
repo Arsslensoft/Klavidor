@@ -547,11 +547,11 @@ object DeviceKeystore {
 }
 
 /**
- * The app's side of `com.kemlock.app/device_keys` (lib/platform/device_keys.dart). Making a StrongBox key can take
+ * The app's side of `com.klavidor.app/device_keys` (lib/platform/device_keys.dart). Making a StrongBox key can take
  * seconds, so Keystore work runs off the main thread.
  */
 class DeviceKeyChannel(messenger: BinaryMessenger, private val context: Context) : MethodChannel.MethodCallHandler {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/device_keys")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/device_keys")
     private val main = Handler(Looper.getMainLooper())
 
     /** The screen the person is asked on, while one is attached to the engine. */

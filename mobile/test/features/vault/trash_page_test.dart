@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/dedup_tagger.dart';
-import 'package:kemlock/features/duplicates/duplicate_merge.dart';
-import 'package:kemlock/features/trash/trash_page.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock_core/models/item_history.dart';
+import 'package:klavidor/features/duplicates/dedup_tagger.dart';
+import 'package:klavidor/features/duplicates/duplicate_merge.dart';
+import 'package:klavidor/features/trash/trash_page.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor_core/models/item_history.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';

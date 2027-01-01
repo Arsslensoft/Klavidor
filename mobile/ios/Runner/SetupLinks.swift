@@ -13,7 +13,7 @@ final class SetupLinks {
   private var asked = false
 
   func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/links", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/links", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       guard call.method == "initial", let self else { return result(FlutterMethodNotImplemented) }
       result(self.initial)

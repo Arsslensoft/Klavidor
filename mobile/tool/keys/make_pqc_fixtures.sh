@@ -4,7 +4,7 @@
 # Run once on 2026-11-17, from mobile/; never rerun over the files:
 #
 #   docker run --rm -v "$PWD/test/fixtures/keys:/fixtures" -v "$PWD/tool/keys:/tool:ro" \
-#     kemlock-gnupg:2.5.24 sh /tool/make_pqc_fixtures.sh /fixtures/gnupg/pqc
+#     klavidor-gnupg:2.5.24 sh /tool/make_pqc_fixtures.sh /fixtures/gnupg/pqc
 #
 # GnuPG cannot change the passphrase of a Kyber key ("Invalid
 # S-expression"), so a protected key is a key of its own, made with its
@@ -49,9 +49,9 @@ make_key ky1024-bp384-protected 'Fixture Kyber 1024 Protected <ky1024p@example.o
 # does not advertise AEAD, beside it, which gives SEIPD version 1
 ky=$(fpr_of ky768@example.org)
 q --trust-model always --force-ocb --encrypt --recipient "$ky" --output ky768-cv25519.force-ocb.gpg message.txt
-gpg --import /fixtures/kemlock/pgp-ed25519.public.asc
-kemlock=$(gpg --with-colons --import-options show-only --import /fixtures/kemlock/pgp-ed25519.public.asc | awk -F: '/^fpr/ {print $10; exit}')
-q --trust-model always --encrypt --recipient "$ky" --recipient "$kemlock" --output ky768-cv25519.seipd1.gpg message.txt
+gpg --import /fixtures/klavidor/pgp-ed25519.public.asc
+klavidor=$(gpg --with-colons --import-options show-only --import /fixtures/klavidor/pgp-ed25519.public.asc | awk -F: '/^fpr/ {print $10; exit}')
+q --trust-model always --encrypt --recipient "$ky" --recipient "$klavidor" --output ky768-cv25519.seipd1.gpg message.txt
 
 # What each encrypted file is, and its session key
 : > packets.txt

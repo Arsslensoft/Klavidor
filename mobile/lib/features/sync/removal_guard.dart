@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sync/removal_guard.dart';
+export 'package:klavidor_core/features/sync/removal_guard.dart';

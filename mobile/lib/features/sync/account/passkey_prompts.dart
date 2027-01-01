@@ -11,9 +11,9 @@ import '../../../crypto/account/fingerprint_check.dart';
 import '../../../crypto/account/secret_key.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
-import '../kemlock/km_passkey.dart';
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock_flow.dart';
+import '../klavidor/km_passkey.dart';
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor_flow.dart';
 import '../sync_sheet_frame.dart';
 import 'account_secret_key_step.dart';
 import 'account_support.dart';
@@ -23,7 +23,7 @@ import 'emergency_sheet_step.dart';
 Future<bool> showNewSecretKeySheet(BuildContext context, KmEmergencySheetText sheet) async {
   final kept = await showAppBottomSheet<bool>(
     context,
-    label: context.t('kemlock.acct.secretKey.new.title'),
+    label: context.t('klavidor.acct.secretKey.new.title'),
     isDismissible: false,
     enableDrag: false,
     builder: (context) =>
@@ -45,7 +45,7 @@ class AppPasskeyPrompts implements KmPasskeyPrompts {
     if (!context.mounted) return null;
     return showAppBottomSheet<KmSecretKeyV2>(
       context,
-      label: context.t('kemlock.acct.secretKey.field'),
+      label: context.t('klavidor.acct.secretKey.field'),
       builder: (context) => _SecretKeyPrompt(server: flow.server, email: flow.email),
     );
   }
@@ -55,7 +55,7 @@ class AppPasskeyPrompts implements KmPasskeyPrompts {
     if (!context.mounted) return null;
     return showAppBottomSheet<KmFingerprintAnswer>(
       context,
-      label: context.t('kemlock.compare.title'),
+      label: context.t('klavidor.compare.title'),
       isDismissible: false,
       enableDrag: false,
       builder: (context) => _FingerprintPrompt(check: check, mayHaveNothing: mayHaveNothing),
@@ -67,15 +67,15 @@ class AppPasskeyPrompts implements KmPasskeyPrompts {
     if (!context.mounted) return false;
     final goOn = await showAppBottomSheet<bool>(
       context,
-      label: context.t('kemlock.passkeyPrompt.takeBack.title'),
+      label: context.t('klavidor.passkeyPrompt.takeBack.title'),
       isDismissible: false,
       enableDrag: false,
       builder: (context) => PopScope(
         canPop: false,
         child: _Warning(
-          title: context.t('kemlock.passkeyPrompt.takeBack.title'),
-          body: context.t('kemlock.passkeyPrompt.takeBack.body'),
-          goOn: context.t('kemlock.passkeyPrompt.takeBack.goOn'),
+          title: context.t('klavidor.passkeyPrompt.takeBack.title'),
+          body: context.t('klavidor.passkeyPrompt.takeBack.body'),
+          goOn: context.t('klavidor.passkeyPrompt.takeBack.goOn'),
           onBack: () => Navigator.of(context).pop(false),
           onGoOn: () => Navigator.of(context).pop(true),
         ),
@@ -146,22 +146,22 @@ class _SecretKeyPromptState extends State<_SecretKeyPrompt> {
   @override
   Widget build(BuildContext context) => SyncSheetFrame(
     icon: const Icon(Icons.vpn_key_outlined),
-    title: context.t('kemlock.acct.secretKey.field'),
+    title: context.t('klavidor.acct.secretKey.field'),
     actions: [
       TextButton(
         key: const ValueKey('passkey-secret-key-skip'),
         style: inheritButtonStyle(context),
         onPressed: () => Navigator.of(context).pop(),
-        child: Text(context.t('kemlock.passkeyPrompt.skip')),
+        child: Text(context.t('klavidor.passkeyPrompt.skip')),
       ),
       FilledButton(
         key: const ValueKey('passkey-secret-key-use'),
         onPressed: _text.text.trim().isEmpty ? null : _use,
-        child: Text(context.t('kemlock.continue')),
+        child: Text(context.t('klavidor.continue')),
       ),
     ],
     children: [
-      SheetText(context.t('kemlock.passkeyPrompt.secretKey')),
+      SheetText(context.t('klavidor.passkeyPrompt.secretKey')),
       if (_error case final error?) AppAlert(severity: AlertSeverity.error, child: Text(accountProblemText(context, error))),
       SecretKeyEntryFields(
         controller: _text,
@@ -222,21 +222,21 @@ class _FingerprintPromptState extends State<_FingerprintPrompt> {
       return PopScope(
         canPop: false,
         child: _Warning(
-          title: context.t('kemlock.passkeyPrompt.nothing'),
-          body: context.t('kemlock.passkeyPrompt.nothingWarning'),
-          goOn: context.t('kemlock.passkeyPrompt.nothingGoOn'),
+          title: context.t('klavidor.passkeyPrompt.nothing'),
+          body: context.t('klavidor.passkeyPrompt.nothingWarning'),
+          goOn: context.t('klavidor.passkeyPrompt.nothingGoOn'),
           onBack: () => setState(() => _warning = false),
           onGoOn: () => Navigator.of(context).pop(const KmNothingToCompare()),
         ),
       );
     }
     final asked = widget.check.asked;
-    final listed = context.t('kemlock.compare.list', {'head': asked.sublist(0, asked.length - 1).join(', '), 'last': asked.last});
+    final listed = context.t('klavidor.compare.list', {'head': asked.sublist(0, asked.length - 1).join(', '), 'last': asked.last});
     return PopScope(
       canPop: false,
       child: SyncSheetFrame(
         icon: const Icon(Icons.fingerprint_rounded),
-        title: context.t('kemlock.compare.title'),
+        title: context.t('klavidor.compare.title'),
         actions: [
           TextButton(
             key: const ValueKey('passkey-fingerprint-cancel'),
@@ -247,11 +247,11 @@ class _FingerprintPromptState extends State<_FingerprintPrompt> {
           FilledButton(
             key: const ValueKey('passkey-fingerprint-continue'),
             onPressed: _complete ? () => Navigator.of(context).pop(KmTypedGroups([for (final group in _groups) group.text.trim()])) : null,
-            child: Text(context.t('kemlock.continue')),
+            child: Text(context.t('klavidor.continue')),
           ),
         ],
         children: [
-          SheetText(context.t('kemlock.passkeyPrompt.fingerprint', {'groups': listed})),
+          SheetText(context.t('klavidor.passkeyPrompt.fingerprint', {'groups': listed})),
           for (final (index, number) in asked.indexed)
             TextField(
               key: ValueKey('passkey-fingerprint-$number'),
@@ -263,7 +263,7 @@ class _FingerprintPromptState extends State<_FingerprintPrompt> {
               enableSuggestions: false,
               maxLength: 5,
               textInputAction: index < asked.length - 1 ? TextInputAction.next : TextInputAction.done,
-              decoration: InputDecoration(labelText: context.t('kemlock.compare.group', {'number': number}), counterText: ''),
+              decoration: InputDecoration(labelText: context.t('klavidor.compare.group', {'number': number}), counterText: ''),
               style: AppType.mono(fontSize: 16, color: context.palette.text),
             ),
           if (widget.mayHaveNothing)
@@ -272,7 +272,7 @@ class _FingerprintPromptState extends State<_FingerprintPrompt> {
               child: TextButton(
                 key: const ValueKey('passkey-fingerprint-nothing'),
                 onPressed: () => setState(() => _warning = true),
-                child: Text(context.t('kemlock.passkeyPrompt.nothing')),
+                child: Text(context.t('klavidor.passkeyPrompt.nothing')),
               ),
             ),
         ],
@@ -297,7 +297,7 @@ class _Warning extends StatelessWidget {
     title: title,
     actions: [
       TextButton(key: const ValueKey('passkey-warning-go-on'), style: inheritButtonStyle(context), onPressed: onGoOn, child: Text(goOn)),
-      FilledButton(key: const ValueKey('passkey-warning-back'), onPressed: onBack, child: Text(context.t('kemlock.passkeyPrompt.back'))),
+      FilledButton(key: const ValueKey('passkey-warning-back'), onPressed: onBack, child: Text(context.t('klavidor.passkeyPrompt.back'))),
     ],
     children: [AppAlert(severity: AlertSeverity.warning, child: Text(body))],
   );

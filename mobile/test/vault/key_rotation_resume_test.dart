@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/vault/biometrics.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/vault/biometrics.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/crashing_store.dart';
 import 'rotation_helpers.dart';

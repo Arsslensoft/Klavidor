@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../../helpers/test_app.dart';
 import 'sync_screen_kit.dart';

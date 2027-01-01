@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
-import 'package:kemlock_ports/kemlock_ports.dart';
+import 'package:klavidor_ports/klavidor_ports.dart';
 import 'package:unified_push/unified_push_tokens.dart';
 
-/// The store build's push (add-kemlock-server-sync, design 13; plan add-unifiedpush): APNs on iOS and UnifiedPush on
+/// The store build's push (add-klavidor-server-sync, design 13; plan add-unifiedpush): APNs on iOS and UnifiedPush on
 /// Android, which both builds have. [platform] is where the build runs; tests give it.
 PushTokens makePushTokens({TargetPlatform? platform}) {
   final where = platform ?? defaultTargetPlatform;
@@ -25,7 +25,7 @@ class ChannelPushTokens implements PushTokens {
     }
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/push');
+  static const _channel = MethodChannel('com.klavidor.app/push');
 
   final bool _apns;
   final _nudges = StreamController<PushMessage>.broadcast();

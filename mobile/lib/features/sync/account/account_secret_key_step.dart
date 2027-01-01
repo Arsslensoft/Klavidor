@@ -63,8 +63,8 @@ class SecretKeyEntryFields extends StatelessWidget {
           child: accountField(
             context,
             controller: controller,
-            label: label ?? context.t('kemlock.acct.secretKey.field'),
-            helper: helper ?? context.t('kemlock.acct.secretKey.fieldHelper'),
+            label: label ?? context.t('klavidor.acct.secretKey.field'),
+            helper: helper ?? context.t('klavidor.acct.secretKey.fieldHelper'),
             // The text of a whole Emergency Sheet may be pasted, whose lines a one-line field would run together
             maxLines: 4,
             keyboard: TextInputType.visiblePassword,

@@ -1,5 +1,5 @@
-import 'package:kemlock/platform/owner_biometrics.dart';
-import 'package:kemlock/platform/unlock_keys_interface.dart';
+import 'package:klavidor/platform/owner_biometrics.dart';
+import 'package:klavidor/platform/unlock_keys_interface.dart';
 
 /// Stands in for the strong, hardware-bound prompt the owner check shows: answers as the test says and keeps the reason of
 /// every prompt.

@@ -37,11 +37,11 @@ import '../spaces/space_manifest.dart' show SpaceManifestProblem;
 import '../spaces/space_runs.dart';
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
-import 'kemlock/km_api.dart' show KmError, KmProblem;
-import 'kemlock/km_backend.dart';
-import 'kemlock/km_files.dart' show kmUnsentFilesOf;
-import 'kemlock/km_models.dart';
-import 'kemlock/km_sync.dart' show KmSyncError;
+import 'klavidor/km_api.dart' show KmError, KmProblem;
+import 'klavidor/km_backend.dart';
+import 'klavidor/km_files.dart' show kmUnsentFilesOf;
+import 'klavidor/km_models.dart';
+import 'klavidor/km_sync.dart' show KmSyncError;
 import 'space_bridge_run.dart';
 import 'sync.dart';
 import 'sync_crypto.dart' show isSpaceId;
@@ -67,7 +67,7 @@ class SyncScheduler {
     required this.session,
     required this.getLists,
     required this.applySynced,
-    this.kemlock,
+    this.klavidor,
     this.serverSpaces,
     this.itemsSeen,
     this.files,
@@ -96,12 +96,12 @@ class SyncScheduler {
   final Future<bool> Function(Lists lists, Lists base) applySynced;
 
   /// Syncs with Klavidor Server, when the settings say so.
-  final KemlockBackend? kemlock;
+  final KlavidorBackend? klavidor;
 
   /// Syncs the server spaces the account is a confirmed member of, one scope each under the space's UUID, when the
   /// settings sign this vault in to Klavidor Server. They run beside the vault's own scopes, and a space that stops
   /// with a problem (its chain doesn't verify, its keys are being replaced) stops alone.
-  final KemlockSpacesBackend? serverSpaces;
+  final KlavidorSpacesBackend? serverSpaces;
 
   /// What the vault's own run on Klavidor Server saw of its spaces' items ([KmHost.spaceItemsSeen]). With it a run that
   /// follows a change reads the server spaces the change touched; without it, every one.
@@ -230,7 +230,7 @@ class SyncScheduler {
   void dispose({bool unload = true}) {
     if (_disposed) return;
     _disposed = true;
-    kemlock?.dispose();
+    klavidor?.dispose();
     _settle?.cancel();
     _period?.cancel();
     _later?.cancel();
@@ -260,7 +260,7 @@ class SyncScheduler {
     final settings = store.snapshot.settings;
     // Held: what lets go asks for a full sync
     if (_disposed || settings == null || store.held) return;
-    final kemlock = this.kemlock;
+    final klavidor = this.klavidor;
     // WebDAV and Klavidor Server both holding the vault's own entries: neither syncs until the sheet
     // has asked which keeps them. The vault's spaces go on.
     final clash = settings.ownEntriesClash;
@@ -270,8 +270,8 @@ class SyncScheduler {
     final ownScopes = <({String key, String? scope, _RunScope sync})>[
       if (settings.personal case final personal? when !clash && !moving)
         (key: personalScope, scope: null, sync: _webDavScope(personalScope, personal, carriesAnchors: true)),
-      if (settings.kemlock case final target? when kemlock != null && !clash && !moving)
-        (key: kemlockScope, scope: null, sync: _kemlockScope(kemlock, target)),
+      if (settings.klavidor case final target? when klavidor != null && !clash && !moving)
+        (key: klavidorScope, scope: null, sync: _klavidorScope(klavidor, target)),
     ];
     // A space joined before invites were checked could carry one of the vault's own scope names
     final davSpaces = [
@@ -281,7 +281,7 @@ class SyncScheduler {
     // Server spaces are listed during the run, once the vault's own scopes are known: a move that isn't finished holds
     // them too, as it holds the Klavidor scope
     final spaces = serverSpaces;
-    final spacesTarget = spaces == null || moving ? null : settings.kemlock;
+    final spacesTarget = spaces == null || moving ? null : settings.klavidor;
     if (ownScopes.isEmpty && davSpaces.isEmpty && spacesTarget == null) {
       // A vault that syncs nowhere has nothing to merge before it purges; one whose sync waits for a choice or a move does not
       if (!clash && !moving && !_disposed) await afterSync?.call();
@@ -354,7 +354,7 @@ class SyncScheduler {
           states[key] = ran[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
           if (result.refused.isNotEmpty) {
             // Only a scope on the server refuses one: the vault's own, or a space's under its UUID
-            final owner = key == kemlockScope ? Owner.user(settings.kemlock!.accountId) : Owner.space(serverSpaceUuidOrNull(key)!);
+            final owner = key == klavidorScope ? Owner.user(settings.klavidor!.accountId) : Owner.space(serverSpaceUuidOrNull(key)!);
             (refused[owner] ??= {}).addAll(result.refused);
           }
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
@@ -370,7 +370,7 @@ class SyncScheduler {
               unsent: kmUnsentFilesOf(result.state).length,
             ),
           ));
-          if (key == kemlockScope) {
+          if (key == klavidorScope) {
             choiceUsed = true;
           }
           return failure == null;
@@ -391,7 +391,7 @@ class SyncScheduler {
 
       SpaceItemsSeen? seen;
       for (final (:key, :scope, :sync) in ownScopes) {
-        if (await runScope(key, scope, sync) && key == kemlockScope) seen = await itemsSeen?.call();
+        if (await runScope(key, scope, sync) && key == klavidorScope) seen = await itemsSeen?.call();
       }
 
       // The account's confirmed server spaces, listed once for the run: a WebDAV space that moved, or that a server space
@@ -401,10 +401,10 @@ class SyncScheduler {
       if (spaces != null && spacesTarget != null) {
         try {
           confirmed = await spaces.confirmedSpaces(spacesTarget);
-          statuses.add((kemlockSpacesScope, ScopeStatus(lastSyncAt: _clock().millisecondsSinceEpoch)));
+          statuses.add((klavidorSpacesScope, ScopeStatus(lastSyncAt: _clock().millisecondsSinceEpoch)));
         } catch (e) {
           _noteWait(e);
-          statuses.add((kemlockSpacesScope, ScopeStatus(problem: problemOf(e))));
+          statuses.add((klavidorSpacesScope, ScopeStatus(problem: problemOf(e))));
         }
       }
       // A server space synced before and not listed starts over, before the list that says it is gone is kept: its items may
@@ -712,7 +712,7 @@ class SyncScheduler {
     }
   }
 
-  _RunScope _kemlockScope(KemlockBackend backend, KemlockTarget target) => (local, state, now) async {
+  _RunScope _klavidorScope(KlavidorBackend backend, KlavidorTarget target) => (local, state, now) async {
     final result = await backend.sync(target, local, state, now: now, choice: store.removalChoice);
     return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
@@ -720,7 +720,7 @@ class SyncScheduler {
   /// One server space's run. The removal choice is for the vault's own entries and is not passed on: a "keep" that stopped
   /// the vault's run would otherwise make a space's run ignore the deletions other members made. What the run says of a WebDAV
   /// copy is for a moved space alone, and is not kept.
-  _RunScope _serverSpaceScope(KemlockSpacesBackend backend, KemlockTarget target, String space) => (local, state, now) async {
+  _RunScope _serverSpaceScope(KlavidorSpacesBackend backend, KlavidorTarget target, String space) => (local, state, now) async {
     // A space that never had a WebDAV copy carries no closure: what a run throws is its problem as it is
     final result = await backend.syncSpace(target, space, local, state, now: now);
     final taken = takeBridgeSignal(result.state);
@@ -739,8 +739,8 @@ class SyncScheduler {
   _RunScope _bridgedScope(
     Space space,
     String uuid,
-    KemlockSpacesBackend backend,
-    KemlockTarget target, {
+    KlavidorSpacesBackend backend,
+    KlavidorTarget target, {
     required bool writeFile,
     required void Function(BridgeSignal? signal, SpaceCopyClosed? reason) told,
   }) => (local, state, now) async {
@@ -769,8 +769,8 @@ class SyncScheduler {
   _RunScope _movedServerScope(
     Space space,
     String uuid,
-    KemlockSpacesBackend backend,
-    KemlockTarget target, {
+    KlavidorSpacesBackend backend,
+    KlavidorTarget target, {
     required void Function(BridgeSignal? signal, SpaceCopyClosed? reason) told,
   }) => (local, state, now) async {
     final KmSyncResult result;
@@ -804,7 +804,7 @@ class SyncScheduler {
   }
 
   /// The offer of the server space [uuid] to merge into, or null when it has none or can't be read now: the next run asks again.
-  Future<JoinOffer?> _offerFor(KemlockSpacesBackend backend, KemlockTarget target, String uuid, int at) async {
+  Future<JoinOffer?> _offerFor(KlavidorSpacesBackend backend, KlavidorTarget target, String uuid, int at) async {
     try {
       return await backend.joinOffer(target, uuid, now: at);
     } catch (_) {

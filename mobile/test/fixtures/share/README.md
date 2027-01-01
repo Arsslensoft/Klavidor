@@ -1,6 +1,6 @@
 # Shared items
 
-What another app might share to Kemlock (openspec: add-share-extension),
+What another app might share to Klavidor (openspec: add-share-extension),
 for the tests that tell PGP data from anything else by its content. Made
 on 16 November 2026 with GnuPG 2.4.9 (Git for Windows) from the Ed25519
 test key already in `../keys/gnupg/`, in a throwaway `GNUPGHOME`. Never

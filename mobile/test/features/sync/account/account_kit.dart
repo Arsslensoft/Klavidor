@@ -5,40 +5,40 @@ import 'dart:convert';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/account/argon2id.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/password_wrap.dart';
-import 'package:kemlock/crypto/account/secret_key.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/hkdf.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
-import 'package:kemlock/features/sync/kemlock/km_sso.dart';
-import 'package:kemlock/features/sync/kemlock_flow.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/platform/platform_passkeys.dart';
-import 'package:kemlock/platform/security_keys.dart' show SecurityKeyCancelled;
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/account/argon2id.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/password_wrap.dart';
+import 'package:klavidor/crypto/account/secret_key.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/hkdf.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/features/sync/account/browser_passkey_creator.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor/km_platform_passkey.dart';
+import 'package:klavidor/features/sync/klavidor/km_sso.dart';
+import 'package:klavidor/features/sync/klavidor_flow.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/platform/platform_passkeys.dart';
+import 'package:klavidor/platform/security_keys.dart' show SecurityKeyCancelled;
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_clipboard.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
-import '../kemlock/fake_kemlock_server.dart';
-import '../kemlock/km_phone_kit.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
+import '../klavidor/fake_klavidor_server.dart';
+import '../klavidor/km_phone_kit.dart';
 import '../sync_screen_kit.dart';
 
 const accountUserId = '00000000-0000-4000-8000-000000000001';
 const accountEmail = 'me@example.com';
 
-const accountTarget = KemlockTarget(
+const accountTarget = KlavidorTarget(
   accountId: accountUserId,
   email: accountEmail,
-  servers: [KemlockServer(url: 'https://kem.example.com')],
-  deviceId: FakeKemlockServer.deviceId,
+  servers: [KlavidorServer(url: 'https://kem.example.com')],
+  deviceId: FakeKlavidorServer.deviceId,
 );
 
 /// A table of the server's routes, keyed `METHOD /route` (without `/kem/v1`): each answers JSON, or a response, and the table
@@ -149,7 +149,7 @@ Future<SyncSheetKit> openAccountPage(
   KmPlatformPasskeys? passkeys,
   SyncSheetKit? kit,
 }) async {
-  final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
+  final server = FakeKlavidorAccountServer(userId: accountUserId)..respond = routes.respond;
   final host = await signedInHost(server, accountOwner);
   kit ??= SyncSheetKit(clipboard: clipboard);
   await kit.pump(
@@ -157,17 +157,17 @@ Future<SyncSheetKit> openAccountPage(
     show,
     clock: DateTime.now,
     overrides: [
-      kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
-      kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      klavidorHostProvider.overrideWith(() => KmHostHolder(host)),
+      klavidorClientFactoryProvider.overrideWithValue((pin) => server.client),
       // Android's, with passkeys of its own, unless the test says otherwise: the phone's channel answers nothing here
       platformPasskeysProvider.overrideWithValue(passkeys ?? FakePlatformPasskeys()),
-      kemlockSetupPartsProvider.overrideWithValue(
+      klavidorSetupPartsProvider.overrideWithValue(
         KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
       ...overrides,
     ],
   );
-  if (signedIn) await kit.save(const SyncSettings(kemlock: accountTarget));
+  if (signedIn) await kit.save(const SyncSettings(klavidor: accountTarget));
   await before?.call(kit);
   await kit.open(tester);
   return kit;
@@ -225,7 +225,7 @@ class FakeConnectorBrowser implements KmBrowserAuth {
   @override
   Future<void> cancel() async => cancels++;
 
-  Override get asOverride => kemlockPasskeyCreatorProvider.overrideWithValue(BrowserPasskeyCreator(this));
+  Override get asOverride => klavidorPasskeyCreatorProvider.overrideWithValue(BrowserPasskeyCreator(this));
 }
 
 /// A new credential as the page's `PublicKeyCredential.toJSON()` writes it.

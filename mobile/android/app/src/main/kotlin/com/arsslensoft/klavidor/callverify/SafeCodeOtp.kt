@@ -7,7 +7,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * Pure-Kotlin 6-digit RFC 6238 TOTP (HMAC-SHA1) and deterministic 2-word spoken
- * code derivation (HMAC-SHA256) matching `kemlock-core/lib/features/safe_codes/safe_code_otp.dart`
+ * code derivation (HMAC-SHA256) matching `klavidor-core/lib/features/safe_codes/safe_code_otp.dart`
  * byte for byte.
  */
 object SafeCodeOtp {

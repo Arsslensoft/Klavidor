@@ -2,11 +2,11 @@
 // (syncMessages.ts).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_messages.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_messages.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -22,7 +22,7 @@ Future<BuildContext> _context(WidgetTester tester, {AppLocale locale = AppLocale
 void main() {
   group('davHost', () {
     test('is the host of the folder', () {
-      expect(davHost(_at('https://dav.example.com/files/me/Kemlock/')), 'dav.example.com');
+      expect(davHost(_at('https://dav.example.com/files/me/Klavidor/')), 'dav.example.com');
       expect(davHost(_at('  https://DAV.Example.com/remote.php/dav/  ')), 'dav.example.com');
     });
 

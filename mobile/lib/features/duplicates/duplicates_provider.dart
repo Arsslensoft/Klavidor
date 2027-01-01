@@ -18,7 +18,7 @@ import '../../models/otp_account.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart' show VaultSession;
-import '../sync/kemlock_matching.dart';
+import '../sync/klavidor_matching.dart';
 import '../sync/sync_store.dart';
 import 'dedup_store.dart';
 import 'dedup_tagger.dart';
@@ -110,8 +110,8 @@ class DuplicatesController extends Notifier<DuplicatesState> {
     // A space that joins or leaves, or whose key changes, changes who owns what
     ref.listen(syncProvider.select((sync) => sync.settings?.spaces), (previous, next) => unawaited(check()));
     // Server matching turned on or off, and the groups the server suggested after a sync, change what is shown
-    ref.listen(syncProvider.select((sync) => sync.settings?.kemlock?.matching ?? false), (previous, next) => unawaited(check()));
-    ref.listen(kemlockHintsProvider, (previous, next) => unawaited(check()));
+    ref.listen(syncProvider.select((sync) => sync.settings?.klavidor?.matching ?? false), (previous, next) => unawaited(check()));
+    ref.listen(klavidorHintsProvider, (previous, next) => unawaited(check()));
     // The first check starts once the provider is built, not inside it
     scheduleMicrotask(() => unawaited(check()));
     return const DuplicatesState();
@@ -160,8 +160,8 @@ class DuplicatesController extends Notifier<DuplicatesState> {
       );
       var found = await findDuplicatesAsync(items: items, tags: tags, sites: sites, keyIdentityOf: dedupKeyIdentity);
       // With server matching on, the groups the server suggested are checked against the items before they are shown
-      final target = ref.read(syncProvider).settings?.kemlock;
-      final hints = ref.read(kemlockHintsProvider);
+      final target = ref.read(syncProvider).settings?.klavidor;
+      final hints = ref.read(klavidorHintsProvider);
       if (target != null && target.matching && hints != null) {
         found = withServerHints(
           found: found,
@@ -234,7 +234,7 @@ class DuplicatesController extends Notifier<DuplicatesState> {
     if (_disposed) {
       return;
     }
-    final target = ref.read(syncProvider).settings?.kemlock;
+    final target = ref.read(syncProvider).settings?.klavidor;
     if (target == null || !target.matching || group.reason != DuplicateReason.sameSignIn) {
       return;
     }
@@ -243,7 +243,7 @@ class DuplicatesController extends Notifier<DuplicatesState> {
       return;
     }
     try {
-      final id = await ref.read(kemlockMatchingProvider).dismiss(target, ids);
+      final id = await ref.read(klavidorMatchingProvider).dismiss(target, ids);
       final store = DedupStore(ref.read(vaultStoreProvider));
       await store.saveAnswers((await store.loadAnswers(session)).withShared(group.key, id), session);
     } catch (_) {
@@ -263,10 +263,10 @@ class DuplicatesController extends Notifier<DuplicatesState> {
       final answers = await store.loadAnswers(session);
       final shared = answers.sharedDismissals[key];
       await store.saveAnswers(answers.withoutDismissal(key), session);
-      final target = ref.read(syncProvider).settings?.kemlock;
+      final target = ref.read(syncProvider).settings?.klavidor;
       if (shared != null && target != null) {
         try {
-          await ref.read(kemlockMatchingProvider).restore(target, shared);
+          await ref.read(klavidorMatchingProvider).restore(target, shared);
         } catch (_) {
           // The server can't be reached: its answer stays, and hides the group on the other phones
         }

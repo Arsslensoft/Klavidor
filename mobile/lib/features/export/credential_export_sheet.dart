@@ -106,7 +106,7 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     hidesKey: (passkey) => !hidden.canExportPasskeyKey(passkey),
     isTrashed: ref.read(exportItemTrashedProvider),
     asked: widget.target.askedTypes,
-    owner: linkOwnerOf(settings?.kemlock),
+    owner: linkOwnerOf(settings?.klavidor),
   );
 
   /// The kinds on for [plan]: each with something to send that the other app asked for and the person left on.

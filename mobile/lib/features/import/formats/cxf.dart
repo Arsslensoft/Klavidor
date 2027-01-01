@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/import/formats/cxf.dart';
+export 'package:klavidor_core/features/import/formats/cxf.dart';

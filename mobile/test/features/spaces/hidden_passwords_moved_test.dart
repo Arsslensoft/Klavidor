@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/legacy_ids.dart';
-import 'package:kemlock/features/export/credential_export.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/login.dart';
+import 'package:klavidor/crypto/account/legacy_ids.dart';
+import 'package:klavidor/features/export/credential_export.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/login.dart';
 
 import 'chain_kit.dart';
 

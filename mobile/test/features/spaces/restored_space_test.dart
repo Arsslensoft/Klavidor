@@ -1,10 +1,10 @@
 // A space whose server was restored from an older backup: what the person reads before accepting the shorter chain, and
 // the comparison that is asked again afterwards.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/restored_space_view.dart';
-import 'package:kemlock/features/spaces/space_contact.dart';
-import 'package:kemlock/features/spaces/space_restore.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/restored_space_view.dart';
+import 'package:klavidor/features/spaces/space_contact.dart';
+import 'package:klavidor/features/spaces/space_restore.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

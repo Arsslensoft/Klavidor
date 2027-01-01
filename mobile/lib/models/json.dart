@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/json.dart';
+export 'package:klavidor_core/models/json.dart';

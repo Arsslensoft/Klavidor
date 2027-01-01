@@ -390,8 +390,8 @@ abstract interface class SecurityKeys {
 class ChannelSecurityKeys implements SecurityKeys {
   ChannelSecurityKeys();
 
-  static const _channel = MethodChannel('com.kemlock.app/security_keys');
-  static const _events = EventChannel('com.kemlock.app/security_keys/events');
+  static const _channel = MethodChannel('com.klavidor.app/security_keys');
+  static const _events = EventChannel('com.klavidor.app/security_keys/events');
 
   Stream<SecurityKeyEvent>? _watch;
 

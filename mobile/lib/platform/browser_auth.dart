@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/sync/kemlock/km_sso.dart';
+import '../features/sync/klavidor/km_sso.dart';
 import 'network.dart';
 
-/// The system browser sheet for SSO (add-kemlock-server-sync, design 9): `ASWebAuthenticationSession` on iOS
+/// The system browser sheet for SSO (add-klavidor-server-sync, design 9): `ASWebAuthenticationSession` on iOS
 /// (`ios/Runner/BrowserAuthChannel.swift`, callback scheme `kemlock`, which delivers only to the session that
 /// started it) and a Custom Tab on Android (`android/.../browserauth/BrowserAuthChannel.kt`, returning through
 /// an activity filtered on `kemlock://sso`). Either way the platform checks the redirect's `state` against the
@@ -18,7 +18,7 @@ class ChannelBrowserAuth implements KmBrowserAuth {
 
   final NetworkGate _gate;
 
-  static const _channel = MethodChannel('com.kemlock.app/browser_auth');
+  static const _channel = MethodChannel('com.klavidor.app/browser_auth');
 
   @override
   Future<Uri?> authenticate(Uri url, {required String state}) async {

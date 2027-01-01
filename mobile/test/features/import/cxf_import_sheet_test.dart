@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/unlock_keys.dart';
+import 'package:klavidor/platform/unlock_keys.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 
-const _channel = MethodChannel('com.kemlock.app/unlock');
+const _channel = MethodChannel('com.klavidor.app/unlock');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

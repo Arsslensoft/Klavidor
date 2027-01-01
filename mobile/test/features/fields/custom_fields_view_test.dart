@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/fields/custom_fields_provider.dart';
-import 'package:kemlock/features/fields/custom_fields_view.dart';
-import 'package:kemlock/features/lock/gate_widgets.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/sync/kemlock/km_custom_fields.dart';
-import 'package:kemlock/models/custom_field.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/features/fields/custom_fields_provider.dart';
+import 'package:klavidor/features/fields/custom_fields_view.dart';
+import 'package:klavidor/features/lock/gate_widgets.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/sync/klavidor/km_custom_fields.dart';
+import 'package:klavidor/models/custom_field.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';

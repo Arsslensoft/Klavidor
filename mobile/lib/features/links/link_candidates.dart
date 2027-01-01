@@ -2,7 +2,7 @@
 // own vault and in the spaces they can write to, that are not the item itself and are not linked to it already, narrowed by what
 // they typed. A link writes both items, so an item the person may not change is not offered, nor one with no item id yet. Pure Dart.
 
-import 'package:kemlock_core/vault/item_links.dart';
+import 'package:klavidor_core/vault/item_links.dart';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/vault_entry.dart';

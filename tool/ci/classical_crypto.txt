@@ -45,7 +45,7 @@ mobile/lib/features/passkeys/passkey_inbox.dart  ES256 passkeys, sealed with P-2
 mobile/packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/EndpointStore.kt  Outside: browser push.
 mobile/packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/UnifiedPushPlugin.kt  Outside: browser push.
 mobile/packages/unified_push/lib/unified_push.dart  Outside: browser push.
-mobile/packages/kemlock_ports/lib/src/push.dart  Outside: browser push.
+mobile/packages/klavidor_ports/lib/src/push.dart  Outside: browser push.
 
 # Hardware security keys and smart cards
 mobile/lib/security_key/fido/client_pin.dart  Outside: the CTAP PIN protocol is P-256.

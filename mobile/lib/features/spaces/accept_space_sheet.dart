@@ -23,7 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/account/bundle.dart' show KeyBundle, fingerprintDigitsOf;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
-import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
+import '../sync/klavidor/km_api.dart' show KmError, KmProblem;
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_check.dart';

@@ -6,10 +6,10 @@
 // other call of the Spaces sheet does. A screen reads it through `spaceReportsSourceProvider`, and a test gives a fake.
 library;
 
-import 'package:kemlock_core/features/reports/space_report_access.dart' show canRunSpaceReport;
-import 'package:kemlock_core/features/spaces/space_report_store.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
-import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:klavidor_core/features/reports/space_report_access.dart' show canRunSpaceReport;
+import 'package:klavidor_core/features/spaces/space_report_store.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmChangePasswordRequest;
+import 'package:klavidor_core/models/space_report_meta.dart';
 
 import 'space_state.dart' show SpaceState;
 

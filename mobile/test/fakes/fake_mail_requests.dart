@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/platform/mail_requests.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/platform/mail_requests.dart';
 
 /// Stands in for the mail provider's service and request screen: a test
 /// sends calls as a mail app would, brings a request screen to the front,

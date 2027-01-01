@@ -4,7 +4,7 @@
 # once on 2026-11-17, from mobile/; never rerun over the files:
 #
 #   docker run --rm -v "$PWD/test/fixtures/keys:/fixtures" -v "$PWD/tool/keys:/tool:ro" \
-#     kemlock-sq:1.5.0 sh /tool/make_sequoia_pqc_fixtures.sh /fixtures/sequoia/pqc
+#     klavidor-sq:1.5.0 sh /tool/make_sequoia_pqc_fixtures.sh /fixtures/sequoia/pqc
 set -eu
 OUT=$1
 mkdir -p "$(dirname "$OUT")"

@@ -1,26 +1,26 @@
-# Account crypto for Kemlock Server
+# Account crypto for Klavidor Server
 
-This plan adds the Dart primitives a Kemlock Server account needs:
+This plan adds the Dart primitives a Klavidor Server account needs:
 - the root and user keys and their wraps;
 - the `kx1` exchange key, the `sig1` signing key and the sealed box;
 - the `kem1` item envelope;
 - a signed manifest that shows rollback;
 - OPAQUE sign-in.
 
-Every byte is the server's contract, `docs/crypto.md` in `../kemlock-server` (branch
+Every byte is the server's contract, `docs/crypto.md` in `../klavidor-server` (branch
 `build/vertical-slice`, 96f50a0, with "Legacy ids" from 70560f2). This plan cites that file section
 by section and adds only the Dart side. The flows that use these primitives (sign-in, sync,
 spaces, the duplicate cleaner) belong to the plans named under Dependencies.
 
 ## Why
 
-Kemlock Server stores only ciphertext and wrapped keys. Every key that opens data is made and
-unwrapped on a device. The design is "Kemlock Server: design and architecture",
-https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y. Before the app can sign in to the Kemlock API,
+Klavidor Server stores only ciphertext and wrapped keys. Every key that opens data is made and
+unwrapped on a device. The design is "Klavidor Server: design and architecture",
+https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y. Before the app can sign in to the Klavidor API,
 sync items there or share a space, it needs that design's key hierarchy in Dart. The owner settled
 the primitives in the design's Decisions table on 21 November 2026: ML-KEM-1024 + X25519 for
 accounts, spaces, collections and servers; the user key wrapped under both the Argon2id master key
-and OPAQUE's export key on Kemlock-only accounts; and each item bound to its id, revision, kind and
+and OPAQUE's export key on Klavidor-only accounts; and each item bound to its id, revision, kind and
 owner, plus a signed manifest that shows rollback. The server session then fixed the bytes in
 `crypto.md`.
 
@@ -33,7 +33,7 @@ The app already has:
 
 It has no account keys, no item envelope, no manifest and no OPAQUE.
 
-The server's `kemlock-crypto` (Rust) isn't linked into the app.
+The server's `klavidor-crypto` (Rust) isn't linked into the app.
 Everything here is our own Dart or a permissively licensed library, held to the RFCs' vectors now
 and to the server's CC0 `test-vectors/` when they are published.
 
@@ -41,7 +41,7 @@ and to the server's CC0 `test-vectors/` when they are published.
 
 - **Account keys**, as `crypto.md` "Account keys" defines them:
   - a 64-byte root;
-  - the Kemlock user key `HKDF(root, "kemlock/v1/user")`;
+  - the Klavidor user key `HKDF(root, "kemlock/v1/user")`;
   - its labelled children `item-wrap`, `private-keys` and `manifest`.
 - **The master key**: Argon2id over the NFC password, with the settings and salt the server
   returns before sign-in ("Master key").
@@ -72,7 +72,7 @@ and to the server's CC0 `test-vectors/` when they are published.
 Out of scope:
 
 - HTTP, DPoP, tokens, discovery, the sign-in and approval screens, sync, and where the account's
-  keys are kept on the phone. Those are in `docs/plans/add-kemlock-server-sync.md`, which calls
+  keys are kept on the phone. Those are in `docs/plans/add-klavidor-server-sync.md`, which calls
   this plan's functions.
 - Space and collection keys, the member chain and member confirmation
   (`docs/plans/add-server-spaces.md`). That plan uses this one's sealed box, `sig1` and
@@ -137,7 +137,7 @@ New files go in two folders, and neither imports Flutter:
   `sig1`, the bundle and fingerprint, `kem1`, legacy ids, the manifest and the wraps;
 - `mobile/lib/crypto/opaque/`: ristretto255, the OPRF and the OPAQUE client.
 
-So both move into `packages/kemlock_core` with the rest of `lib/crypto` (`add-browser-extension`,
+So both move into `packages/klavidor_core` with the rest of `lib/crypto` (`add-browser-extension`,
 task 2.3), and run under dart2wasm (its task 2.6).
 
 Argon2id runs through that change's key-derivation runner (its task 2.2), not a bare `Isolate.run`,
@@ -159,7 +159,7 @@ that the runner later replaces.
 
 One module, `crypto/account/encoding.dart`, holds all of this. Its strict readers check every
 length before decrypting and refuse unknown versions, unknown fields and trailing bytes. The
-app's existing formats keep their own padded base64; only Kemlock API values use base64url.
+app's existing formats keep their own padded base64; only Klavidor API values use base64url.
 
 ### 3. Keys from the root
 
@@ -499,9 +499,9 @@ build-and-test pass after merging runs, together with `flutter analyze` and `dar
     imports) and `attachment_files.dart`, and still exports both. Held by
     `test/tool/wasm_imports_test.dart`, which reads the imports, and `background_test.dart`.
   - [ ] Compile and run under dart2wasm. The core isn't in this tree (`add-browser-extension` is
-    not in `docs/plans`, and there is no `packages/kemlock_core`), and `mobile` has no
+    not in `docs/plans`, and there is no `packages/klavidor_core`), and `mobile` has no
     `package:test`, which `dart test` needs, so no `dart_test.yaml` is added here. When the files
-    move into `kemlock_core`, its `dart_test.yaml` takes `platforms: [chrome]` and
+    move into `klavidor_core`, its `dart_test.yaml` takes `platforms: [chrome]` and
     `compilers: [dart2wasm]`, and its tests, which can't use `dart:io` for fixtures, are the ones
     that run with `dart test -p chrome -c dart2wasm`. Left open until then.
 - If the owner picks C instead, 6.1 to 6.3 become:
@@ -535,7 +535,7 @@ build-and-test pass after merging runs, together with `flutter analyze` and `dar
   (Code done; verify after merge. The Dart layer is `trusted_device.dart`: its prefix and aad are
   `crypto.md`'s, and the inner per-platform layout is still this plan's proposal. The platform half
   is not a second pair of `wrapTrustedKey` and `unwrapTrustedKey` channel methods: it is `wrap` and
-  `unwrap` on the `com.kemlock.app/device_keys` channel of `add-kemlock-server-sync` 4.1 (ECIES with a
+  `unwrap` on the `com.klavidor.app/device_keys` channel of `add-klavidor-server-sync` 4.1 (ECIES with a
   Secure Enclave key in `DeviceKeyChannel.swift`, AES-256-GCM with a Keystore key in
   `DeviceKeyChannel.kt`), reached through `DeviceKeysWrapper` and `KmTrust`. The tests are written and
   not built here: Dart over a fake channel (`trusted_device_test.dart`, `km_trust_test.dart`,
@@ -551,7 +551,7 @@ build-and-test pass after merging runs, together with `flutter analyze` and `dar
 ### 8. The server's vectors and the docs
 
 - [x] 8.1 Copy the server's `test-vectors/` with 1.3's script, once published. Verified by every
-  format test passing on them in the pass after merging. (Copied from kemlock-server 7fac2fe,
+  format test passing on them in the pass after merging. (Copied from klavidor-server 7fac2fe,
   unedited, in `mobile/test/fixtures/server/`; `mobile/test/crypto/server/` holds one test file per
   vector file: account-keys, argon2id, bundle, kem1, kx1, legacy-ids, manifest, opaque,
   password-wrap, sealed-box and sig1. Run them in the pass after merging.)
@@ -576,11 +576,11 @@ build-and-test pass after merging runs, together with `flutter analyze` and `dar
 - the kind `contact`;
 - the route that returns the Argon2id settings and salt.
 
-The kemlock-server session decides each, and this plan follows.
+The klavidor-server session decides each, and this plan follows.
 
 ## Dependencies
 
-- `docs/plans/add-kemlock-server-sync.md` uses everything here: sign-in, the wraps, `kem1`, the
+- `docs/plans/add-klavidor-server-sync.md` uses everything here: sign-in, the wraps, `kem1`, the
   manifest results and legacy ids. It also stores the keys. It can't ship before groups 2 to 7.
 - `docs/plans/add-server-spaces.md` uses the sealed box, `sig1`, the fingerprint and the manifest
   rule, and supplies collection keys.
@@ -591,7 +591,7 @@ The kemlock-server session decides each, and this plan follows.
   already in `crypto.md`.
 - `docs/plans/add-credential-exchange.md` uploads through `kem1`; it needs nothing else here.
 - Earlier changes, in git history before 5ba88b42:
-  - `add-browser-extension`: tasks 2.2, 2.3 and 2.6, for the runner, `kemlock_core` and dart2wasm;
+  - `add-browser-extension`: tasks 2.2, 2.3 and 2.6, for the runner, `klavidor_core` and dart2wasm;
   - `add-fdroid-release`: decision 9, the native allow-list;
   - `harden-unlock-and-clipboard`: the biometric key policy;
   - `add-vault-items` and `add-passwords`: the kinds that exist today.

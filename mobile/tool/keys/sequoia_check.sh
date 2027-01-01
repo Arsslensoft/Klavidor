@@ -17,7 +17,7 @@
 #
 #   dart run tool/keys/write_pgp_keys.dart <keys> 'sequoia check passphrase'
 #   docker run --rm -v "$PWD/tool/keys:/tool:ro" -v "<keys>:/keys:ro" -e KEYS=/keys \
-#     kemlock-sq:1.5.0 sh /tool/sequoia_check.sh
+#     klavidor-sq:1.5.0 sh /tool/sequoia_check.sh
 
 set -eu
 

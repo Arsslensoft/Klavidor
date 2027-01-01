@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/backup/two_factor_directory.dart';
-import 'package:kemlock/features/logins/login_sites.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/backup/two_factor_directory.dart';
+import 'package:klavidor/features/logins/login_sites.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../../helpers/test_app.dart';
 

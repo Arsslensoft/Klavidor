@@ -3,20 +3,20 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/scan/qr_viewfinder.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart';
-import 'package:kemlock/features/sync/spaces_sheet.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/scan/qr_viewfinder.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart';
+import 'package:klavidor/features/sync/spaces_sheet.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -188,7 +188,7 @@ void main() {
 
   testWidgets('a new space on a self-signed server offers to compare its certificate, and so does one that stopped', (tester) async {
     final kit = SyncSheetKit();
-    await kit.pump(tester, showSpacesSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.pump(tester, showSpacesSheet, overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
     var refused = true;
     kit.server.respond = (request) async => refused ? throw http.ClientException('CERTIFICATE_VERIFY_FAILED') : kit.server.handle(request);
     await kit.open(tester);
@@ -198,7 +198,7 @@ void main() {
     expect(kit.settings?.spaces ?? const <Space>[], isEmpty);
     refused = false;
     // Trusting it makes the space, with no second tap on Create
-    await tapButton(tester, t('kemlock.cert.trust'));
+    await tapButton(tester, t('klavidor.cert.trust'));
     final space = kit.settings!.spaces.single;
     expect(kit.container.read(certificatePinsProvider).pinFor(Uri.parse(folder)), 'AB12');
 
@@ -208,7 +208,7 @@ void main() {
     kit.sync.setScopeStatus(space.id, const ScopeStatus(problem: SyncProblem.network));
     await tester.pumpAndSettle();
     expect(find.text('AB12'), findsOneWidget);
-    expect(find.text(t('kemlock.cert.changed')), findsOneWidget);
+    expect(find.text(t('klavidor.cert.changed')), findsOneWidget);
   });
 
   testWidgets('creates a space only once it has a name and a folder', (tester) async {

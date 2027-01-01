@@ -24,14 +24,14 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /**
- * The app's side of `com.kemlock.app/autofill` (lib/platform/autofill.dart): where autofill
+ * The app's side of `com.klavidor.app/autofill` (lib/platform/autofill.dart): where autofill
  * stands, turning it on, and writing or removing a vault's copy; and for passkeys, where the
  * provider stands, its settings, the vault's inbox key and the passkeys waiting in its inbox.
  * Key work runs off the main thread, since making a StrongBox key can take seconds.
  */
 class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     private val appContext = activity.applicationContext
-    private val channel = MethodChannel(messenger, "com.kemlock.app/autofill")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/autofill")
     private val main = Handler(Looper.getMainLooper())
 
     init {

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/security_key/cbor.dart';
-import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/security_key/cbor.dart';
+import 'package:klavidor_core/features/passkeys/passkey_bytes.dart';
 
 Uint8List _hex(String hex) {
   final clean = hex.replaceAll(' ', '');

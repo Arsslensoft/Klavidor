@@ -2,12 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
-import 'package:kemlock/features/spaces/km_server_spaces.dart';
-import 'package:kemlock/features/spaces/space_policies.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:klavidor/features/spaces/km_server_spaces.dart';
+import 'package:klavidor/features/spaces/space_policies.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
 
 import 'chain_kit.dart';
 import 'fake_space_server.dart';

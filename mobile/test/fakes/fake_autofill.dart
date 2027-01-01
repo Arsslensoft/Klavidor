@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/passkeys/passkey_inbox.dart' show SealBinder;
-import 'package:kemlock/platform/autofill.dart';
+import 'package:klavidor/features/passkeys/passkey_inbox.dart' show SealBinder;
+import 'package:klavidor/platform/autofill.dart';
 
 /// What a phone whose binder key is [key] gives for the ephemeral point [epk].
 SealBinder phoneBinder(Uint8List key, Uint8List epk) {

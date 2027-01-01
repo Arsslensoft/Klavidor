@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/account/trusted_device.dart';
+export 'package:klavidor_core/crypto/account/trusted_device.dart';

@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/attachment_core.dart';
+export 'package:klavidor_core/crypto/attachment_core.dart';

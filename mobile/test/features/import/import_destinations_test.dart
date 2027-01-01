@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/formats/cxf.dart';
-import 'package:kemlock/features/import/formats/cxf_map.dart';
-import 'package:kemlock/features/import/import_destinations.dart';
-import 'package:kemlock/features/import/import_merge.dart';
+import 'package:klavidor/features/import/formats/cxf.dart';
+import 'package:klavidor/features/import/formats/cxf_map.dart';
+import 'package:klavidor/features/import/import_destinations.dart';
+import 'package:klavidor/features/import/import_merge.dart';
 
 typedef Json = Map<String, Object?>;
 

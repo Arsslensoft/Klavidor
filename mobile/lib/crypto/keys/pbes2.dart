@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/pbes2.dart';
+export 'package:klavidor_core/crypto/keys/pbes2.dart';

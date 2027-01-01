@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
 
 /// Thrown by every write of a [CrashingStore] from the one it dies at.
 class StoreDied implements Exception {

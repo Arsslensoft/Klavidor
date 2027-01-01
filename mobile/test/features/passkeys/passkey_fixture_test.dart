@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/p256.dart';
-import 'package:kemlock/features/passkeys/passkey_inbox.dart';
-import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/p256.dart';
+import 'package:klavidor/features/passkeys/passkey_inbox.dart';
+import 'package:klavidor_core/features/passkeys/passkey_bytes.dart';
 
 /// The passkey fixtures, which are never regenerated (see the README beside
 /// them): the iOS and Android providers build these same bytes.
@@ -21,8 +21,8 @@ void main() {
   final point = _bytes(credential, 'point');
 
   test('the AAGUID is Klavidor’s', () {
-    expect(_fixture['aaguid'], kemlockAaguid);
-    expect(kemlockAaguidBytes, hasLength(16));
+    expect(_fixture['aaguid'], klavidorAaguid);
+    expect(klavidorAaguidBytes, hasLength(16));
   });
 
   test('reads the credential key from its PKCS#8, and writes it back the same', () async {

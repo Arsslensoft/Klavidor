@@ -20,7 +20,7 @@ final class AutofillChannelTests: XCTestCase {
   /// Whether this build may keep items in the Keychain.
   private static var keychainUsable: Bool {
     let item: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kemlock.app.tests", kSecAttrAccount as String: UUID().uuidString,
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.klavidor.app.tests", kSecAttrAccount as String: UUID().uuidString,
     ]
     let status = SecItemAdd(item.merging([kSecValueData as String: Data([1])]) { first, _ in first } as CFDictionary, nil)
     SecItemDelete(item as CFDictionary)

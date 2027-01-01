@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/hidden_passwords.dart';
-import 'package:kemlock/features/spaces/space_types.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/secure_note.dart';
+import 'package:klavidor/features/spaces/hidden_passwords.dart';
+import 'package:klavidor/features/spaces/space_types.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/secure_note.dart';
 
 import 'chain_kit.dart';
 

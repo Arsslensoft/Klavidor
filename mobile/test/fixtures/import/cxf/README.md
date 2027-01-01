@@ -49,6 +49,6 @@ repo.
 Four private keys in PKCS#8 (base64url, as CXF carries them) with the public
 line `ssh-keygen -y` printed for each: Ed25519, ECDSA P-256, ECDSA P-384 and
 the RSA key of `sample.json`. All four are throwaway keys made for these
-tests with `openssl genpkey`, not a real exporter's. The SSH key tests check the public half Kemlock
+tests with `openssl genpkey`, not a real exporter's. The SSH key tests check the public half Klavidor
 derives against the recorded line, and the passkey tests use the same keys
 to check that only P-256 is kept.

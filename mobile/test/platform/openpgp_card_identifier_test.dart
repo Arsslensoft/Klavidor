@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
 
 void main() {
   test("iPhone is told of the OpenPGP card application's identifier", () {

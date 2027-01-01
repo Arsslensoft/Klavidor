@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/opaque/hash_to_group.dart';
+export 'package:klavidor_core/crypto/opaque/hash_to_group.dart';

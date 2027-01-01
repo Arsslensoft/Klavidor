@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/scratch.dart';
+import 'package:klavidor/platform/scratch.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
@@ -79,8 +79,8 @@ void main() {
 
     test('deletes what picking, sharing and exporting left, and nothing else', () {
       // An export archive of a killed app, the share sheet's copy, the file picker's copies
-      put(cache, 'export/kemlock-export-2026-11-21T10-00-00.zip');
-      put(cache, 'share_plus/kemlock-recovery-kit.pdf');
+      put(cache, 'export/klavidor-export-2026-11-21T10-00-00.zip');
+      put(cache, 'share_plus/klavidor-recovery-kit.pdf');
       put(cache, 'file_picker/1700000000000/aegis.json');
       // The photo picker's folder, a photo the camera took, and the photo picker's file on iOS
       put(cache, '0b1c2d3e-0000-4000-8000-000000000000/IMG_0001.jpg');

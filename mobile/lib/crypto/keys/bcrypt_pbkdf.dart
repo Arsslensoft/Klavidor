@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/bcrypt_pbkdf.dart';
+export 'package:klavidor_core/crypto/keys/bcrypt_pbkdf.dart';

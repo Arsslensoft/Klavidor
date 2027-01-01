@@ -31,8 +31,8 @@ Security fixes are made for the latest release only. Older versions get none: up
 | The latest release | Yes |
 | Anything older | No |
 
-The app was called BackMyCodes until November 2026 and Kemlock until December 2026. Those apps are
-the same line of vaults: a flaw in how they sealed one, which Klavidor still opens, is in scope.
+Klavidor still opens the vaults of every version before it: a flaw in how one of them was sealed is
+in scope.
 
 ## What is in scope
 

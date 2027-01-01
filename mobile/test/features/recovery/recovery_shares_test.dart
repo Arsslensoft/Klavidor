@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
 
 /// The problem [run] reports, its error as text if it's no [PieceError], or 'no error'.
 String _problem(Object? Function() run) {

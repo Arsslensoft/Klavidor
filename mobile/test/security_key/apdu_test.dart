@@ -2,8 +2,8 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/apdu.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/apdu.dart';
 
 import 'hex.dart';
 

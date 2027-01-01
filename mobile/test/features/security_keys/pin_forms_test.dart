@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/security_keys.dart';
+import 'package:klavidor/platform/security_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_fido_key.dart';

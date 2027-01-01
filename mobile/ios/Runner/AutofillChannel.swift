@@ -10,7 +10,7 @@ import Foundation
 /// says it can't, and writes nothing.
 final class AutofillChannel {
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/autofill", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/autofill", binaryMessenger: registrar.messenger())
     let handler = AutofillChannel()
     channel.setMethodCallHandler { call, result in handler.handle(call, result: result) }
   }
@@ -23,7 +23,7 @@ final class AutofillChannel {
   }
 
   /// File and Keychain work runs here, off the main thread, one call at a time.
-  private let queue = DispatchQueue(label: "com.kemlock.app.autofill")
+  private let queue = DispatchQueue(label: "com.klavidor.app.autofill")
 
   /// Whether this build's extension says it provides passkeys.
   static var extensionProvidesPasskeys: Bool { extensionCapability("ProvidesPasskeys") }

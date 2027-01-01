@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/identity.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/identity.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 const _visa = PaymentCard(
   id: 'c1',

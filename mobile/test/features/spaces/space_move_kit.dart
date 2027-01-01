@@ -4,26 +4,26 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show uuidBytes;
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/sig1.dart';
-import 'package:kemlock/features/spaces/km_server_spaces.dart';
-import 'package:kemlock/features/spaces/server_spaces.dart';
-import 'package:kemlock/features/spaces/space_head_store.dart' show SpaceAnchors;
-import 'package:kemlock/features/spaces/space_restore.dart' show ChainRestore;
-import 'package:kemlock/features/spaces/space_scope.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/spaces/space_verify.dart' show ChainAnchor;
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show uuidBytes;
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/sig1.dart';
+import 'package:klavidor/features/spaces/km_server_spaces.dart';
+import 'package:klavidor/features/spaces/server_spaces.dart';
+import 'package:klavidor/features/spaces/space_head_store.dart' show SpaceAnchors;
+import 'package:klavidor/features/spaces/space_restore.dart' show ChainRestore;
+import 'package:klavidor/features/spaces/space_scope.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_verify.dart' show ChainAnchor;
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import 'chain_kit.dart';
 import 'fake_space_server.dart';
@@ -35,8 +35,8 @@ const familyId = 'fam-01';
 final familyUuid = serverSpaceUuid(familyId);
 
 /// The folder of the fake WebDAV server (`FakeWebDav`) and the path of the family's file in it.
-const familyDav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const familyFilePath = '/files/me/Kemlock/backmycodes-space-$familyId.json';
+const familyDav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const familyFilePath = '/files/me/Klavidor/backmycodes-space-$familyId.json';
 
 /// The WebDAV space [familyId] with the key [key] (base64) of its file.
 Space familySpace(String key, {String name = 'Family'}) => Space(

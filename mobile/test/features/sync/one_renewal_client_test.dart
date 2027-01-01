@@ -4,12 +4,12 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart' show KmApi;
-import 'package:kemlock/features/sync/one_renewal_client.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/platform/network.dart' show AnswerTooLarge;
+import 'package:klavidor/features/sync/klavidor/km_api.dart' show KmApi;
+import 'package:klavidor/features/sync/one_renewal_client.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/platform/network.dart' show AnswerTooLarge;
 
-import 'kemlock/km_signed_in_vault.dart';
+import 'klavidor/km_signed_in_vault.dart';
 import 'sync_screen_kit.dart';
 
 void main() {

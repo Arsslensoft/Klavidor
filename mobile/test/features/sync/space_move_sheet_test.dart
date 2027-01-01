@@ -4,19 +4,19 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show Owner;
-import 'package:kemlock/crypto/account/legacy_ids.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/spaces/server_spaces_list.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart';
-import 'package:kemlock/features/spaces/space_move.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
-import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
-import 'package:kemlock/features/sync/spaces_sheet.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show Owner;
+import 'package:klavidor/crypto/account/legacy_ids.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/spaces/server_spaces_list.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart';
+import 'package:klavidor/features/spaces/space_move.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor/features/sync/klavidor/km_move.dart' show kmMovedId;
+import 'package:klavidor/features/sync/spaces_sheet.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

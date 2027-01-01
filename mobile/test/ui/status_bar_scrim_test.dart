@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/shell_page.dart';
+import 'package:klavidor/app/shell_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';

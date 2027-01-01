@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/platform/mail_requests.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/platform/mail_requests.dart';
 
 /// The channel the mail provider's service speaks (openspec:
 /// add-pgp-mail-provider, task 4.1).
@@ -75,7 +75,7 @@ void main() {
       await requests.finish('r1', ok: true);
       // The channel's handler answers a call sent as the service would
       final reply = await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        'com.kemlock.app/mail',
+        'com.klavidor.app/mail',
         const StandardMethodCodec().encodeMethodCall(
           const MethodCall('execute', {'requestId': 'r2', 'action': 'x', 'caller': <String, Object?>{}}),
         ),

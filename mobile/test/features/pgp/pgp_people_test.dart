@@ -3,12 +3,12 @@
 // add-pgp-key-editing, joined with add-pgp-messages).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/pgp/pgp_people.dart';
-import 'package:kemlock/features/pgp/pgp_widgets.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/pgp/pgp_people.dart';
+import 'package:klavidor/features/pgp/pgp_widgets.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -19,7 +19,7 @@ void main() {
     final pgp = PgpApp(tester);
     await pgp.start(keys: ['rsa']);
     final made = (await tester.runAsync(() async {
-      final parsed = await crypto.readPrivateKey(fixtureBytes(fixtureKeys['kemlock-ed']!.$1));
+      final parsed = await crypto.readPrivateKey(fixtureBytes(fixtureKeys['klavidor-ed']!.$1));
       return crypto.makeKey(
         crypto.PgpChangeRequest(
           parsed.private,

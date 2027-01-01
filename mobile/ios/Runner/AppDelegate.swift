@@ -66,43 +66,43 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockAutofill") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorAutofill") {
       AutofillChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockCallVerify") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorCallVerify") {
       CallVerifyChannel.shared.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockUnlockKeys") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorUnlockKeys") {
       UnlockKeyChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockDeviceKeys") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorDeviceKeys") {
       DeviceKeyChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockBrowserAuth") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorBrowserAuth") {
       BrowserAuthChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockPush") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorPush") {
       PushChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockClipboard") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorClipboard") {
       SecretPasteboard.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockScreenCapture") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorScreenCapture") {
       ScreenCapture.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockSetupLinks") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorSetupLinks") {
       SetupLinks.shared.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockSecurityKeys") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorSecurityKeys") {
       SecurityKeyChannel.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockSharedItems") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorSharedItems") {
       SharedItemsChannel.shared.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockCredentialExchange") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorCredentialExchange") {
       CredentialExchangeChannel.shared.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockVaultFiles") {
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KlavidorVaultFiles") {
       VaultFiles.register(with: registrar)
     }
   }
@@ -145,7 +145,7 @@ enum VaultFiles {
   }
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "kemlock/vault_files", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "klavidor/vault_files", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in
       guard call.method == "directory" else { return result(FlutterMethodNotImplemented) }
       // Launched behind a locked phone, by a push: the files can be read once it is unlocked, and Dart waits

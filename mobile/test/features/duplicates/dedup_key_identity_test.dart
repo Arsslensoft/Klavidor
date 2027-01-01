@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/duplicates/dedup_store.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/duplicates/dedup_store.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/vault_key.dart';
 
 import '../keys/pgp_kit.dart';
 

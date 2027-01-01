@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/sync/sync_personal.dart';
+export 'package:klavidor_core/features/sync/sync_personal.dart';

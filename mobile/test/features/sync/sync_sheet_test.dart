@@ -3,19 +3,19 @@
 // SyncController.test.tsx.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_messages.dart';
-import 'package:kemlock/features/sync/sync_sheet.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/platform/pinned_http.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_messages.dart';
+import 'package:klavidor/features/sync/sync_sheet.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_models.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/platform/pinned_http.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -73,7 +73,7 @@ void main() {
     );
     await kit.open(tester);
 
-    expect(find.text(t('kemlock.move.vw.offer')), findsOneWidget);
+    expect(find.text(t('klavidor.move.vw.offer')), findsOneWidget);
     expect(find.text(t('sync.body')), findsOneWidget, reason: 'sync is off: the sheet is the one that turns it on');
     expect(kit.settings!.syncsOwnEntries, isFalse);
   });
@@ -135,7 +135,7 @@ void main() {
 
   testWidgets('a certificate the phone refuses is not called an unreachable server', (tester) async {
     final kit = SyncSheetKit();
-    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.pump(tester, showSyncSheet, overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
     kit.server.respond = (request) async => throw http.ClientException('CERTIFICATE_VERIFY_FAILED');
     await kit.open(tester);
 
@@ -148,7 +148,7 @@ void main() {
     expect(find.text('AB12'), findsOneWidget);
     final pins = kit.container.read(certificatePinsProvider);
     expect(pins.pinFor(Uri.parse(folder)), isNull);
-    await tapButton(tester, t('kemlock.cert.trust'));
+    await tapButton(tester, t('klavidor.cert.trust'));
     expect(pins.pinFor(Uri.parse(folder)), 'AB12');
     expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
     // Nothing was saved, as when the setup is left here: the certificate goes at the next start
@@ -169,17 +169,17 @@ void main() {
       ),
     );
     await kit.open(tester);
-    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.cert.trusted', {'host': 'dav.example.com'})), findsOneWidget);
 
-    await tapButton(tester, t('kemlock.cert.forget'));
+    await tapButton(tester, t('klavidor.cert.forget'));
 
     expect(pins.trustedFor(Uri.parse(folder), 'AB12'), isNull);
-    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsNothing);
+    expect(find.text(t('klavidor.cert.trusted', {'host': 'dav.example.com'})), findsNothing);
   });
 
   testWidgets('a server whose certificate is the trusted one, and that doesn’t answer, is unreachable, not refused', (tester) async {
     final kit = SyncSheetKit();
-    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.pump(tester, showSyncSheet, overrides: [klavidorCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
     kit.container.read(certificatePinsProvider).trust(Uri.parse(folder), 'ab12');
     kit.server.respond = (request) async => throw http.ClientException('timed out');
     await kit.open(tester);
@@ -188,7 +188,7 @@ void main() {
 
     expect(find.text(t('sync.problem.network')), findsOneWidget);
     expect(find.text(t('sync.problem.certificate')), findsNothing);
-    expect(find.text(t('kemlock.cert.trust')), findsNothing);
+    expect(find.text(t('klavidor.cert.trust')), findsNothing);
   });
 
   testWidgets('joins an existing sync only with its passphrase', (tester) async {

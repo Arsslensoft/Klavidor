@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/crypto/attachment_core.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/vault/attachment_seal.dart';
-import 'package:kemlock/vault/attachment_sealer.dart';
-import 'package:kemlock/vault/attachment_store_interface.dart' show newAttachmentId;
+import 'package:klavidor/crypto/attachment_core.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/vault/attachment_seal.dart';
+import 'package:klavidor/vault/attachment_sealer.dart';
+import 'package:klavidor/vault/attachment_store_interface.dart' show newAttachmentId;
 
 /// [sealAttachment] without the background isolate: the same bytes and the same entry, sealed on the spot, so a widget test's fake
 /// async can finish it.

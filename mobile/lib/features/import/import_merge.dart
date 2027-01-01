@@ -2,14 +2,14 @@
 // wipe the codes with nothing is told apart.
 library;
 
-import 'package:kemlock_core/features/import/import_merge.dart' as core;
+import 'package:klavidor_core/features/import/import_merge.dart' as core;
 
-import 'package:kemlock_core/models/trash.dart';
+import 'package:klavidor_core/models/trash.dart';
 
 import '../../models/backup_service.dart';
 import '../../models/otp_account.dart';
 
-export 'package:kemlock_core/features/import/import_merge.dart' hide mergeImport;
+export 'package:klavidor_core/features/import/import_merge.dart' hide mergeImport;
 
 /// Whether replacing with [preview] would wipe the codes with nothing: it brings no code while the vault has live codes of its own
 /// ([accounts] is every account), or it brings neither codes nor backup-code lists.

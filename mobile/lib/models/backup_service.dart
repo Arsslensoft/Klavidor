@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/backup_service.dart';
+export 'package:klavidor_core/models/backup_service.dart';

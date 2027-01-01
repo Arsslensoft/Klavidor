@@ -1,1 +1,1 @@
-export 'package:kemlock_core/vault/qr_transfer.dart';
+export 'package:klavidor_core/vault/qr_transfer.dart';

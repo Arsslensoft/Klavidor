@@ -23,30 +23,30 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
-import '../kemlock/km_account.dart';
-import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue, KmProfile;
-import '../kemlock/km_api.dart';
-import '../kemlock/km_secret_key_entry.dart';
-import '../kemlock/km_signin.dart' show KmSecretKeyNotice;
-import '../kemlock/km_two_step_api.dart';
-import '../kemlock/km_webauthn_create.dart';
-import '../kemlock_host_factory.dart' show VaultKmValues;
+import '../klavidor/km_account.dart';
+import '../klavidor/km_account_changes.dart' show KmAccountError, KmAccountIssue, KmProfile;
+import '../klavidor/km_api.dart';
+import '../klavidor/km_secret_key_entry.dart';
+import '../klavidor/km_signin.dart' show KmSecretKeyNotice;
+import '../klavidor/km_two_step_api.dart';
+import '../klavidor/km_webauthn_create.dart';
+import '../klavidor_host_factory.dart' show VaultKmValues;
 import '../sync_sheet_frame.dart';
 import 'account_secret_key.dart';
 import 'account_support.dart';
 import 'browser_passkey_creator.dart';
-import 'kemlock_marks.dart';
+import 'klavidor_marks.dart';
 import 'passkey_prompts.dart';
 import 'refused_passkey.dart';
 
-class KemlockPasskeysSheet extends ConsumerStatefulWidget {
-  const KemlockPasskeysSheet({super.key});
+class KlavidorPasskeysSheet extends ConsumerStatefulWidget {
+  const KlavidorPasskeysSheet({super.key});
 
   @override
-  ConsumerState<KemlockPasskeysSheet> createState() => _KemlockPasskeysSheetState();
+  ConsumerState<KlavidorPasskeysSheet> createState() => _KlavidorPasskeysSheetState();
 }
 
-class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> with AccountRun<KemlockPasskeysSheet> {
+class _KlavidorPasskeysSheetState extends ConsumerState<KlavidorPasskeysSheet> with AccountRun<KlavidorPasskeysSheet> {
   List<KmPasskeyRow>? _passkeys;
   String? _renaming;
   final _name = TextEditingController();
@@ -94,7 +94,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       // Best effort: without it, adding asks for a proof only if the server then wants one
       final steps = await api.list().then<KmTwoStep?>((steps) => steps, onError: (Object _) => null);
       // Best effort too: unread, the account is taken to have a password, and the server refuses a proof that doesn't fit
-      final profile = await kemlockAccountChanges(ref, connection).profile().then<KmProfile?>((p) => p, onError: (Object _) => null);
+      final profile = await klavidorAccountChanges(ref, connection).profile().then<KmProfile?>((p) => p, onError: (Object _) => null);
       final held = await _heldKey(account);
       held?.wipeKey();
       return (list, steps, profile, await phoneHasPasskeys(ref), held != null);
@@ -114,8 +114,8 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
 
   /// The `KL2-` key this phone holds for the account, or null.
   Future<KmSecretKeyV2?> _heldKey(KmAccount account) async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     if (keys == null || target == null) return null;
     final held = await keys.held(Uri.parse(target.home.url), account.accountId);
     held.v1?.wipeKey();
@@ -129,12 +129,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   Future<KmSecretKeyV2?> _secretKeyFor(KmConnection connection, KmAccount account) async {
     final held = await _heldKey(account);
     if (held != null) return held;
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
+    final keys = klavidorSecretKeysOf(ref);
+    final target = klavidorTargetOf(ref);
     final profile = _profile;
     if (keys == null || target == null || profile == null) return null;
     final server = Uri.parse(target.home.url);
-    final changes = kemlockAccountChanges(ref, connection);
+    final changes = klavidorAccountChanges(ref, connection);
     Future<void> keep(KmSecretKeyV2 key) =>
         keys.keep(server, userId: account.accountId, email: profile.email, v2: key, keyVersion: account.keyVersion);
     final KmSecretKeyV2? copy;
@@ -266,7 +266,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     _forgetProof();
     if (ok == true && mounted) {
       setState(() => _removing = null);
-      await _load(done: context.t('kemlock.acct.passkeys.removed', {'name': passkey.name}));
+      await _load(done: context.t('klavidor.acct.passkeys.removed', {'name': passkey.name}));
     }
   }
 
@@ -282,10 +282,10 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   var _noCopy = false;
 
   Future<void> _add() async {
-    final name = _newName.text.trim().isEmpty ? context.t('kemlock.acct.passkeys.defaultName') : _newName.text.trim();
+    final name = _newName.text.trim().isEmpty ? context.t('klavidor.acct.passkeys.defaultName') : _newName.text.trim();
     final typed = _typed;
     final creator = RecordingPasskeyCreator(
-      ref.read(kemlockPasskeyCreatorProvider),
+      ref.read(klavidorPasskeyCreatorProvider),
       held: ref.read(vaultControllerProvider.notifier).passkeyIds,
     );
     _keyNotice = null;
@@ -332,19 +332,19 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       _noCopy = made.$1?.prf == false;
     });
     // A null passkey is the person dismissing the prompt: nothing was stored
-    if (made.$1 != null) await _load(done: context.t('kemlock.acct.passkeys.added', {'name': made.$1!.name}));
+    if (made.$1 != null) await _load(done: context.t('klavidor.acct.passkeys.added', {'name': made.$1!.name}));
   }
 
   String _when(DateTime? at) {
-    if (at == null) return context.t('kemlock.devices.never');
+    if (at == null) return context.t('klavidor.devices.never');
     return DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(at.toLocal());
   }
 
   Future<void> _openSecretKey(KmProfile profile) async {
     await showAppBottomSheet<void>(
       context,
-      label: context.t('kemlock.acct.secretKey.title'),
-      builder: (context) => KemlockSecretKeySheet(profile: profile),
+      label: context.t('klavidor.acct.secretKey.title'),
+      builder: (context) => KlavidorSecretKeySheet(profile: profile),
     );
     if (mounted) await _load();
   }
@@ -365,36 +365,36 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                     _resetProofMode();
                     _sent = false;
                   }),
-            child: Text(context.t('kemlock.acct.passkeys.add')),
+            child: Text(context.t('klavidor.acct.passkeys.add')),
           ),
         ),
       ];
     }
     final profile = _profile;
     return [
-      SheetText(context.t('kemlock.acct.passkeys.addBody')),
+      SheetText(context.t('klavidor.acct.passkeys.addBody')),
       // An account with a password gets its key with the password, from the Secret Key sheet
       if (profile != null && profile.hasPassword && !_holdsKey) ...[
-        SheetText(context.t('kemlock.acct.passkeys.needsSecretKey')),
+        SheetText(context.t('klavidor.acct.passkeys.needsSecretKey')),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             key: const ValueKey('passkey-add-secret-key'),
             onPressed: busy ? null : () => _openSecretKey(profile),
-            child: Text(context.t('kemlock.acct.secretKey.title')),
+            child: Text(context.t('klavidor.acct.secretKey.title')),
           ),
         ),
       ],
       accountField(
         context,
         controller: _newName,
-        label: context.t('kemlock.acct.passkeys.name'),
-        helper: context.t('kemlock.acct.passkeys.defaultName'),
+        label: context.t('klavidor.acct.passkeys.name'),
+        helper: context.t('klavidor.acct.passkeys.defaultName'),
         enabled: !busy,
         fieldKey: const ValueKey('passkey-new-name'),
       ),
       if (_proofOwed) _freshProof(),
-      if (busy) SheetText(context.t('kemlock.acct.passkeys.waiting')),
+      if (busy) SheetText(context.t('klavidor.acct.passkeys.waiting')),
       Wrap(
         spacing: 8,
         runSpacing: 4,
@@ -402,12 +402,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
           FilledButton(
             key: const ValueKey('passkey-make'),
             onPressed: busy || !_proofGiven ? null : _add,
-            child: Text(context.t('kemlock.acct.passkeys.make')),
+            child: Text(context.t('klavidor.acct.passkeys.make')),
           ),
           if (busy)
             TextButton(
               key: const ValueKey('passkey-add-cancel'),
-              onPressed: () => unawaited(ref.read(kemlockPasskeyCreatorProvider).cancel()),
+              onPressed: () => unawaited(ref.read(klavidorPasskeyCreatorProvider).cancel()),
               child: Text(context.t('changePw.cancel')),
             )
           else
@@ -431,12 +431,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.fingerprint_rounded),
-        title: context.t('kemlock.acct.passkeys.title'),
+        title: context.t('klavidor.acct.passkeys.title'),
         actions: [accountClose(context, busy: busy)],
         children: [
-          SheetText(context.t('kemlock.acct.passkeys.body')),
+          SheetText(context.t('klavidor.acct.passkeys.body')),
           if (error is _KeyNotSaved)
-            AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.passkeys.keyNotSaved')))
+            AppAlert(severity: AlertSeverity.error, child: Text(context.t('klavidor.acct.passkeys.keyNotSaved')))
           else
             ?alert,
           if (_keyNotice != null || _noCopy)
@@ -444,13 +444,13 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
               severity: AlertSeverity.warning,
               child: Text(
                 [
-                  if (_keyNotice case final said?) context.t('kemlock.secretKeyNotice.${said.name}'),
-                  context.t('kemlock.acct.passkeys.noCopy'),
+                  if (_keyNotice case final said?) context.t('klavidor.secretKeyNotice.${said.name}'),
+                  context.t('klavidor.acct.passkeys.noCopy'),
                 ].join(' '),
               ),
             ),
           if (busy && passkeys == null) const LinearProgressIndicator(),
-          if (passkeys != null && passkeys.isEmpty) SheetText(context.t('kemlock.acct.passkeys.none')),
+          if (passkeys != null && passkeys.isEmpty) SheetText(context.t('klavidor.acct.passkeys.none')),
           for (final passkey in passkeys ?? const <KmPasskeyRow>[])
             Column(
               key: ValueKey('passkey-${passkey.id}'),
@@ -467,15 +467,15 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                       style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
                     ),
                     if (passkey.prf)
-                      Text(context.t('kemlock.acct.passkeys.prf'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
+                      Text(context.t('klavidor.acct.passkeys.prf'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
                   ],
                 ),
-                SheetText(context.t('kemlock.acct.passkeys.used', {'when': _when(passkey.lastUsedAt)})),
+                SheetText(context.t('klavidor.acct.passkeys.used', {'when': _when(passkey.lastUsedAt)})),
                 if (_renaming == passkey.id) ...[
                   accountField(
                     context,
                     controller: _name,
-                    label: context.t('kemlock.acct.passkeys.name'),
+                    label: context.t('klavidor.acct.passkeys.name'),
                     enabled: !busy,
                     fieldKey: const ValueKey('passkey-name'),
                   ),
@@ -486,7 +486,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                       FilledButton(
                         key: const ValueKey('passkey-rename-save'),
                         onPressed: busy || _name.text.trim().isEmpty ? null : () => _rename(passkey),
-                        child: Text(context.t('kemlock.acct.passkeys.save')),
+                        child: Text(context.t('klavidor.acct.passkeys.save')),
                       ),
                       TextButton(
                         onPressed: busy ? null : () => setState(() => _renaming = null),
@@ -506,7 +506,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                                 _renaming = passkey.id;
                                 _name.text = passkey.name;
                               }),
-                        child: Text(context.t('kemlock.acct.passkeys.rename')),
+                        child: Text(context.t('klavidor.acct.passkeys.rename')),
                       ),
                       TextButton(
                         key: ValueKey('passkey-remove-${passkey.id}'),
@@ -520,12 +520,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                                 _resetProofMode();
                                 _sent = false;
                               }),
-                        child: Text(context.t('kemlock.acct.passkeys.remove')),
+                        child: Text(context.t('klavidor.acct.passkeys.remove')),
                       ),
                     ],
                   ),
                 if (_removing == passkey.id) ...[
-                  SheetText(context.t('kemlock.acct.passkeys.removeBody')),
+                  SheetText(context.t('klavidor.acct.passkeys.removeBody')),
                   _freshProof(),
                   Wrap(
                     spacing: 8,
@@ -535,7 +535,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                         key: ValueKey('passkey-remove-confirm-${passkey.id}'),
                         style: FilledButton.styleFrom(backgroundColor: p.error),
                         onPressed: busy || _typed.isEmpty ? null : () => _remove(passkey),
-                        child: Text(context.t('kemlock.acct.passkeys.removeConfirm')),
+                        child: Text(context.t('klavidor.acct.passkeys.removeConfirm')),
                       ),
                       TextButton(
                         onPressed: busy ? null : () => setState(() => _removing = null),

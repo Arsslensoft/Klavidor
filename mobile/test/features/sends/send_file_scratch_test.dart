@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/platform/shared_items.dart';
 
 void main() {
   test('a copy a killed app left under share/<random>/ is swept at start, and the folder with it', () {

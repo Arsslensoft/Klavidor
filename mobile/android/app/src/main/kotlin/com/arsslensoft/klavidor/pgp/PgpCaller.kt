@@ -26,7 +26,7 @@ sealed class PgpCaller {
 
     data class Refused(override val packageName: String, val reason: String, val label: String? = null) : PgpCaller()
 
-    /** What the channel `com.kemlock.app/mail` carries (lib/features/mail/mail_caller.dart). */
+    /** What the channel `com.klavidor.app/mail` carries (lib/features/mail/mail_caller.dart). */
     fun toMap(): Map<String, Any?> = when (this) {
         is Pinned -> mapOf("package" to packageName, "cert" to cert, "label" to label)
         is Refused -> mapOf("package" to packageName, "cert" to "", "label" to label, "refused" to reason)

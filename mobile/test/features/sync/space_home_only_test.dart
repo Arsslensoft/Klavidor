@@ -3,14 +3,14 @@
 // back, Invite, Confirm, Remove and Replace keys refuse with the message that says so, and nothing is sent or queued. The space's
 // items go on syncing through the replica.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/bundle.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show uuidBytes;
-import 'package:kemlock/features/spaces/space_actions.dart';
-import 'package:kemlock/features/spaces/space_scope.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:klavidor/crypto/account/bundle.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show uuidBytes;
+import 'package:klavidor/features/spaces/space_actions.dart';
+import 'package:klavidor/features/spaces/space_scope.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
 
 import '../spaces/chain_kit.dart' show uuid;
 import '../spaces/fake_space_server.dart' show FakeSpaceServer;

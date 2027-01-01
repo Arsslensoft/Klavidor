@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/duplicate_matcher.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart' show DuplicateReason;
-import 'package:kemlock/features/duplicates/duplicates_provider.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock_core/features/duplicates/dedup_tagger.dart' show DedupItem;
+import 'package:klavidor/features/duplicates/duplicate_matcher.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart' show DuplicateReason;
+import 'package:klavidor/features/duplicates/duplicates_provider.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor_core/features/duplicates/dedup_tagger.dart' show DedupItem;
 
 DedupItem _code(String id, [OtpType? type]) => DedupItem(
   OtpAccount(id: id, type: type, issuer: 'Larkspur', label: 'ada', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0),

@@ -7,16 +7,16 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/autofill/form_inbox.dart'
+import 'package:klavidor/features/autofill/form_inbox.dart'
     show boundCardInboxInfo, boundIdentityInboxInfo, cardInboxInfo, identityInboxInfo;
-import 'package:kemlock/features/logins/login_inbox.dart' show boundLoginInboxInfo, loginInboxInfo;
-import 'package:kemlock/features/passkeys/passkey_inbox.dart' show boundInboxInfo, inboxInfo;
-import 'package:kemlock/features/settings/prefs.dart' show prefsKey;
-import 'package:kemlock/features/spaces/kept_space_names.dart' show keySpaceNames;
-import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart' show keyKemlockSecretKeys;
-import 'package:kemlock/features/sync/kemlock/km_webauthn_create.dart' show kmConnectorCallback;
-import 'package:kemlock/platform/reminders.dart' show PluginApprovalNotice, PluginReminders;
-import 'package:kemlock/security_key/hmac_secret.dart' show vaultUnlockRpId;
+import 'package:klavidor/features/logins/login_inbox.dart' show boundLoginInboxInfo, loginInboxInfo;
+import 'package:klavidor/features/passkeys/passkey_inbox.dart' show boundInboxInfo, inboxInfo;
+import 'package:klavidor/features/settings/prefs.dart' show prefsKey;
+import 'package:klavidor/features/spaces/kept_space_names.dart' show keySpaceNames;
+import 'package:klavidor/features/sync/account/klavidor_secret_keys.dart' show keyKlavidorSecretKeys;
+import 'package:klavidor/features/sync/klavidor/km_webauthn_create.dart' show kmConnectorCallback;
+import 'package:klavidor/platform/reminders.dart' show PluginApprovalNotice, PluginReminders;
+import 'package:klavidor/security_key/hmac_secret.dart' show vaultUnlockRpId;
 
 void main() {
   // The old name, put together here so that replacing the word in the repository doesn't rewrite what is expected
@@ -36,11 +36,11 @@ void main() {
   test('the names the app’s data is stored under', () {
     expect(prefsKey, 'backmycodes_prefs');
     expect(keySpaceNames, 'backmycodes_space_names');
-    expect(keyKemlockSecretKeys, 'backmycodes_${lower}_secret_keys');
+    expect(keyKlavidorSecretKeys, 'backmycodes_${lower}_secret_keys');
     holds('lib/core/storage/preferences_backend.dart', ["_group = 'CapacitorStorage';"]);
     holds('lib/platform/pinned_http.dart', ["_key = 'backmycodes_cert_pins::phone';"]);
     holds('lib/features/spaces/km_server_spaces.dart', ["'backmycodes_${lower}_space_\$space'"]);
-    holds('lib/features/sync/account/${lower}_secret_keys.dart', ["'backmycodes_${lower}_pins'"]);
+    holds('lib/features/sync/account/klavidor_secret_keys.dart', ["'backmycodes_${lower}_pins'"]);
   });
 
   test('the encryption labels', () {
@@ -78,7 +78,7 @@ void main() {
     holds('$kotlin/browserauth/BrowserAuthChannel.kt', ['SCHEME = "$lower"']);
     holds('ios/Runner/BrowserAuthChannel.swift', ['static let scheme = "$lower"']);
     holds('ios/Shared/SharedItemFile.swift', ['static let scheme = "$lower"']);
-    holds('lib/features/sync/kemlock_flow.dart', ["'$lower-ios' : '$lower-android'"]);
+    holds('lib/features/sync/klavidor_flow.dart', ["'$lower-ios' : '$lower-android'"]);
     expect(PluginReminders.channelId, 'key_reminders');
     expect(PluginReminders.alertChannelId, 'security_alerts');
     expect(PluginApprovalNotice.channelId, 'approval_requests');

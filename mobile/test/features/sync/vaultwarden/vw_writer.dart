@@ -8,20 +8,20 @@ import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
-import 'package:kemlock_core/crypto/background.dart';
-import 'package:kemlock_core/crypto/bitwarden.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/keys/keys.dart' as keys;
-import 'package:kemlock_core/features/accounts/otpauth.dart';
-import 'package:kemlock_core/features/sync/vaultwarden/vw_codec.dart';
-import 'package:kemlock_core/features/sync/vaultwarden/vw_formats.dart';
-import 'package:kemlock_core/features/sync/vaultwarden/vw_items.dart';
-import 'package:kemlock_core/features/sync/vaultwarden/vw_models.dart';
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/models/website_rule.dart';
+import 'package:klavidor_core/crypto/background.dart';
+import 'package:klavidor_core/crypto/bitwarden.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/keys/keys.dart' as keys;
+import 'package:klavidor_core/features/accounts/otpauth.dart';
+import 'package:klavidor_core/features/sync/vaultwarden/vw_codec.dart';
+import 'package:klavidor_core/features/sync/vaultwarden/vw_formats.dart';
+import 'package:klavidor_core/features/sync/vaultwarden/vw_items.dart';
+import 'package:klavidor_core/features/sync/vaultwarden/vw_models.dart';
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/models/website_rule.dart';
 
 // ─── Names ───
 

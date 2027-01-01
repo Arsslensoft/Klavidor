@@ -30,12 +30,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kemlock_core/features/spaces/space_mover.dart' show KmSpaceMover;
-import 'package:kemlock_core/features/spaces/space_names.dart' show SpaceNames;
-import 'package:kemlock_core/features/spaces/space_report_store.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
-import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
-import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:klavidor_core/features/spaces/space_mover.dart' show KmSpaceMover;
+import 'package:klavidor_core/features/spaces/space_names.dart' show SpaceNames;
+import 'package:klavidor_core/features/spaces/space_report_store.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart';
+import 'package:klavidor_core/models/report_settings.dart' show ChainHead;
+import 'package:klavidor_core/models/space_report_meta.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
@@ -45,12 +45,12 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart' show vaultControllerProvider;
 import '../settings/auto_lock.dart' show autoLockHoldsProvider;
 import '../settings/prefs.dart' show prefsProvider;
-import '../sync/kemlock/km_account.dart';
-import '../sync/kemlock/km_api.dart';
-import '../sync/kemlock/km_backend.dart' show KmSyncResult;
-import '../sync/kemlock/km_cache.dart';
-import '../sync/kemlock/km_files.dart' show KmFileStore, KmFiles;
-import '../sync/kemlock/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
+import '../sync/klavidor/km_account.dart';
+import '../sync/klavidor/km_api.dart';
+import '../sync/klavidor/km_backend.dart' show KmSyncResult;
+import '../sync/klavidor/km_cache.dart';
+import '../sync/klavidor/km_files.dart' show KmFileStore, KmFiles;
+import '../sync/klavidor/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
@@ -743,7 +743,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     final space = widget.entry.id;
     final sync = ref.read(syncProvider.notifier);
     final session = ref.read(vaultControllerProvider).session;
-    final account = sync.snapshot.settings?.kemlock?.accountId;
+    final account = sync.snapshot.settings?.klavidor?.accountId;
     try {
       // First contact is the record that a fingerprint was compared, never the presence of an anchor
       final compared = await source.isCompared(space);

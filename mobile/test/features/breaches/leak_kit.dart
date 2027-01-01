@@ -4,7 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/features/breaches/hibp.dart';
+import 'package:klavidor/features/breaches/hibp.dart';
 
 /// Stands in for Pwned Passwords: knows the [leaked] passwords and how often each
 /// appeared, answers as the service does, and keeps what it was asked.

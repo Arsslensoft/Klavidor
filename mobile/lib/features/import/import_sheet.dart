@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart' show detectKeePass;
-import 'package:kemlock_core/vault/export_files.dart';
+import 'package:klavidor_core/features/import/formats/keepass/keepass_import.dart' show detectKeePass;
+import 'package:klavidor_core/vault/export_files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
@@ -381,7 +381,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     }
   }
 
-  Future<ImportPreview> _readKemlock(String content, bool encrypted) async {
+  Future<ImportPreview> _readKlavidor(String content, bool encrypted) async {
     final result = encrypted
         ? await importVault(content, _password.text, deriveKey: ref.read(exportDeriveKeyProvider))
         : importVaultPlaintext(content);
@@ -421,7 +421,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       _loading = true;
     });
     try {
-      final preview = detected.foreign ? await _readForeign(content) : await _readKemlock(content, detected.encrypted);
+      final preview = detected.foreign ? await _readForeign(content) : await _readKlavidor(content, detected.encrypted);
       if (!mounted) return;
       setState(() => _preview = preview);
       revealAfterFrame(_reviewKey);

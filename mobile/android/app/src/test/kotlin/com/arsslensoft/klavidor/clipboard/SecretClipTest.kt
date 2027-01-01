@@ -65,7 +65,7 @@ class SecretClipTest {
 
     @Test
     fun theChannelIsNotLetGoWithAnActivity() {
-        // The process's engine serves it (KemlockEngine), so the timer clears after the main screen closed
-        assertFalse("com.kemlock.app/clipboard" in SharedEngineActivity.ACTIVITY_CHANNELS)
+        // The process's engine serves it (KlavidorEngine), so the timer clears after the main screen closed
+        assertFalse("com.klavidor.app/clipboard" in SharedEngineActivity.ACTIVITY_CHANNELS)
     }
 }

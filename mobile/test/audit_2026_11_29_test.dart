@@ -3,22 +3,22 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/kemlock_approvals_host.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/mail/mail_apps.dart';
-import 'package:kemlock/features/mail/mail_key_cache.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/platform/push.dart';
-import 'package:kemlock/platform/scratch.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
-import 'package:kemlock/vault/attachment_store.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/app/klavidor_approvals_host.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/mail/mail_apps.dart';
+import 'package:klavidor/features/mail/mail_key_cache.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/platform/network.dart';
+import 'package:klavidor/platform/push.dart';
+import 'package:klavidor/platform/scratch.dart';
+import 'package:klavidor/platform/secret_clipboard.dart';
+import 'package:klavidor/vault/attachment_store.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import 'fakes/fake_approval_notice.dart';
 import 'fakes/fake_attachments.dart';
@@ -35,7 +35,7 @@ import 'vault/fast_kdf.dart';
 void main() {
   group('KM-1: outgoing share scratch sweep', () {
     test('sweepScratch deletes share_out while leaving incoming share intact', () {
-      final root = Directory.systemTemp.createTempSync('kemlock-km1-');
+      final root = Directory.systemTemp.createTempSync('klavidor-km1-');
       addTearDown(() => root.deleteSync(recursive: true));
 
       final shareOut = Directory('${root.path}/share_out/abc123')..createSync(recursive: true);
@@ -195,7 +195,7 @@ void main() {
   });
 
   group('KM-4: locked-vault approval push alerts outside ShellRoute', () {
-    test('kemlockPushBridgeProvider raises approval notification when vault is locked', () async {
+    test('klavidorPushBridgeProvider raises approval notification when vault is locked', () async {
       // The bridge listens to the app's lifecycle. The binding answers every HTTP request itself; the next group needs a real one
       TestWidgetsFlutterBinding.ensureInitialized();
       HttpOverrides.global = null;
@@ -220,8 +220,8 @@ void main() {
         await push.close();
       });
 
-      // Keep the bridge alive at the root without mounting KemlockApprovalsHost / ShellRoute.
-      container.listen(kemlockPushBridgeProvider, (_, _) {});
+      // Keep the bridge alive at the root without mounting KlavidorApprovalsHost / ShellRoute.
+      container.listen(klavidorPushBridgeProvider, (_, _) {});
       expect(container.read(vaultControllerProvider).phase, VaultPhase.locked);
       expect(notice.shown, 0);
 

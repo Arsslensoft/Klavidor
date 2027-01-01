@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/sync/attachment_names.dart';
-import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmAttachmentKey;
-import 'package:kemlock/models/secure_note.dart';
+import 'package:klavidor/crypto/attachment_format.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/sync/attachment_names.dart';
+import 'package:klavidor/features/sync/klavidor/km_files.dart' show kmAttachmentKey;
+import 'package:klavidor/models/secure_note.dart';
 
 import '../../fakes/fake_attachments.dart';
 

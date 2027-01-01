@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/accounts/otpauth.dart';
+export 'package:klavidor_core/features/accounts/otpauth.dart';

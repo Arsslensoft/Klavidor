@@ -4,11 +4,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/platform/native_ml_dsa.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/account/sig2.dart';
-import 'package:kemlock_core/crypto/background.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor/platform/native_ml_dsa.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/account/sig2.dart';
+import 'package:klavidor_core/crypto/background.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
 
 /// The build machine's libklavidor_mldsa (native/mldsa/CMakeLists.txt). A missing one fails these tests: they are what
 /// checks the library the phones sign with.

@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/features/breaches/pwned_passwords.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/platform/network.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/features/breaches/pwned_passwords.dart';
+import 'package:klavidor/features/sync/klavidor_setup.dart' show klavidorCertificateProbeProvider;
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/vaultwarden/vw_api.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/platform/network.dart';
 
 /// A client that counts what reaches it, and whether it was closed.
 class CountingClient extends http.BaseClient {
@@ -191,7 +191,7 @@ void main() {
       addTearDown(wired.dispose);
     });
 
-    const dav = DavAccount(url: 'https://dav.example.org/Kemlock/', username: 'me', password: 'pw');
+    const dav = DavAccount(url: 'https://dav.example.org/Klavidor/', username: 'me', password: 'pw');
     final server = Uri.parse('https://vault.example.org');
 
     Future<void> webDavRead() async {
@@ -239,7 +239,7 @@ void main() {
     test('refuse the certificate probe while offline mode is on', () async {
       wired.read(offlineProvider.notifier).set(true);
 
-      await expectLater(wired.read(kemlockCertificateProbeProvider)(server), throwsA(isA<OfflineException>()));
+      await expectLater(wired.read(klavidorCertificateProbeProvider)(server), throwsA(isA<OfflineException>()));
     });
   });
 

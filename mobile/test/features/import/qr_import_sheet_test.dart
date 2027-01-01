@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/qr_import_sheet.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/models/payment_card.dart';
-import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/vault/qr_transfer.dart';
+import 'package:klavidor/features/import/qr_import_sheet.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/passkey.dart';
+import 'package:klavidor/models/payment_card.dart';
+import 'package:klavidor/models/secure_note.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/vault/qr_transfer.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../fakes/fake_scanner.dart';

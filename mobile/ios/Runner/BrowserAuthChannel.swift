@@ -34,14 +34,14 @@ enum SsoCallback {
   }
 }
 
-/// The phone's side of `lib/platform/browser_auth.dart`, `com.kemlock.app/browser_auth`: an
-/// `ASWebAuthenticationSession` with callback scheme `kemlock`, the system's own sheet. The app draws no view of
+/// The phone's side of `lib/platform/browser_auth.dart`, `com.klavidor.app/browser_auth`: an
+/// `ASWebAuthenticationSession` with callback scheme `klavidor`, the system's own sheet. The app draws no view of
 /// its own and never sees the provider's page; the redirect is delivered to this session only.
 final class BrowserAuthChannel: NSObject, ASWebAuthenticationPresentationContextProviding {
   static let shared = BrowserAuthChannel()
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "com.kemlock.app/browser_auth", binaryMessenger: registrar.messenger())
+    let channel = FlutterMethodChannel(name: "com.klavidor.app/browser_auth", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, result in shared.handle(call, result: result) }
   }
 

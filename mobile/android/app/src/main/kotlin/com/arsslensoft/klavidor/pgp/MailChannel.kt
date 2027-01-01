@@ -5,14 +5,14 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.CountDownLatch
 
 /**
- * The native side of `com.kemlock.app/mail` (lib/platform/mail_requests.dart): the mail
+ * The native side of `com.klavidor.app/mail` (lib/platform/mail_requests.dart): the mail
  * provider's service hands Dart each request and gets its answer, and the request screen says
  * which request is in front and is closed by Dart. It belongs to the process's engine
- * (`KemlockEngine`), so Dart answers with no activity attached. Main thread only, but for
+ * (`KlavidorEngine`), so Dart answers with no activity attached. Main thread only, but for
  * [ready], which the service's binder threads wait on.
  */
 class MailChannel(messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "com.kemlock.app/mail")
+    private val channel = MethodChannel(messenger, "com.klavidor.app/mail")
 
     /** Counted down once Dart serves the channel. */
     val ready = CountDownLatch(1)

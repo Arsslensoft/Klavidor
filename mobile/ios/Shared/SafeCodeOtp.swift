@@ -2,7 +2,7 @@ import CommonCrypto
 import Foundation
 
 /// Pure-Swift 6-digit RFC 6238 TOTP (HMAC-SHA1) and deterministic 2-word spoken
-/// code derivation (HMAC-SHA256) matching `kemlock-core/lib/features/safe_codes/safe_code_otp.dart`
+/// code derivation (HMAC-SHA256) matching `klavidor-core/lib/features/safe_codes/safe_code_otp.dart`
 /// and Android's `SafeCodeOtp.kt` byte for byte.
 enum SafeCodeOtp {
   static let wordsDomain = Data("kemlock-safe-words-v1".utf8)

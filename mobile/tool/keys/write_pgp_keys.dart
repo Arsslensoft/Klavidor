@@ -7,12 +7,12 @@
 //   dart run tool/keys/write_pgp_keys.dart <new directory> <passphrase>
 //
 // The files are named by type: ed25519, rsa4096, pq-standard, pq-gnupg.
-// It wrote test/fixtures/keys/kemlock/pgp-pq-standard.* and pgp-pq-gnupg.*
+// It wrote test/fixtures/keys/klavidor/pgp-pq-standard.* and pgp-pq-gnupg.*
 // once, on 2026-11-17.
 
 import 'dart:io';
 
-import 'package:kemlock/crypto/keys/keys.dart';
+import 'package:klavidor/crypto/keys/keys.dart';
 
 /// The file name of each type's keys.
 String pgpKeyFileName(PgpKeyType type) => switch (type) {

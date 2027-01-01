@@ -1,6 +1,6 @@
 // Reads backup codes out of a file on this phone, as `codeImport.ts` did: a text
 // file as it is, and a PDF's text and a screenshot's or photo's through this build's readers
-// (`kemlock_parts`: pdfrx and picture_text in the store build, none in the free build; openspec:
+// (`klavidor_parts`: pdfrx and picture_text in the store build, none in the free build; openspec:
 // add-fdroid-release). They run on the phone, so nothing leaves it. The readers sit behind
 // providers, so tests put fakes in their place (test/fakes/fake_code_readers.dart).
 
@@ -8,14 +8,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_parts/kemlock_parts.dart' as parts;
-import 'package:kemlock_ports/kemlock_ports.dart' show ImageTextReader, PdfTextReader;
+import 'package:klavidor_parts/klavidor_parts.dart' as parts;
+import 'package:klavidor_ports/klavidor_ports.dart' show ImageTextReader, PdfTextReader;
 
 import '../../core/build_kind.dart';
 import '../../platform/files.dart';
 import 'code_import.dart';
 
-export 'package:kemlock_ports/kemlock_ports.dart' show ImageTextReader, NotInThisBuild, PdfTextReader, maxPdfPages;
+export 'package:klavidor_ports/klavidor_ports.dart' show ImageTextReader, NotInThisBuild, PdfTextReader, maxPdfPages;
 
 /// Reads backup codes out of a picked file.
 class CodeFileReader {

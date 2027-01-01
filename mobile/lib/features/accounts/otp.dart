@@ -1,1 +1,1 @@
-export 'package:kemlock_core/features/accounts/otp.dart';
+export 'package:klavidor_core/features/accounts/otp.dart';

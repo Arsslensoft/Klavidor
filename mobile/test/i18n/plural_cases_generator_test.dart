@@ -12,8 +12,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/i18n/icu.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/i18n/icu.dart';
+import 'package:klavidor/i18n/messages.dart';
 
 import '../helpers/test_app.dart';
 

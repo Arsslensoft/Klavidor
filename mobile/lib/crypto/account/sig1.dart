@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/account/sig1.dart';
+export 'package:klavidor_core/crypto/account/sig1.dart';

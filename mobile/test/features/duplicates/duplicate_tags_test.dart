@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/duplicates/duplicate_rules.dart';
-import 'package:kemlock/features/duplicates/duplicate_tags.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/identity.dart';
+import 'package:klavidor/features/duplicates/duplicate_rules.dart';
+import 'package:klavidor/features/duplicates/duplicate_tags.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/identity.dart';
 
 // What the duplicate finder tells a contact, a key and an identity by
 void main() {

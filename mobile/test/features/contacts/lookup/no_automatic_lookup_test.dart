@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/breaches/hibp.dart';
-import 'package:kemlock/features/contacts/contact_sheet.dart';
-import 'package:kemlock/features/contacts/lookup/key_search.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/contact.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/breaches/hibp.dart';
+import 'package:klavidor/features/contacts/contact_sheet.dart';
+import 'package:klavidor/features/contacts/lookup/key_search.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/contact.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../flows/flow_kit.dart';
@@ -19,8 +19,8 @@ import '../../vault/vault_kit.dart';
 import '../contacts_kit.dart';
 import 'lookup_kit.dart';
 
-const _dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
-const _syncPath = '/files/me/Kemlock/$syncFile';
+const _dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
+const _syncPath = '/files/me/Klavidor/$syncFile';
 
 /// Nothing looks a key up on its own (openspec: add-key-lookup, decision 10): a vault whose contacts were found by
 /// lookup is unlocked, synced and browsed, contact sheet included, and neither the lookup's client nor its name

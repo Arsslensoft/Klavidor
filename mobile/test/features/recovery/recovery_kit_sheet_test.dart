@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/time.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/recovery/recovery_kit_sheet.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/time.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/recovery/recovery_kit_sheet.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';

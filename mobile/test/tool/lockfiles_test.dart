@@ -80,7 +80,7 @@ void main() {
   test('every package in both builds is the same version, with the same hash', () {
     final differ = [
       for (final name in store.keys.where(free.containsKey))
-        if (name != 'kemlock_parts' && (store[name]!.version != free[name]!.version || store[name]!.sha256 != free[name]!.sha256))
+        if (name != 'klavidor_parts' && (store[name]!.version != free[name]!.version || store[name]!.sha256 != free[name]!.sha256))
           '$name: ${store[name]} and ${free[name]}',
     ];
 
@@ -102,8 +102,8 @@ void main() {
     expect(storeText, contains('path: "packages/credential_transfer"'));
   });
 
-  test('each build points kemlock_parts at its own parts', () {
-    expect(store['kemlock_parts']?.source, 'path');
+  test('each build points klavidor_parts at its own parts', () {
+    expect(store['klavidor_parts']?.source, 'path');
     expect(storeText, contains('path: "packages/parts_store"'));
     expect(freeText, contains('path: "packages/parts_free"'));
   });

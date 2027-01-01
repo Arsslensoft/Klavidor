@@ -503,7 +503,7 @@ internal class UsbLinks(
                     }
                 }
             }
-        }, "kemlock-security-key")
+        }, "klavidor-security-key")
         reader.isDaemon = true
         link.reader = reader
         reader.start()

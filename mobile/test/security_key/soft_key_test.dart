@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/cbor.dart';
-import 'package:kemlock/security_key/fido/client_pin.dart';
-import 'package:kemlock/security_key/fido/pin_protocol.dart';
+import 'package:klavidor/security_key/cbor.dart';
+import 'package:klavidor/security_key/fido/client_pin.dart';
+import 'package:klavidor/security_key/fido/pin_protocol.dart';
 
 import 'fido/rig.dart';
 import 'soft_key.dart';

@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/apdu.dart';
-import 'package:kemlock/security_key/oath/oath_messages.dart';
-import 'package:kemlock/security_key/oath/oath_session.dart';
+import 'package:klavidor/security_key/apdu.dart';
+import 'package:klavidor/security_key/oath/oath_messages.dart';
+import 'package:klavidor/security_key/oath/oath_session.dart';
 
 import '../hex.dart';
 

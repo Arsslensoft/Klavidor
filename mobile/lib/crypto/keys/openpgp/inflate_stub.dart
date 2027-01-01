@@ -1,1 +1,1 @@
-export 'package:kemlock_core/crypto/keys/openpgp/inflate_stub.dart';
+export 'package:klavidor_core/crypto/keys/openpgp/inflate_stub.dart';

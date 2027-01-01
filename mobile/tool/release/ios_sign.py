@@ -4,7 +4,7 @@
 The build job archives without signing, so the archive has no entitlements, and its Info.plist files
 have no team prefix in the Keychain access groups.
 
-  ios_sign.py prepare --archive <Kemlock.xcarchive> --ios <mobile/ios> --team T --prefix P. --build-number N
+  ios_sign.py prepare --archive <Klavidor.xcarchive> --ios <mobile/ios> --team T --prefix P. --build-number N
       checks what the archive holds, writes the Keychain groups into the built Info.plist files and
       signs everything ad hoc, inside out, with the repository's entitlements, which
       `xcodebuild -exportArchive` then carries over to the distribution signature.

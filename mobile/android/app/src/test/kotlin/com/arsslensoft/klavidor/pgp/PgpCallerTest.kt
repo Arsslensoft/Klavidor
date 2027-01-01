@@ -33,7 +33,7 @@ class PgpCallerTest {
     }
 
     @Test
-    fun kemlocksOwnPackageIsRefused() {
+    fun klavidorsOwnPackageIsRefused() {
         val result = caller(packages = listOf("com.arsslensoft.klavidor"), signing = PgpSigning(listOf(original), listOf(original), false))
         assertEquals(PgpCaller.ITSELF, (result as PgpCaller.Refused).reason)
     }

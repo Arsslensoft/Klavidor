@@ -1,1 +1,1 @@
-export 'package:kemlock_core/core/websites.dart';
+export 'package:klavidor_core/core/websites.dart';

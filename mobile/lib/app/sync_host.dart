@@ -12,18 +12,18 @@ import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStor
 import '../features/spaces/space_policies_provider.dart';
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
-import '../features/sync/account/kemlock_secret_keys.dart';
+import '../features/sync/account/klavidor_secret_keys.dart';
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
-import '../features/sync/kemlock/km_host.dart' show KmHost;
-import '../features/sync/kemlock/km_models.dart' show KemlockTarget;
-import '../features/sync/kemlock/km_reads.dart';
-import '../features/sync/kemlock_home_change.dart';
-import '../features/sync/kemlock_host_factory.dart';
-import '../features/sync/kemlock_matching.dart';
-import '../features/sync/kemlock_move.dart';
-import '../features/sync/kemlock_push.dart';
-import '../features/sync/kemlock_server_spaces.dart';
+import '../features/sync/klavidor/km_host.dart' show KmHost;
+import '../features/sync/klavidor/km_models.dart' show KlavidorTarget;
+import '../features/sync/klavidor/km_reads.dart';
+import '../features/sync/klavidor_home_change.dart';
+import '../features/sync/klavidor_host_factory.dart';
+import '../features/sync/klavidor_matching.dart';
+import '../features/sync/klavidor_move.dart';
+import '../features/sync/klavidor_push.dart';
+import '../features/sync/klavidor_server_spaces.dart';
 import '../features/sync/sync_scheduler.dart';
 import '../features/sync/sync_store.dart';
 import '../i18n/messages.dart';
@@ -34,8 +34,8 @@ import '../vault/pending_deletions.dart';
 import '../vault/vault_controller.dart';
 import '../vault/vault_providers.dart';
 import '../vault/vault_store.dart';
-import 'kemlock_approvals_host.dart';
-import 'kemlock_live_host.dart';
+import 'klavidor_approvals_host.dart';
+import 'klavidor_live_host.dart';
 
 /// Keeps the open vault in sync while it is open, as `SyncController.tsx`
 /// sat inside the unlocked app: one [SyncScheduler] per vault session,
@@ -57,7 +57,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
   SyncScheduler? _scheduler;
 
   /// The host [_scheduler] runs, retired with it.
-  KmHost? _kemlock;
+  KmHost? _klavidor;
 
   /// Takes back what [_restart] last asked a lock to call.
   VoidCallback? _unhook;
@@ -81,7 +81,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     ref.listenManual(syncProvider.select((s) => s.running), (previous, running) {
       if (previous == true && !running) {
         // A member of a space is told at the next sync when an admin turned server matching on for it
-        unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
+        unawaited(ref.read(klavidorMatchingNoticesProvider.notifier).refresh());
         // And the editors of a login are shown the requests to change its password that managers made since
         final unchanged = {for (final id in ref.read(syncProvider).unchangedSpaces) ?serverSpaceUuidOrNull(id)};
         unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll(unchanged: unchanged));
@@ -92,10 +92,10 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // A move that stopped resumes when the vault opens, once its sync settings are loaded
     ref.listenManual(syncProvider.select((s) => s.settings != null), (_, loaded) {
       if (!loaded) return;
-      unawaited(ref.read(kemlockMoveProvider.notifier).resume());
+      unawaited(ref.read(klavidorMoveProvider.notifier).resume());
       // A phone whose server moved before keys followed it finds them now
       final session = ref.read(vaultControllerProvider).session;
-      final target = ref.read(syncProvider).settings?.kemlock;
+      final target = ref.read(syncProvider).settings?.klavidor;
       if (session != null && target != null) unawaited(_carryKeys(session, target));
     }, fireImmediately: true);
     // Sync stops while the vault's key pair is replaced, and runs once after, with whichever key pair
@@ -123,7 +123,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
 
   /// Brings the Secret Key and the pins of [target]'s account to the address of its home, when this phone kept them under
   /// one it had before.
-  Future<void> _carryKeys(VaultSession session, KemlockTarget target) async {
+  Future<void> _carryKeys(VaultSession session, KlavidorTarget target) async {
     try {
       await VaultKmSecretKeyStore(VaultKmValues(ref.read(vaultStoreProvider), session))
           .carry(Uri.parse(target.home.url), userId: target.accountId, email: target.email, listed: target.servers);
@@ -138,8 +138,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     _scheduler = null;
     final unhook = _unhook;
     _unhook = null;
-    final host = _kemlock;
-    _kemlock = null;
+    final host = _klavidor;
+    _klavidor = null;
     if (host == null) return;
     // A lock while it still renews has to find the key kept for it, so what a lock calls for it stays until then
     if (unhook != null) unawaited(host.settle().whenComplete(unhook));
@@ -164,73 +164,73 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Klavidor Server
     final anchors = ref.read(spaceAnchorStoreProvider);
     final registry = ref.read(vaultRegistryProvider);
-    final pushToken = ref.read(kemlockPushTokenProvider);
-    final kemlock = makeKmHost(
+    final pushToken = ref.read(klavidorPushTokenProvider);
+    final klavidor = makeKmHost(
       vault: ref.read(vaultStoreProvider),
       session: session,
       // A renewal of the server's token that is out when the vault locks still saves what it gets
       sameVault: () => registry.active == vaultId,
       flush: ref.read(keyValueStoreProvider).flush,
-      clientFor: ref.read(kemlockClientFactoryProvider),
+      clientFor: ref.read(klavidorClientFactoryProvider),
       deviceKeys: ref.read(deviceKeysProvider),
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
       reads: KmReads(clock: ref.read(clockProvider)),
-      pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
-      confirmHomeChange: (change) async => mounted && await ref.read(kemlockHomeChangeProvider.notifier).ask(change),
+      pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.klavidor?.push ?? false), pushToken),
+      confirmHomeChange: (change) async => mounted && await ref.read(klavidorHomeChangeProvider.notifier).ask(change),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
         final settings = ref.read(syncProvider).settings;
-        final current = settings?.kemlock;
+        final current = settings?.klavidor;
         if (!mounted || settings == null || current == null || current.accountId != next.accountId) {
           return;
         }
         final kept = current.copyWith(servers: next.servers, homeEpoch: next.homeEpoch);
         if (kept.home.url == current.home.url) {
-          unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: kept), session));
+          unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(klavidor: kept), session));
           return;
         }
         // The server moved: what this phone keeps of the account comes to the new address before the settings name it
         unawaited(
           _carryKeys(session, kept).then((_) async {
             final latest = ref.read(syncProvider).settings;
-            if (!mounted || latest?.kemlock?.accountId != kept.accountId) return;
-            final moved = latest!.kemlock!.copyWith(servers: kept.servers, homeEpoch: kept.homeEpoch);
-            await ref.read(syncProvider.notifier).saveSettings(latest.copyWith(kemlock: moved), session);
+            if (!mounted || latest?.klavidor?.accountId != kept.accountId) return;
+            final moved = latest!.klavidor!.copyWith(servers: kept.servers, homeEpoch: kept.homeEpoch);
+            await ref.read(syncProvider.notifier).saveSettings(latest.copyWith(klavidor: moved), session);
           }),
         );
       },
       onAway: (away) {
-        if (mounted) ref.read(kemlockAwayProvider.notifier).set(away);
+        if (mounted) ref.read(klavidorAwayProvider.notifier).set(away);
       },
       dedupSites: () async => siteResolver(suffixes: await ref.read(publicSuffixListProvider.future)),
       onHints: (hints) {
-        if (mounted) ref.read(kemlockHintsProvider.notifier).set(hints);
+        if (mounted) ref.read(klavidorHintsProvider.notifier).set(hints);
       },
       onMatching: (enabled) {
         // The home says server matching is off for the vault, as it is when it was turned off on another device: the
         // phone sends no tag from now on, and the cleaner forgets the server's groups
         final settings = ref.read(syncProvider).settings;
-        final current = settings?.kemlock;
+        final current = settings?.klavidor;
         if (!mounted || enabled || settings == null || current == null || !current.matching) {
           return;
         }
-        ref.read(kemlockHintsProvider.notifier).set(null);
-        unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: current.copyWith(matching: false)), session));
+        ref.read(klavidorHintsProvider.notifier).set(null);
+        unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(klavidor: current.copyWith(matching: false)), session));
       },
     );
-    _kemlock = kemlock;
+    _klavidor = klavidor;
     final hooks = ref.read(beforeLockProvider);
     void keep() {
-      if (kemlock.values case final VaultKmValues values) values.keepForRenewal(kemlock.settle());
+      if (klavidor.values case final VaultKmValues values) values.keepForRenewal(klavidor.settle());
     }
 
     hooks.add(keep);
     _unhook = () => hooks.remove(keep);
     // The providers are set after this build, as they may not be changed while the tree builds
     scheduleMicrotask(() {
-      if (mounted && _scheduler != null) ref.read(kemlockHostProvider.notifier).set(kemlock);
+      if (mounted && _scheduler != null) ref.read(klavidorHostProvider.notifier).set(klavidor);
     });
     final scheduler = SyncScheduler(
       store: ref.read(syncProvider.notifier),
@@ -238,9 +238,9 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       session: session,
       getLists: () => ref.read(vaultControllerProvider).lists,
       applySynced: controller.applySynced,
-      kemlock: kemlock,
+      klavidor: klavidor,
       serverSpaces: KmSpacesBackend(
-        host: kemlock,
+        host: klavidor,
         chainCrypto: ref.read(spaceChainCryptoProvider),
         unknownMember: () => mounted ? ref.read(messagesProvider).t('space.member.elsewhere') : '',
         loadHead: (space) async => mounted ? controller.chainHeadOf(space) : null,
@@ -258,16 +258,16 @@ class _SyncHostState extends ConsumerState<SyncHost> {
           if (mounted) {
             ref
                 .read(spacePoliciesProvider.notifier)
-                .reportCompared(space, account, chain, email: ref.read(syncProvider).settings?.kemlock?.email, vault: vaultId);
+                .reportCompared(space, account, chain, email: ref.read(syncProvider).settings?.klavidor?.email, vault: vaultId);
           }
         },
       ),
-      itemsSeen: kemlock.spaceItemsSeen,
+      itemsSeen: klavidor.spaceItemsSeen,
       anchors: anchors,
       deletions: ref.read(pendingDeletionsProvider),
       afterSync: controller.purgeTrash,
-      renewIds: (refused) => controller.renewRefused(refused, kemlock.copyKey),
-      ownEntriesPaused: () => ref.read(kemlockMoveProvider).pausesSync,
+      renewIds: (refused) => controller.renewRefused(refused, klavidor.copyKey),
+      ownEntriesPaused: () => ref.read(klavidorMoveProvider).pausesSync,
       files: AttachmentSync(webDav: ref.read(webDavProvider), store: ref.read(attachmentStoreProvider), vaultId: vaultId),
       fetchFiles: (dav, files) => ref.read(attachmentDownloadsProvider.notifier).want(vaultId, dav, files),
       clock: ref.read(clockProvider),
@@ -293,12 +293,12 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // security report the list-hit tracker listens to), and none may ask a rebuild while the tree is being taken down
     final scheduler = _scheduler;
     if (scheduler != null) scheduleMicrotask(scheduler.dispose);
-    if (_kemlock case final host?) kmRetire(host);
+    if (_klavidor case final host?) kmRetire(host);
     _unhook?.call();
     _lifecycle.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => KemlockApprovalsHost(child: KemlockLiveHost(child: widget.child));
+  Widget build(BuildContext context) => KlavidorApprovalsHost(child: KlavidorLiveHost(child: widget.child));
 }

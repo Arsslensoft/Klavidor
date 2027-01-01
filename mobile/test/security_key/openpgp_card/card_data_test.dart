@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/security_key/openpgp_card/card_data.dart';
+import 'package:klavidor/security_key/openpgp_card/card_data.dart';
 
 import '../hex.dart';
 

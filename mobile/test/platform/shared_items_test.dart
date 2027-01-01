@@ -6,17 +6,17 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' show maxPgpTextLength;
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/platform/shared_items.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' show maxPgpTextLength;
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/platform/shared_items.dart';
 
 import '../fakes/fake_shared_items.dart';
 import '../helpers/test_app.dart';
 
-const _channel = MethodChannel('com.kemlock.app/share');
+const _channel = MethodChannel('com.klavidor.app/share');
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

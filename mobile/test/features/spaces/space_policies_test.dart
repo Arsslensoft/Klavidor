@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/space_policies.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_policies.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
 
 import 'chain_kit.dart';
 import 'policy_kit.dart';

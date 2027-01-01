@@ -24,7 +24,7 @@ set -eu
 KEYS=test/fixtures/keys/openssh
 MESSAGE=$KEYS/sshsig/hello.txt
 SIGNER=signer@example.org
-WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/kemlock-sshsig-check.XXXXXX")}
+WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/klavidor-sshsig-check.XXXXXX")}
 mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 

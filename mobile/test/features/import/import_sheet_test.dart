@@ -2,14 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/safe_code.dart';
-import 'package:kemlock/vault/vault_export.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/safe_code.dart';
+import 'package:klavidor/vault/vault_export.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

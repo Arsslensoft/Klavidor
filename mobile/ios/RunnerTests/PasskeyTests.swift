@@ -49,7 +49,7 @@ final class PasskeyTests: XCTestCase {
 
   // ─── Keys ──────────────────────────────────────────────────────────────────
 
-  func testTheAAGUIDIsKemlocks() throws {
+  func testTheAAGUIDIsKlavidors() throws {
     XCTAssertEqual(PasskeyBytes.aaguid.uuidString.lowercased(), try Self.fixture()["aaguid"] as? String)
     XCTAssertEqual(PasskeyBytes.aaguidBytes.count, 16)
     XCTAssertEqual(PasskeyBytes.aaguidBytes.prefix(2), Data([0xf8, 0x58]))
@@ -579,7 +579,7 @@ final class PasskeyTests: XCTestCase {
     XCTAssertNil(PasskeyProvider.refusal(algorithms: [], excluded: [], rpId: "example.com", held: []))
   }
 
-  func testRefusesARequestThatExcludesAPasskeyKemlockHoldsForTheSite() {
+  func testRefusesARequestThatExcludesAPasskeyKlavidorHoldsForTheSite() {
     let mine = Data(repeating: 1, count: 16)
     let held = [held(mine, rpId: "Example.com."), held(Data(repeating: 2, count: 16), rpId: "other.org")]
 

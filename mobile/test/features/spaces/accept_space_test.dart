@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/spaces/accept_space_sheet.dart';
-import 'package:kemlock/features/spaces/fingerprint.dart';
-import 'package:kemlock/features/spaces/fingerprint_check.dart';
-import 'package:kemlock/features/spaces/fingerprint_view.dart';
-import 'package:kemlock/features/spaces/space_contact.dart';
-import 'package:kemlock/features/spaces/space_policies.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/i18n/messages.dart';
+import 'package:klavidor/features/spaces/accept_space_sheet.dart';
+import 'package:klavidor/features/spaces/fingerprint.dart';
+import 'package:klavidor/features/spaces/fingerprint_check.dart';
+import 'package:klavidor/features/spaces/fingerprint_view.dart';
+import 'package:klavidor/features/spaces/space_contact.dart';
+import 'package:klavidor/features/spaces/space_policies.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fingerprint_check.dart';

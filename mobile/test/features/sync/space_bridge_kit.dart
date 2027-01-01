@@ -5,17 +5,17 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart' show expectLater, isA, throwsA;
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/spaces/km_server_spaces.dart';
-import 'package:kemlock/features/spaces/space_move.dart' show SpaceMoveError;
-import 'package:kemlock/features/spaces/space_scope.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/space_bridge_run.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/spaces/km_server_spaces.dart';
+import 'package:klavidor/features/spaces/space_move.dart' show SpaceMoveError;
+import 'package:klavidor/features/spaces/space_scope.dart';
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/space_bridge_run.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import '../../compat/before_vault_items/sync_merge.dart' as before;
 import '../spaces/chain_kit.dart';

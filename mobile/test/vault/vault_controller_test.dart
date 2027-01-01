@@ -5,36 +5,36 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
-import 'package:kemlock/core/toasts.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_reminders.dart';
-import 'package:kemlock/features/keys/key_standing.dart';
-import 'package:kemlock/features/lock/unlock_attempts.dart';
-import 'package:kemlock/features/recovery/recovery_shares.dart';
-import 'package:kemlock/features/settings/prefs.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/contact.dart';
-import 'package:kemlock/models/custom_field.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/device_keys.dart';
-import 'package:kemlock/platform/shared_items.dart';
-import 'package:kemlock/platform/unlock_keys.dart';
-import 'package:kemlock/vault/biometrics.dart';
-import 'package:kemlock/vault/key_unlock.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock/vault/vault_providers.dart';
-import 'package:kemlock/vault/vault_registry.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/core/providers.dart';
+import 'package:klavidor/core/storage/key_value_store.dart';
+import 'package:klavidor/core/toasts.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_reminders.dart';
+import 'package:klavidor/features/keys/key_standing.dart';
+import 'package:klavidor/features/lock/unlock_attempts.dart';
+import 'package:klavidor/features/recovery/recovery_shares.dart';
+import 'package:klavidor/features/settings/prefs.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/klavidor/km_trust.dart' show kmTrustTag, kmTrustTags;
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/i18n/messages.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/contact.dart';
+import 'package:klavidor/models/custom_field.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/device_keys.dart';
+import 'package:klavidor/platform/shared_items.dart';
+import 'package:klavidor/platform/unlock_keys.dart';
+import 'package:klavidor/vault/biometrics.dart';
+import 'package:klavidor/vault/key_unlock.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor/vault/vault_providers.dart';
+import 'package:klavidor/vault/vault_registry.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../fakes/fake_device_keys.dart';
 import '../fakes/fake_reminders.dart';
@@ -427,15 +427,15 @@ void main() {
       final session = await vaultStore.unlockAnyVault('second', work);
       await controller().open(session);
       const account = '00000000-0000-4000-8000-000000000001';
-      const target = KemlockTarget(
+      const target = KlavidorTarget(
         accountId: account,
         email: 'me@example.com',
-        servers: [KemlockServer(url: 'https://kem.example.com')],
+        servers: [KlavidorServer(url: 'https://kem.example.com')],
         deviceId: '00000000-0000-4000-8000-000000000002',
       );
       final sync = container.read(syncProvider.notifier);
       await sync.load(session);
-      await sync.saveSettings(noSync.copyWith(kemlock: target), session);
+      await sync.saveSettings(noSync.copyWith(klavidor: target), session);
       final kept = kmTrustTag(mainVault, account);
       for (final tag in [...kmTrustTags(kmTrustTag(work, account)), kept]) {
         deviceKeys.wrapping[tag] = Uint8List(32);

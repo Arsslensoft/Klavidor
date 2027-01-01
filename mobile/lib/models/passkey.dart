@@ -1,1 +1,1 @@
-export 'package:kemlock_core/models/passkey.dart';
+export 'package:klavidor_core/models/passkey.dart';

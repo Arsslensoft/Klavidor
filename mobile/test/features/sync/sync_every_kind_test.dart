@@ -8,17 +8,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/keys/key_bridge.dart' show vaultKeyOf;
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/key_account.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/models/vault_key.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/features/keys/key_bridge.dart' show vaultKeyOf;
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/key_account.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/models/vault_key.dart';
 
 import '../../compat/before_vault_items/sync_merge.dart' as old;
 import '../keys/pgp_kit.dart';
@@ -138,7 +138,7 @@ void main() {
           'pgp-rsa4096.secret',
         ])
           vaultKeyOf(
-            await crypto.readPrivateKey(File('test/fixtures/keys/kemlock/$name.asc').readAsStringSync()),
+            await crypto.readPrivateKey(File('test/fixtures/keys/klavidor/$name.asc').readAsStringSync()),
             id: name,
             name: name,
             origin: KeyOrigin.generated,

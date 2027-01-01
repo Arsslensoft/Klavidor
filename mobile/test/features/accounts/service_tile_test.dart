@@ -1,7 +1,7 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/service_icons.dart';
-import 'package:kemlock/features/accounts/service_tile.dart';
+import 'package:klavidor/features/accounts/service_icons.dart';
+import 'package:klavidor/features/accounts/service_tile.dart';
 
 import '../../helpers/test_app.dart';
 

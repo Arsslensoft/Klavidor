@@ -1,9 +1,9 @@
 // A link in an item's earlier version is said by the other item's name, never by its id.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/history/item_history_section.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_controller.dart';
-import 'package:kemlock_core/models/item_history.dart';
+import 'package:klavidor/features/history/item_history_section.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_controller.dart';
+import 'package:klavidor_core/models/item_history.dart';
 
 void main() {
   const vault = VaultState(

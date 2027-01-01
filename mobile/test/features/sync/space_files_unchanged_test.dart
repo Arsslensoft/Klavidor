@@ -11,32 +11,32 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show CorruptedException;
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/legacy_ids.dart';
-import 'package:kemlock/crypto/account/manifest.dart';
-import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bytes.dart';
-import 'package:kemlock/features/spaces/server_spaces.dart';
-import 'package:kemlock/features/spaces/space_bridge.dart';
-import 'package:kemlock/features/spaces/space_chain.dart';
-import 'package:kemlock/features/spaces/space_manifest.dart';
-import 'package:kemlock/features/spaces/space_scope.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/spaces/space_verify.dart' show ChainAnchor;
-import 'package:kemlock/features/sync/kemlock/km_account.dart';
-import 'package:kemlock/features/sync/kemlock/km_api.dart';
-import 'package:kemlock/features/sync/kemlock/km_backend.dart' show KmSyncResult;
-import 'package:kemlock/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/features/sync/space_bridge_run.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_crypto.dart';
-import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/webdav.dart';
-import 'package:kemlock/models/login.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/vault/vault_store.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show CorruptedException;
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/legacy_ids.dart';
+import 'package:klavidor/crypto/account/manifest.dart';
+import 'package:klavidor/crypto/aes_gcm.dart';
+import 'package:klavidor/crypto/bytes.dart';
+import 'package:klavidor/features/spaces/server_spaces.dart';
+import 'package:klavidor/features/spaces/space_bridge.dart';
+import 'package:klavidor/features/spaces/space_chain.dart';
+import 'package:klavidor/features/spaces/space_manifest.dart';
+import 'package:klavidor/features/spaces/space_scope.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
+import 'package:klavidor/features/spaces/space_verify.dart' show ChainAnchor;
+import 'package:klavidor/features/sync/klavidor/km_account.dart';
+import 'package:klavidor/features/sync/klavidor/km_api.dart';
+import 'package:klavidor/features/sync/klavidor/km_backend.dart' show KmSyncResult;
+import 'package:klavidor/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor/features/sync/klavidor/km_session.dart';
+import 'package:klavidor/features/sync/space_bridge_run.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_crypto.dart';
+import 'package:klavidor/features/sync/sync_merge.dart';
+import 'package:klavidor/features/sync/webdav.dart';
+import 'package:klavidor/models/login.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/vault/vault_store.dart';
 
 import '../spaces/chain_kit.dart';
 import '../spaces/fake_space_server.dart';
@@ -292,7 +292,7 @@ void main() {
       return (server: server, engine: engine, run: serverRun);
     }
 
-    const dav = DavAccount(url: 'https://dav.example.com/files/me/Kemlock/', username: 'me', password: 'app-pw');
+    const dav = DavAccount(url: 'https://dav.example.com/files/me/Klavidor/', username: 'me', password: 'app-pw');
 
     test('with entries in the space’s one collection it is the same bytes, and the collection is nowhere in it', () async {
       final (:server, :engine, run: serverRun) = await serverSpace(second: false);
@@ -304,7 +304,7 @@ void main() {
       final bridgedFolder = FakeWebDav();
       final plainFolder = FakeWebDav();
       final target = SyncTarget(dav: dav, file: spaceFile(webDavId), key: b64(seq(32, 77)));
-      final path = '/files/me/Kemlock/${target.file}';
+      final path = '/files/me/Klavidor/${target.file}';
       final scope = engine({});
 
       // First run: the bridge uploads to the server space and writes the file

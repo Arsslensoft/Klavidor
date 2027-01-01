@@ -19,26 +19,26 @@ import '../../../platform/printer.dart';
 import '../../../ui/ui.dart';
 import '../../export/qr_printout.dart' show QrPdfFonts;
 import '../../settings/auto_lock.dart';
-import '../kemlock/km_secret_key_entry.dart';
+import '../klavidor/km_secret_key_entry.dart';
 import '../sync_sheet_frame.dart';
 import 'account_support.dart';
 import 'emergency_sheet_pdf.dart';
 
 /// The sheet's words in the app's language, with [sheet]'s server, account and key, and the code that a new device scans.
 EmergencySheetPage emergencySheetPage(BuildContext context, KmEmergencySheetText sheet) => EmergencySheetPage(
-  title: context.t('kemlock.acct.secretKey.sheet.title'),
-  keep: context.t('kemlock.acct.secretKey.sheet.keep'),
-  never: context.t('kemlock.acct.secretKey.sheet.never'),
-  warning: context.t('kemlock.acct.secretKey.nobody'),
+  title: context.t('klavidor.acct.secretKey.sheet.title'),
+  keep: context.t('klavidor.acct.secretKey.sheet.keep'),
+  never: context.t('klavidor.acct.secretKey.sheet.never'),
+  warning: context.t('klavidor.acct.secretKey.nobody'),
   rows: [
-    (label: context.t('kemlock.acct.secretKey.sheet.server'), value: sheet.serverUrl),
-    (label: context.t('kemlock.acct.secretKey.sheet.account'), value: sheet.email),
-    (label: context.t('kemlock.acct.secretKey.sheet.created'), value: sheet.createdAt.toUtc().toIso8601String().split('T').first),
-    (label: context.t('kemlock.acct.secretKey.sheet.key'), value: sheet.formattedSecretKey),
+    (label: context.t('klavidor.acct.secretKey.sheet.server'), value: sheet.serverUrl),
+    (label: context.t('klavidor.acct.secretKey.sheet.account'), value: sheet.email),
+    (label: context.t('klavidor.acct.secretKey.sheet.created'), value: sheet.createdAt.toUtc().toIso8601String().split('T').first),
+    (label: context.t('klavidor.acct.secretKey.sheet.key'), value: sheet.formattedSecretKey),
   ],
   qr: sheet.qrText,
-  scanHint: context.t('kemlock.acct.secretKey.sheet.scan'),
-  passwordLabel: context.t('kemlock.acct.secretKey.sheet.password'),
+  scanHint: context.t('klavidor.acct.secretKey.sheet.scan'),
+  passwordLabel: context.t('klavidor.acct.secretKey.sheet.password'),
 );
 
 /// What became of printing the sheet. A print the person cancelled keeps nothing.
@@ -138,7 +138,7 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
         case SheetPrint.printed:
           _kept = true;
         case SheetPrint.noPrinter:
-          _notice = context.t('kemlock.acct.secretKey.noPrinter');
+          _notice = context.t('klavidor.acct.secretKey.noPrinter');
         case SheetPrint.cancelled:
       }
     });
@@ -149,7 +149,7 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
     if (!mounted || result is SaveCancelled) return;
     setState(() {
       _kept = true;
-      _notice = context.t('kemlock.acct.secretKey.saved');
+      _notice = context.t('klavidor.acct.secretKey.saved');
     });
   });
 
@@ -161,7 +161,7 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
       canPop: false,
       child: SyncSheetFrame(
         icon: const Icon(Icons.vpn_key_outlined),
-        title: context.t('kemlock.acct.secretKey.new.title'),
+        title: context.t('klavidor.acct.secretKey.new.title'),
         actions: [
           if (widget.onCancel case final cancel?)
             TextButton(
@@ -173,12 +173,12 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
           FilledButton(
             key: const ValueKey('emergency-sheet-done'),
             onPressed: _typed && !_busy ? widget.onDone : null,
-            child: Text(context.t('kemlock.continue')),
+            child: Text(context.t('klavidor.continue')),
           ),
         ],
         children: [
-          SheetText(context.t('kemlock.acct.secretKey.new.body')),
-          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.nobody'))),
+          SheetText(context.t('klavidor.acct.secretKey.new.body')),
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.nobody'))),
           if (_error case final error?) AppAlert(severity: AlertSeverity.error, child: Text(accountProblemText(context, error))),
           if (_notice case final notice?) AppAlert(severity: AlertSeverity.info, child: Text(notice)),
           Container(
@@ -203,18 +203,18 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
                 key: const ValueKey('emergency-sheet-print'),
                 onPressed: _busy ? null : _print,
                 icon: const Icon(Icons.print_outlined, size: 18),
-                label: Text(context.t('kemlock.acct.secretKey.print')),
+                label: Text(context.t('klavidor.acct.secretKey.print')),
               ),
               FilledButton.tonalIcon(
                 key: const ValueKey('emergency-sheet-save'),
                 onPressed: _busy ? null : _save,
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: Text(context.t('kemlock.acct.secretKey.save')),
+                label: Text(context.t('klavidor.acct.secretKey.save')),
               ),
             ],
           ),
-          SheetText(context.t('kemlock.acct.secretKey.saveWarning')),
-          SheetText(context.t('kemlock.acct.secretKey.new.groupHint')),
+          SheetText(context.t('klavidor.acct.secretKey.saveWarning')),
+          SheetText(context.t('klavidor.acct.secretKey.new.groupHint')),
           TextField(
             key: const ValueKey('emergency-sheet-group'),
             enableIMEPersonalizedLearning: false,
@@ -228,15 +228,15 @@ class _EmergencySheetStepState extends ConsumerState<EmergencySheetStep> {
             },
             style: AppType.mono(fontSize: 15, color: p.text),
             decoration: InputDecoration(
-              labelText: context.t('kemlock.acct.secretKey.new.group'),
-              errorText: _wrong ? context.t('kemlock.acct.secretKey.new.groupWrong') : null,
+              labelText: context.t('klavidor.acct.secretKey.new.group'),
+              errorText: _wrong ? context.t('klavidor.acct.secretKey.new.groupWrong') : null,
               errorMaxLines: 3,
             ),
           ),
           if (_typed && !_kept)
             Semantics(
               liveRegion: true,
-              child: AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.new.notKept'))),
+              child: AppAlert(severity: AlertSeverity.warning, child: Text(context.t('klavidor.acct.secretKey.new.notKept'))),
             ),
           if (_busy) const LinearProgressIndicator(),
         ],

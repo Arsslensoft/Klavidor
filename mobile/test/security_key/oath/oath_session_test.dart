@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/accounts/otp.dart';
-import 'package:kemlock/models/otp_account.dart';
-import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/security_key/connection.dart';
-import 'package:kemlock/security_key/oath/oath_messages.dart';
-import 'package:kemlock/security_key/oath/oath_session.dart';
+import 'package:klavidor/features/accounts/otp.dart';
+import 'package:klavidor/models/otp_account.dart';
+import 'package:klavidor/platform/security_keys.dart';
+import 'package:klavidor/security_key/connection.dart';
+import 'package:klavidor/security_key/oath/oath_messages.dart';
+import 'package:klavidor/security_key/oath/oath_session.dart';
 
 import '../../fakes/fake_oath_key.dart';
 import '../../fakes/fake_security_keys.dart';

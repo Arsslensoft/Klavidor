@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../platform/pinned_http.dart';
 import '../../ui/ui.dart';
-import 'kemlock_setup.dart' show kemlockCertificateProbeProvider;
+import 'klavidor_setup.dart' show klavidorCertificateProbeProvider;
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
 
@@ -64,7 +64,7 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
     if (server == null) return;
     final String? shown;
     try {
-      shown = await ref.read(kemlockCertificateProbeProvider)(server);
+      shown = await ref.read(klavidorCertificateProbeProvider)(server);
     } catch (_) {
       return; // Offline, or no answer: nothing to ask
     }
@@ -103,11 +103,11 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text(context.t('kemlock.cert.title'), style: AppType.h6),
-        SheetText(context.t('kemlock.cert.body')),
-        AppAlert(severity: AlertSeverity.warning, child: Text(context.t(_changed ? 'kemlock.cert.changed' : 'kemlock.cert.warning'))),
+        Text(context.t('klavidor.cert.title'), style: AppType.h6),
+        SheetText(context.t('klavidor.cert.body')),
+        AppAlert(severity: AlertSeverity.warning, child: Text(context.t(_changed ? 'klavidor.cert.changed' : 'klavidor.cert.warning'))),
         SelectableText(offered, style: AppType.mono(fontSize: 13, color: context.palette.text)),
-        OutlinedButton(key: const ValueKey('certificate-trust'), onPressed: _trust, child: Text(context.t('kemlock.cert.trust'))),
+        OutlinedButton(key: const ValueKey('certificate-trust'), onPressed: _trust, child: Text(context.t('klavidor.cert.trust'))),
       ],
     );
   }
@@ -142,7 +142,7 @@ class _TrustedCertificateState extends ConsumerState<TrustedCertificate> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          context.t('kemlock.cert.trusted', {'host': server.host}),
+          context.t('klavidor.cert.trusted', {'host': server.host}),
           style: AppType.caption.copyWith(color: context.palette.textSecondary),
         ),
         TextButton(
@@ -152,7 +152,7 @@ class _TrustedCertificateState extends ConsumerState<TrustedCertificate> {
             setState(() {});
             widget.onTakenBack();
           },
-          child: Text(context.t('kemlock.cert.forget')),
+          child: Text(context.t('klavidor.cert.forget')),
         ),
       ],
     );

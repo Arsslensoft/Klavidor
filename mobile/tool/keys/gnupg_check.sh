@@ -26,7 +26,7 @@
 #
 #   dart run tool/keys/write_pgp_keys.dart <keys> 'gnupg check passphrase'
 #   docker run --rm -v "$PWD/tool/keys:/tool:ro" -v "<keys>:/keys:ro" -e KEYS=/keys \
-#     kemlock-gnupg:2.5.24 sh /tool/gnupg_check.sh
+#     klavidor-gnupg:2.5.24 sh /tool/gnupg_check.sh
 #
 # The work directory defaults to a new one under $TMPDIR and is deleted at
 # the end. GnuPG's sockets must fit in about 100 characters, so keep its
@@ -35,7 +35,7 @@
 set -eu
 
 PASS='gnupg check passphrase'
-WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/kemlock-gpg.XXXXXX")}
+WORK=${1:-$(mktemp -d "${TMPDIR:-/tmp}/klavidor-gpg.XXXXXX")}
 mkdir -p "$WORK"
 cleanup() {
   for home in "$WORK"/home-*; do

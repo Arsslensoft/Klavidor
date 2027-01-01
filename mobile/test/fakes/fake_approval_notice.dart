@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/platform/reminders.dart';
+import 'package:klavidor/platform/reminders.dart';
 
 /// The sign-in request notification, kept in memory: whether it is showing, how often it was shown, and a tap
 /// the test makes.

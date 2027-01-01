@@ -5,15 +5,15 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as openpgp;
-import 'package:kemlock/features/contacts/recipients.dart';
-import 'package:kemlock/features/keys/key_standing.dart';
-import 'package:kemlock/features/pgp/add_someone_sheet.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/features/pgp/pgp_people.dart';
-import 'package:kemlock/platform/files.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as openpgp;
+import 'package:klavidor/features/contacts/recipients.dart';
+import 'package:klavidor/features/keys/key_standing.dart';
+import 'package:klavidor/features/pgp/add_someone_sheet.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/features/pgp/pgp_people.dart';
+import 'package:klavidor/platform/files.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

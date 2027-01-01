@@ -1,20 +1,20 @@
 // Emergency access: the contacts the account trusts and the accounts that trust it, with the step each can take.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
-import 'package:kemlock/features/sync/account/account_emergency_access.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart';
-import 'package:kemlock/features/sync/kemlock/km_models.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/platform/push.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:klavidor/features/sync/account/account_emergency_access.dart';
+import 'package:klavidor/features/sync/klavidor/km_host.dart';
+import 'package:klavidor/features/sync/klavidor/km_models.dart';
+import 'package:klavidor/features/sync/sync.dart';
+import 'package:klavidor/features/sync/sync_store.dart';
+import 'package:klavidor/platform/push.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/fingerprint_check.dart';
 import '../../../helpers/test_app.dart';
-import '../kemlock/fake_kemlock_accounts.dart';
-import '../kemlock/km_phone_kit.dart';
+import '../klavidor/fake_klavidor_accounts.dart';
+import '../klavidor/km_phone_kit.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -56,28 +56,28 @@ void main() {
   setUpAll(makeAccountOwner);
 
   testWidgets('says so when nobody is named and nobody names the account', (tester) async {
-    await openAccountWidget(tester, _routes(), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(), () => const KlavidorEmergencySheet());
 
-    expect(find.text(t('kemlock.acct.emergency.noneTrusted')), findsOneWidget);
-    expect(find.text(t('kemlock.acct.emergency.noneGrantors')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.noneTrusted')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.noneGrantors')), findsOneWidget);
   });
 
   testWidgets('a server that can’t send email is said to tell only the signed-in devices', (tester) async {
-    await openAccountWidget(tester, _routes(mail: false), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(mail: false), () => const KlavidorEmergencySheet());
 
-    expect(find.text(t('kemlock.acct.emergency.noMail')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.noMail')), findsOneWidget);
   });
 
   testWidgets('nothing is said of email by a server that sends it', (tester) async {
-    await openAccountWidget(tester, _routes(mail: true), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(mail: true), () => const KlavidorEmergencySheet());
 
-    expect(find.text(t('kemlock.acct.emergency.noMail')), findsNothing);
+    expect(find.text(t('klavidor.acct.emergency.noMail')), findsNothing);
   });
 
   testWidgets('nothing is said of email by an older server, which doesn’t say', (tester) async {
-    await openAccountWidget(tester, _routes(), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(), () => const KlavidorEmergencySheet());
 
-    expect(find.text(t('kemlock.acct.emergency.noMail')), findsNothing);
+    expect(find.text(t('klavidor.acct.emergency.noMail')), findsNothing);
   });
 
   testWidgets('a request for access is shown outside the sheet, and can be refused there', (tester) async {
@@ -96,13 +96,13 @@ void main() {
       });
     await _openNotice(tester, routes);
 
-    expect(find.text(t('kemlock.acct.emergency.requestNotice', {'email': 'friend@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.requestNotice', {'email': 'friend@example.com'})), findsOneWidget);
     expect(find.byKey(const ValueKey('emergency-refuse-g-2')), findsNothing, reason: 'it asked for nothing');
     await tester.tap(find.byKey(const ValueKey('emergency-refuse-g-1')));
     await tester.pumpAndSettle();
 
     expect(routes.count('POST /emergency/grants/g-1/reject'), 1);
-    expect(find.text(t('kemlock.acct.emergency.requestNotice', {'email': 'friend@example.com'})), findsNothing);
+    expect(find.text(t('klavidor.acct.emergency.requestNotice', {'email': 'friend@example.com'})), findsNothing);
   });
 
   testWidgets('a refusal the server didn’t take keeps the request and says so', (tester) async {
@@ -113,14 +113,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emergency-refuse-g-1')));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.acct.emergency.refuseFailed')), findsOneWidget);
-    expect(button(tester, t('kemlock.acct.emergency.reject')).onPressed, isNotNull);
+    expect(find.text(t('klavidor.acct.emergency.refuseFailed')), findsOneWidget);
+    expect(button(tester, t('klavidor.acct.emergency.reject')).onPressed, isNotNull);
   });
 
   testWidgets('a sync nudge reads the requests again, and shows a new one', (tester) async {
     final trusted = <Map<String, Object?>>[];
     final routes = AccountRoutes()..on('GET /emergency', (_) => {'trustedContacts': trusted, 'grantors': <Object?>[]});
-    final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
+    final server = FakeKlavidorAccountServer(userId: accountUserId)..respond = routes.respond;
     final host = await signedInHost(server, accountOwner);
     final push = FakePushTokens.apns();
     addTearDown(push.close);
@@ -130,12 +130,12 @@ void main() {
       (context) => showAppBottomSheet<void>(context, label: 'account', builder: (_) => const EmergencyRequestsNotice()),
       syncHost: true,
       overrides: [
-        kemlockHostProvider.overrideWith(() => _KeptHost(host)),
-        kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+        klavidorHostProvider.overrideWith(() => _KeptHost(host)),
+        klavidorClientFactoryProvider.overrideWithValue((pin) => server.client),
         pushTokensProvider.overrideWithValue(push),
       ],
     );
-    await kit.save(const SyncSettings(kemlock: accountTarget));
+    await kit.save(const SyncSettings(klavidor: accountTarget));
     await tester.pumpAndSettle();
     await kit.open(tester);
     expect(find.byKey(const ValueKey('emergency-refuse-g-1')), findsNothing);
@@ -149,27 +149,27 @@ void main() {
 
   testWidgets('an invitation sends the address and the wait, to view only', (tester) async {
     final routes = _routes()..on('POST /emergency/grants', _grant('g-1', 'invited', wait: 14));
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
-    expect(find.text(t('kemlock.acct.emergency.kind.takeover')), findsNothing, reason: 'nothing can take an account over');
+    expect(find.text(t('klavidor.acct.emergency.kind.takeover')), findsNothing, reason: 'nothing can take an account over');
     // The sheet scrolls: a control below the test window's fold is out of reach until it is scrolled into view
     await tester.ensureVisible(find.byKey(const ValueKey('emergency-invite')));
     await tester.tap(find.byKey(const ValueKey('emergency-invite')));
     await tester.pumpAndSettle();
 
     expect(routes.bodies['POST /emergency/grants'], {'email': 'friend@example.com', 'kind': 'view', 'waitDays': 7});
-    expect(find.text(t('kemlock.acct.emergency.invited')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.invited')), findsOneWidget);
   });
 
   testWidgets('the invite button waits for an address', (tester) async {
-    await openAccountWidget(tester, _routes(), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(), () => const KlavidorEmergencySheet());
 
-    expect(button(tester, t('kemlock.acct.emergency.invite')).onPressed, isNull);
+    expect(button(tester, t('klavidor.acct.emergency.invite')).onPressed, isNull);
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
-    expect(button(tester, t('kemlock.acct.emergency.invite')).onPressed, isNotNull);
+    expect(button(tester, t('klavidor.acct.emergency.invite')).onPressed, isNotNull);
   });
 
   testWidgets('as the contact: an ended wait with no warning delivered says what access still needs', (tester) async {
@@ -177,10 +177,10 @@ void main() {
     final routes = _routes(
       grantors: [_view(_grant('g-1', 'recovery-initiated', due: over, told: false), grantorEmail: 'boss@example.com')],
     );
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
-    expect(find.textContaining(t('kemlock.acct.emergency.state.awaitingWarning')), findsOneWidget);
-    expect(find.textContaining(t('kemlock.acct.emergency.state.waiting', {'days': 0})), findsNothing);
+    expect(find.textContaining(t('klavidor.acct.emergency.state.awaitingWarning')), findsOneWidget);
+    expect(find.textContaining(t('klavidor.acct.emergency.state.waiting', {'days': 0})), findsNothing);
   });
 
   testWidgets('a contact of another server, whose address is unknown, is said as that', (tester) async {
@@ -189,23 +189,23 @@ void main() {
         _view({..._grant('g-1', 'accepted'), 'granteeEmail': ''}),
       ],
     );
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
-    expect(find.text(t('kemlock.acct.emergency.unknownAddress')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.unknownAddress')), findsOneWidget);
   });
 
   testWidgets('a request in progress can be approved or refused by the grantor', (tester) async {
     final routes = _routes(
       trusted: [_view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String()))],
     )..on('POST /emergency/grants/g-1/reject', _grant('g-1', 'rejected'));
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     expect(find.byKey(const ValueKey('emergency-approve-g-1')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('emergency-reject-g-1')));
     await tester.pumpAndSettle();
 
     expect(routes.count('POST /emergency/grants/g-1/reject'), 1);
-    expect(find.text(t('kemlock.acct.emergency.rejected')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.rejected')), findsOneWidget);
   });
 
   testWidgets('approving before the wait ends asks again and sends a fresh proof', (tester) async {
@@ -223,12 +223,12 @@ void main() {
           ..on('GET /account/passkeys', {'passkeys': <Object?>[]})
           ..on('GET /account/profile', profileJson({'twoStep': true}))
           ..on('POST /emergency/grants/g-1/approve', _grant('g-1', 'approved'));
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     await tester.tap(find.byKey(const ValueKey('emergency-approve-g-1')));
     await tester.pumpAndSettle();
     expect(routes.count('POST /emergency/grants/g-1/approve'), 0);
-    expect(find.text(t('kemlock.acct.emergency.approveNow', {'email': 'friend@example.com'})), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.approveNow', {'email': 'friend@example.com'})), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const ValueKey('account-proof')));
     await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
@@ -242,13 +242,13 @@ void main() {
 
   testWidgets('counts what waits on the person, for the sync sheet to say', (tester) async {
     final routes = _routes(trusted: [_view(_grant('g-1', 'accepted')), _view(_grant('g-2', 'confirmed'))]);
-    final kit = await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    final kit = await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
     await kit.save(
       const SyncSettings(
-        kemlock: KemlockTarget(
+        klavidor: KlavidorTarget(
           accountId: accountUserId,
           email: accountEmail,
-          servers: [KemlockServer(url: 'https://kem.example.com')],
+          servers: [KlavidorServer(url: 'https://kem.example.com')],
           deviceId: '00000000-0000-4000-8000-0000000000d1',
         ),
       ),
@@ -262,7 +262,7 @@ void main() {
 
   testWidgets('a contact is removed by its grant id', (tester) async {
     final routes = _routes(trusted: [_view(_grant('g-1', 'invited'))])..on('DELETE /emergency/grants/g-1', <String, Object?>{});
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     await tester.tap(find.byKey(const ValueKey('emergency-remove-g-1')));
     await tester.pumpAndSettle();
@@ -280,7 +280,7 @@ void main() {
           )
           ..on('POST /emergency/grants/g-2/accept', _grant('g-2', 'accepted'))
           ..on('POST /emergency/grants/g-3/initiate', _grant('g-3', 'recovery-initiated'));
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     expect(find.text('boss@example.com'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('emergency-accept-g-2')));
@@ -296,12 +296,12 @@ void main() {
 
   testWidgets('a contact that has not shared keys cannot be confirmed: nothing is sealed', (tester) async {
     final routes = _routes(trusted: [_view(_grant('g-1', 'accepted'))]);
-    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, routes, () => const KlavidorEmergencySheet());
 
     await tester.tap(find.byKey(const ValueKey('emergency-review-g-1')));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.acct.emergency.problem.notReady')), findsOneWidget);
+    expect(find.text(t('klavidor.acct.emergency.problem.notReady')), findsOneWidget);
     expect(routes.calls.where((call) => call.endsWith('/confirm')), isEmpty);
   });
 
@@ -311,7 +311,7 @@ void main() {
       'grant': {..._grant('g-1', 'accepted'), 'granteeId': _contactId},
       'contactKeys': {'publicBundle': b64urlEncode(keys!.bundle.bytes), 'bundleSignature': b64urlEncode(keys.signature), 'keyVersion': 1},
     };
-    await openAccountWidget(tester, _routes(trusted: [view]), () => const KemlockEmergencySheet());
+    await openAccountWidget(tester, _routes(trusted: [view]), () => const KlavidorEmergencySheet());
     final review = find.byKey(const ValueKey('emergency-review-g-1'));
 
     await tester.tap(review);

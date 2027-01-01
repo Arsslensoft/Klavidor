@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/theme_choice.dart';
-import 'package:kemlock/features/mail/mail_caller.dart';
-import 'package:kemlock/features/mail/mail_handler.dart';
-import 'package:kemlock/ui/ui.dart';
-import 'package:kemlock/vault/vault_registry.dart';
+import 'package:klavidor/app/theme_choice.dart';
+import 'package:klavidor/features/mail/mail_caller.dart';
+import 'package:klavidor/features/mail/mail_handler.dart';
+import 'package:klavidor/ui/ui.dart';
+import 'package:klavidor/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/mail/mail_app_kit.dart';
@@ -39,7 +39,7 @@ void main() {
 
     testScreenshot('mail request: allowing an app, $name', (tester) async {
       final mail = await start(tester, unlock: true);
-      await mail.addKey('kemlock-ed');
+      await mail.addKey('klavidor-ed');
       await mail.addKey('ed');
       await mail.approve();
       // The toasts of the keys added would lie over the buttons

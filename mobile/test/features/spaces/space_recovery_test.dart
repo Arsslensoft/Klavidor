@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/account/encoding.dart';
-import 'package:kemlock/crypto/account/kx1.dart';
-import 'package:kemlock/crypto/account/sealed_box.dart';
-import 'package:kemlock/features/spaces/chain_kind.dart';
-import 'package:kemlock/features/spaces/space_recovery.dart';
-import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:klavidor/crypto/account/encoding.dart';
+import 'package:klavidor/crypto/account/kx1.dart';
+import 'package:klavidor/crypto/account/sealed_box.dart';
+import 'package:klavidor/features/spaces/chain_kind.dart';
+import 'package:klavidor/features/spaces/space_recovery.dart';
+import 'package:klavidor/features/spaces/space_state.dart';
 
 import 'chain_kit.dart';
 

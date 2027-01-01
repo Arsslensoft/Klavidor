@@ -169,7 +169,7 @@ object ShareIntent {
 
 /**
  * How shares reach Dart (openspec: add-share-extension, decision 5), on the process's one engine
- * (`KemlockEngine`, openspec: add-pgp-mail-provider, decision 1), which outlives its activities.
+ * (`KlavidorEngine`, openspec: add-pgp-mail-provider, decision 1), which outlives its activities.
  * Dart asks once, at its start, for the share the app was opened with, and that start may be long
  * past when an activity is made: a mail app may have started the engine, or a share may start a
  * second `MainActivity` in the sending app's task. So a share is the answer to that question

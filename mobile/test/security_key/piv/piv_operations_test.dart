@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/algorithms.dart';
-import 'package:kemlock/crypto/keys/x509.dart';
-import 'package:kemlock/security_key/piv/piv_commands.dart';
-import 'package:kemlock/security_key/piv/piv_data.dart';
-import 'package:kemlock/security_key/piv/piv_operations.dart';
-import 'package:kemlock/security_key/piv/piv_session.dart';
+import 'package:klavidor/crypto/keys/algorithms.dart';
+import 'package:klavidor/crypto/keys/x509.dart';
+import 'package:klavidor/security_key/piv/piv_commands.dart';
+import 'package:klavidor/security_key/piv/piv_data.dart';
+import 'package:klavidor/security_key/piv/piv_operations.dart';
+import 'package:klavidor/security_key/piv/piv_session.dart';
 
 import '../../crypto/keys/x509_software.dart';
 import '../../fakes/fake_piv_card.dart';

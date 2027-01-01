@@ -73,7 +73,7 @@ class EffectsScopeState extends State<EffectsScope> {
               'The route $route has ${loops.length} live loops; the last to start was $loop. '
               'A screen may run at most ${widget.loopLimit} repeating effects (openspec: visual-effects).',
             ),
-            library: 'kemlock effects',
+            library: 'klavidor effects',
           ),
         );
       }

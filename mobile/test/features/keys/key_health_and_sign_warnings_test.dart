@@ -2,16 +2,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/crypto/keys/pkcs8.dart';
-import 'package:kemlock/crypto/keys/sshsig.dart';
-import 'package:kemlock/features/keys/key_bridge.dart';
-import 'package:kemlock/features/keys/key_health.dart';
-import 'package:kemlock/features/keys/key_sheet.dart';
-import 'package:kemlock/features/keys/sign_sheet.dart';
-import 'package:kemlock/features/vault/vault_items.dart';
-import 'package:kemlock/models/vault_key.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor/crypto/keys/pkcs8.dart';
+import 'package:klavidor/crypto/keys/sshsig.dart';
+import 'package:klavidor/features/keys/key_bridge.dart';
+import 'package:klavidor/features/keys/key_health.dart';
+import 'package:klavidor/features/keys/key_sheet.dart';
+import 'package:klavidor/features/keys/sign_sheet.dart';
+import 'package:klavidor/features/vault/vault_items.dart';
+import 'package:klavidor/models/vault_key.dart';
+import 'package:klavidor/platform/files.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';

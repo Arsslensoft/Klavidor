@@ -7,11 +7,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/keys/pgp.dart' as openpgp;
-import 'package:kemlock/features/pgp/pgp_controller.dart';
-import 'package:kemlock/features/pgp/pgp_job.dart';
-import 'package:kemlock/features/settings/auto_lock.dart';
-import 'package:kemlock/vault/vault_controller.dart';
+import 'package:klavidor/crypto/keys/pgp.dart' as openpgp;
+import 'package:klavidor/features/pgp/pgp_controller.dart';
+import 'package:klavidor/features/pgp/pgp_job.dart';
+import 'package:klavidor/features/settings/auto_lock.dart';
+import 'package:klavidor/vault/vault_controller.dart';
 
 import '../../helpers/test_app.dart';
 import 'pgp_kit.dart';

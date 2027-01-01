@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// What opens a connection, or hands one to something that does: the HTTP
 /// clients, raw sockets, the browser (a launch or the SSO sheet's channel).
 final _callers = RegExp(
-  r'\bhttp\.Client\(|\bIOClient\(|\bHttpClient\(|\bSocket\.connect\b|\bSecureSocket\.connect\b|\bWebSocket\.connect\b|\blaunchUrl\(|com\.kemlock\.app/browser_auth',
+  r'\bhttp\.Client\(|\bIOClient\(|\bHttpClient\(|\bSocket\.connect\b|\bSecureSocket\.connect\b|\bWebSocket\.connect\b|\blaunchUrl\(|com\.klavidor\.app/browser_auth',
 );
 
 /// The files under `lib/` that name a network caller, as paths from `lib/`, and those of
@@ -50,12 +50,12 @@ void main() {
     expect(outside, isEmpty, reason: 'These files make a client, a socket, a browser launch or a store call without the gate.');
   });
 
-  // add-kemlock-server-sync, task 3.3: the client takes the app's gated, pinned client and makes none
+  // add-klavidor-server-sync, task 3.3: the client takes the app's gated, pinned client and makes none
   test('the Klavidor Server client makes no client, socket or browser launch of its own', () {
-    final kemlock = filesWithNetworkCallers().where((file) => file.startsWith('features/sync/kemlock/')).toList();
+    final klavidor = filesWithNetworkCallers().where((file) => file.startsWith('features/sync/klavidor/')).toList();
 
-    expect(kemlock, isEmpty);
-    expect(Directory('lib/features/sync/kemlock').existsSync(), isTrue);
+    expect(klavidor, isEmpty);
+    expect(Directory('lib/features/sync/klavidor').existsSync(), isTrue);
   });
 
   test('the way to the phone’s settings launches its own address and no other', () {

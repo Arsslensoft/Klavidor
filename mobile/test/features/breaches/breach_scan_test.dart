@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/breaches/breach_list.dart';
-import 'package:kemlock/features/breaches/breach_scan.dart';
-import 'package:kemlock/models/backup_service.dart';
-import 'package:kemlock/models/otp_account.dart';
+import 'package:klavidor/features/breaches/breach_list.dart';
+import 'package:klavidor/features/breaches/breach_scan.dart';
+import 'package:klavidor/models/backup_service.dart';
+import 'package:klavidor/models/otp_account.dart';
 
 import 'breach_list_test.dart' show hibpFixture;
 

@@ -1,6 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/ui/ui.dart';
+import 'package:klavidor/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
@@ -53,7 +53,7 @@ void main() {
       expect(tokens.shadow.single.blurRadius, 36);
     });
 
-    test('carry the colours of the effects: those of kemlock.css when dark, and the design'
+    test('carry the colours of the effects: those of klavidor.css when dark, and the design'
         's when light', () {
       const dark = BmcTokens.dark;
       expect(dark.glow, const Color.fromRGBO(90, 169, 255, 0.38));

@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/build_kind.dart';
-import 'package:kemlock/features/import/credential_exchange.dart';
-import 'package:kemlock/features/import/import_sheet.dart';
+import 'package:klavidor/core/build_kind.dart';
+import 'package:klavidor/features/import/credential_exchange.dart';
+import 'package:klavidor/features/import/import_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_credential_exchange.dart';

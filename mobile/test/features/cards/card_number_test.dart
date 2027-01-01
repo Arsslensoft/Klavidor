@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/features/cards/card_number.dart';
+import 'package:klavidor/features/cards/card_number.dart';
 
 void main() {
   test('offers each brand from the test numbers of its range', () {

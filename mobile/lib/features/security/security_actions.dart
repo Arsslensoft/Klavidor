@@ -6,16 +6,16 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
-import 'package:kemlock_core/features/reports/report_links.dart';
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/json.dart' show unset;
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/models/website_rule.dart';
+import 'package:klavidor_core/features/reports/report_dismiss.dart' as dismissals;
+import 'package:klavidor_core/features/reports/report_links.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/json.dart' show unset;
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/models/website_rule.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';

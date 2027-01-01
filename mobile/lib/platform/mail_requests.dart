@@ -126,7 +126,7 @@ class MailFront {
   int get hashCode => Object.hash(requestId, caller);
 }
 
-/// The Dart side of `com.kemlock.app/mail`, the channel the mail provider's
+/// The Dart side of `com.klavidor.app/mail`, the channel the mail provider's
 /// service and request screen speak (decisions 1 and 3).
 abstract interface class MailRequests {
   /// Answers each call with [answer], and says through [front] which
@@ -147,7 +147,7 @@ abstract interface class MailRequests {
 
 /// [MailRequests] over the app's method channel, on Android.
 class ChannelMailRequests implements MailRequests {
-  static const _channel = MethodChannel('com.kemlock.app/mail');
+  static const _channel = MethodChannel('com.klavidor.app/mail');
 
   @override
   void serve({

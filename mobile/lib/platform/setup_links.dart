@@ -29,7 +29,7 @@ class ChannelSetupLinks implements SetupLinks {
     });
   }
 
-  static const _channel = MethodChannel('com.kemlock.app/links');
+  static const _channel = MethodChannel('com.klavidor.app/links');
   final _incoming = StreamController<String>.broadcast();
 
   @override

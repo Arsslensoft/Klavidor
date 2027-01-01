@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
-import 'package:kemlock/features/backup/code_readers.dart';
-import 'package:kemlock/platform/files.dart';
+import 'package:klavidor/features/backup/code_readers.dart';
+import 'package:klavidor/platform/files.dart';
 
 /// Stands in for ML Kit's text recognition: answers every picture with
 /// [text], or fails with [error], and keeps the pictures it was given.
